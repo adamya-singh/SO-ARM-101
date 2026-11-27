@@ -191,3 +191,14 @@ No separate pre-registered predictions file was recorded before this run. Evalua
   1. **Resume `pi0.5` LoRA fine-tuning from `5,000` to `10,000` steps (`0.32 M` samples):** Watch `heldout_start_90` (target: under `3.4e-4`, matching ACT and October's `2.5e-4`), `dz_median_mm` at closure (target: under `4.0 mm` from `8.97 mm`), and whether the `9` `not_settled` rollouts on `pose_001`, `pose_003`, and `pose_009` land inside the target square and settle.
   2. **Inspect the per-rollout telemetry (`telemetry/pi05_exec30.pose_001.repeat0.json`, `pose_003`, `pose_009`) and `pi05_ft/progress.json`:** Check the exact set-down trajectory and verify why `pi05_ft/progress.json` logged `"step": 4000` alongside the step-5,000 `final` evaluation block.
   3. **Unfreeze more than `out_head` or add a joint-limit/contact penalty shaping before further RL on `SmolVLA`:** Watch the `10 of 30` held-out `safety_invalidation` rollouts (`pose_000`, `pose_003`, `pose_009`), where `out_head`-only PPO left `limiting_frames` (`87` on `pose_000`) and `unsafe_contact_frames` (`143` to `147` on `pose_009`) unchanged.
+
+## Follow-up queued 2026-11-26: pi0.5 at the full 10,000 steps, and the RL result on SmolVLA
+
+- **RL on SmolVLA finished** (`rl_smolvla`, 20,000 episodes, not aborted): 19 of 30 successes, 20 pickups, closure
+  9.7 mm on the held-out rollouts, against 14 of 30, 17 pickups and 13.2 mm for the fine-tune it started from.
+- **pi0.5, full length** (user, 2026-11-26: "yes finish pi 0.5 training"): `pi05_ft_10k`, a fresh LoRA-16 run of
+  10,000 steps (the October length) on the same data, scene and held-out rollouts, execute 30. A fresh run, not a
+  continuation: the 5,000-step run's learning-rate schedule had already decayed to its floor.
+- Question: was 7 of 30 the under-training or the model? Baselines on the same 30 rollouts: pi0.5 at 5,000 steps
+  7 of 30 (16 pickups, 6.8 mm, held-out loss 7.5e-4); SmolVLA 14; SmolVLA after RL 19; tuned ACT 21 and 24.
+- Pass bar for "worth RL": at least 14 of 30 (SmolVLA's fine-tune) and held-out loss at or below 3.5e-4.
