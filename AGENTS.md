@@ -62,7 +62,11 @@ part of the work, for every agent:
   `python tools/journal_writeup.py add new.json` with `{"question", "direction", "when", "status":
   "running", "details", "buildsOn"}` (`record` lists the existing ones and their directions;
   `buildsOn[0]` is the experiment it grew out of; the ids are strings). An experiment that is written
-  down but not started takes `"status": "planned"` and needs no write-up yet. Then write a first
+  down but not started takes `"status": "planned"` and needs no write-up yet. Also give `"picture"`,
+  the 3D scene on the front of its card; left out, every card gets the same stacked blocks. The names
+  are `PICTURES` in the journal's `src/components/experiments/scenes.ts` (`stack`, `bench`, `lift`,
+  `miss`, `placements`, `bullseye`, `seeds`, `fork`, `cosine`, `fan`, `shift`, `pi05`, `versus`,
+  `chunk`, `servo`, `springs`, `probe`, `lattice`, `registers`, `sagfan`, `recentre`). Then write a first
   `notes/journal-writeups/<NN>.json` with the question, the setup, the registered predictions
   (`result: "open"`) and `run.stages` as `waiting`, and `put` it. Update the stages when you check
   on the queue.
