@@ -133,6 +133,8 @@ def main(argv=None) -> int:
     p.add_argument("--data-dirs", type=Path, nargs="+", default=DEFAULT_DATA)
     p.add_argument("--episode-limits", type=int, nargs="+", default=None,
                    help="one per --data-dirs: train on the first N placements of that capture (0 = all)")
+    p.add_argument("--cut-actions", type=int, nargs="+", default=None,
+                   help="ACT, one per --data-dirs: use only actions 0..C-1 of that capture's episodes, later chunk steps left out of the loss (0 = whole episodes)")
     p.add_argument("--init-checkpoint", type=Path, default=None,
                    help="ACT: start from this fine-tuned checkpoint (its weights and its normalisation statistics) instead of the pretrained base")
     p.add_argument("--scene", type=Path, default=DEFAULT_MODEL)
@@ -198,6 +200,13 @@ def main(argv=None) -> int:
         if len(args.episode_limits) != len(data_dirs) or min(args.episode_limits) < 0:
             raise SystemExit("--episode-limits needs one non-negative value per --data-dirs entry")
         limits = [int(n) or None for n in args.episode_limits]
+    cuts = [None] * len(data_dirs)
+    if args.cut_actions is not None:
+        if args.model != "act" or len(args.cut_actions) != len(data_dirs) or min(args.cut_actions) < 0:
+            raise SystemExit("--cut-actions is for ACT and needs one non-negative value per --data-dirs entry")
+        if any(0 < c <= 180 for c in args.cut_actions):
+            raise SystemExit("--cut-actions must leave the start-90 chunk whole (above 180)")
+        cuts = [int(c) or None for c in args.cut_actions]
     if args.init_checkpoint is not None and args.model != "act":
         raise SystemExit("--init-checkpoint is for ACT")
     train_manifests = [Path((d / "train_manifest.path").read_text().strip()) for d in data_dirs]
@@ -214,6 +223,8 @@ def main(argv=None) -> int:
         identity["episode_limits"] = [int(n) for n in args.episode_limits]
     if args.init_checkpoint is not None:
         identity["init_checkpoint"] = str(args.init_checkpoint.resolve())
+    if args.cut_actions is not None:
+        identity["cut_actions"] = [int(c) for c in args.cut_actions]
     if not args.probe:
         write_immutable_json(root / "identity.json", identity)
 
@@ -228,7 +239,7 @@ def main(argv=None) -> int:
 
     device = torch.device("cuda")
     torch.manual_seed(config.seed)
-    sources = [CaptureSource.load(m, name=d.name, episode_limit=n) for m, d, n in zip(train_manifests, data_dirs, limits)]
+    sources = [CaptureSource.load(m, name=d.name, episode_limit=n, cut_action=c) for m, d, n, c in zip(train_manifests, data_dirs, limits, cuts)]
     for source in sources:
         source.prev_commands = int(args.prev_commands)
     stats_path = root / "stats.json"

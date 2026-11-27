@@ -1,0 +1,155 @@
+{
+ "question": "Is generalization inherited? If a policy learns the approach to the cube on every servo strength, but the whole pick-up only on stiff servos, does the whole pick-up also work on soft servos?",
+ "measure": "Successes of 100 placements on the measured soft-servo scene, replanning every 30 actions. Also A successes (jaws within 10 mm of the teacher's closing pose at action 250) and pickups, to check success of B = c x success of A.",
+ "setup": "A policy is the network that maps the camera image and joint angles to joint commands; ours is an ACT (Action Chunking Transformer) that copies a scripted teacher. The stiff scene is the stock SO-101 simulation; the soft scene has the real arm's measured servos, whose elbow settles short of its target. A policy trained on stiff servos only scores 87 of 100 there and 0 of 100 on the soft scene. Skill A is the approach: actions 0 to 249 of a demonstration, ending just before the jaws close. Skill B is the whole pick, carry and set-down. The test policy gets whole demonstrations from stiff servos only, plus cut-off demonstrations (A only) from a capture where the servo strength is drawn per episode from soft to stiff. The steps a cut-off demonstration does not have are left out of the training loss. The control gets the same amounts with all of it from stiff servos, so the two differ only in where the approach data came from.",
+ "parts": [
+  {
+   "title": "Does the whole task transfer to soft servos when only the approach was trained there?",
+   "why": "The hypothesis is that a skill built on another works wherever the one underneath works. If true, low skills can be trained on broad cheap data and high skills on narrow expensive data.",
+   "did": "Queued four ACT runs of 40,000 steps: test and control, seeds 202 and 101 (2,400 whole demonstrations plus 4,800 approach-only). One extra run uses every placement there is (7,200 whole, 7,143 approach-only). Each is then run on 100 placements on both scenes, replanning every 30 and every 90 actions.",
+   "predictions": [
+    {
+     "text": "Test A successes on the soft scene at least 60 of 100; control under 20.",
+     "result": "open"
+    },
+    {
+     "text": "Test pickups on the soft scene within 15 of c x A successes there.",
+     "result": "open"
+    },
+    {
+     "text": "Supported: test at least 38 successes of 100 on the soft scene and control under 20. Refuted: test under 20.",
+     "result": "open"
+    },
+    {
+     "text": "Test keeps at least 70 successes of 100 on the stiff scene.",
+     "result": "open"
+    },
+    {
+     "text": "The run with every placement scores at least as high as test on the soft scene.",
+     "result": "open"
+    }
+   ],
+   "table": {
+    "head": [
+     "Policy",
+     "Replan",
+     "Stiff: A / pickups / successes",
+     "Soft: A / pickups / successes"
+    ],
+    "rows": [
+     {
+      "cells": [
+       "Floor: whole demonstrations, stiff only",
+       "30",
+       "90 / 87 / 87",
+       "1 / 0 / 0"
+      ],
+      "mark": "baseline"
+     },
+     {
+      "cells": [
+       "Floor: whole demonstrations, stiff only",
+       "90",
+       "91 / 87 / 87",
+       "63 / 20 / 18"
+      ],
+      "mark": "baseline"
+     },
+     {
+      "cells": [
+       "Ceiling: whole demonstrations, all strengths",
+       "30",
+       "72 / 67 / 60",
+       "90 / 82 / 76"
+      ],
+      "mark": "baseline"
+     },
+     {
+      "cells": [
+       "Ceiling: whole demonstrations, all strengths",
+       "90",
+       "72 / 73 / 66",
+       "65 / 63 / 58"
+      ],
+      "mark": "baseline"
+     }
+    ]
+   },
+   "conclusion": "Not run yet. The floor at replan 90 already reaches the right place in 63 placements on the soft scene and picks up only 20, so a partial result is a live outcome."
+  }
+ ],
+ "trust": [
+  {
+   "text": "Test and control use the same number of placements, the same frames per episode and the same settings; only the servos of the approach-only data differ.",
+   "ok": true
+  },
+  {
+   "text": "The decision rule and the 10 mm approach tolerance were written in the note before any run.",
+   "ok": true
+  },
+  {
+   "text": "Two seeds per condition, simulation only.",
+   "ok": false
+  },
+  {
+   "text": "Floor and ceiling were trained on 7,200 and 7,143 whole demonstrations, test and control on 2,400, so they bracket the result but are not matched to it.",
+   "ok": false
+  }
+ ],
+ "run": {
+  "state": "Running: waiting for the pi0.5 run ahead of it",
+  "line": "Queued Nov 27 as tsp 12 to 24: rehearsal, 5 trainers each followed by its evaluation, report, analysis.",
+  "command": "bash simulation_code/queue_inherited_generalization_20261127.sh",
+  "stages": [
+   {
+    "name": "Rehearsal (tsp 12)",
+    "note": "40 steps on cut-off data, 3 placements on both scenes, report. Gates everything else.",
+    "state": "waiting"
+   },
+   {
+    "name": "test, seed 202 (tsp 13, 14)",
+    "note": "Train, then 100 placements on both scenes at replan 30 and 90.",
+    "state": "waiting"
+   },
+   {
+    "name": "control, seed 202 (tsp 15, 16)",
+    "note": "",
+    "state": "waiting"
+   },
+   {
+    "name": "test, seed 101 (tsp 17, 18)",
+    "note": "",
+    "state": "waiting"
+   },
+   {
+    "name": "control, seed 101 (tsp 19, 20)",
+    "note": "",
+    "state": "waiting"
+   },
+   {
+    "name": "test with every placement, seed 202 (tsp 21, 22)",
+    "note": "Extra run, not in the decision.",
+    "state": "waiting"
+   },
+   {
+    "name": "Report and analysis (tsp 23, 24)",
+    "note": "report.json, then OpenClaw's write-up (not reviewed until a session checks it).",
+    "state": "waiting"
+   }
+  ],
+  "files": [
+   {
+    "path": "notes/inherited-generalization-20261127.md",
+    "note": "the note with the registered decision rule"
+   },
+   {
+    "path": "simulation_code/queue_inherited_generalization_20261127.sh",
+    "note": "the queue"
+   },
+   {
+    "path": "tools/inherited_generalization_report.py",
+    "note": "reads the cells into report.json"
+   }
+  ]
+ }
+}

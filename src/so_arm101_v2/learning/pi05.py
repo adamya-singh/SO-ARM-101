@@ -242,9 +242,15 @@ class CaptureSource:
     # minus the current joints (6 values each, normalised act units; zero before the episode's first command). It is
     # what the arm was told versus where it is, which is how a policy can tell a soft servo from a stiff one.
     prev_commands: int = 0
+    # Cut-off demonstrations (2026-11-27, notes/inherited-generalization-20261127.md): with ``cut_action`` = C only
+    # actions 0..C-1 of every episode are used. No sample starts at or after C, and the chunk steps that would fall
+    # at or after C come back as NaN, which the ACT loss leaves out (repeating the last command there, as at a real
+    # episode end, would teach the policy to stop where the cut is).
+    cut_action: int | None = None
 
     @classmethod
-    def load(cls, manifest_path: str | Path, *, name: str, episode_limit: int | None = None, frame_stride: int | None = None) -> "CaptureSource":
+    def load(cls, manifest_path: str | Path, *, name: str, episode_limit: int | None = None, frame_stride: int | None = None,
+             cut_action: int | None = None) -> "CaptureSource":
         from so_arm101_v2.learning.vision import load_vision_frames
 
         manifest, frames, arrays = load_vision_frames(manifest_path)
@@ -263,6 +269,10 @@ class CaptureSource:
             keep &= action_index % int(frame_stride) == 0
         if episode_limit is not None:
             keep &= episode_of_row < int(episode_limit)
+        if cut_action is not None:
+            if int(cut_action) < 1:
+                raise ValueError("cut_action must be at least 1")
+            keep &= action_index < int(cut_action)
         source = cls(
             name=name, manifest_path=Path(manifest_path), frames=frames,
             current_norm=normalize_act(np.asarray(arrays["current_act"], np.float32)).astype(np.float32),
@@ -270,6 +280,7 @@ class CaptureSource:
             progress=np.asarray(arrays["progress"], np.float32), action_index=action_index,
             last_index=last_index, episode_of_row=episode_of_row, scenario_ids=scenario_ids,
             rows=np.flatnonzero(keep).astype(np.int64), first_index=starts[:-1][episode_of_row],
+            cut_action=None if cut_action is None else int(cut_action),
         )
         del arrays
         return source
@@ -286,7 +297,10 @@ class CaptureSource:
     def targets(self, rows: np.ndarray, horizon: int) -> np.ndarray:
         """Residual chunk (len(rows), horizon, 6), identical to ``build_chunked_targets``."""
         index = np.minimum(rows[:, None] + np.arange(horizon)[None, :], self.last_index[rows][:, None])
-        return (self.executed_norm[index] - self.current_norm[rows][:, None, :]).astype(np.float32)
+        out = (self.executed_norm[index] - self.current_norm[rows][:, None, :]).astype(np.float32)
+        if self.cut_action is not None:
+            out[self.action_index[rows][:, None] + np.arange(horizon)[None, :] >= self.cut_action] = np.nan
+        return out
 
     def images(self, rows: np.ndarray) -> np.ndarray:
         order = np.argsort(rows, kind="stable")
@@ -317,6 +331,7 @@ class QuantileStats:
             states.append(source.state(rows))
             actions.append(source.targets(rows, horizon).reshape(-1, ACTION_DIM))
         s = np.concatenate(states); a = np.concatenate(actions)
+        a = a[np.isfinite(a).all(axis=1)]      # cut-off demonstrations mark the steps they do not have with NaN
         return cls(np.quantile(s, 0.01, axis=0), np.quantile(s, 0.99, axis=0), np.quantile(a, 0.01, axis=0), np.quantile(a, 0.99, axis=0))
 
     def to_json(self) -> dict[str, list[float]]:

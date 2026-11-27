@@ -507,15 +507,26 @@ class ACTModel(ResidualModel):
     def loss(self, frames, state, targets, generator=None):
         torch = _torch()
         batch = self._batch(frames, state, shift=self.config.random_shift, generator=generator)
+        missing = np.isnan(targets).any(axis=-1)      # steps a cut-off demonstration does not have (CaptureSource.cut_action)
+        if missing.any():
+            targets = np.nan_to_num(targets, nan=0.0)
         actions = self.norm_targets(targets)
         batch["action"] = actions
-        batch["action_is_pad"] = torch.zeros(actions.shape[:2], dtype=torch.bool, device=self.device)
+        pad = torch.as_tensor(missing, dtype=torch.bool, device=self.device)
+        batch["action_is_pad"] = pad
         actions_hat, (mu, log_sigma_x2) = self.policy.model(batch)
         l1 = torch.nn.functional.l1_loss(actions_hat, actions, reduction="none")
-        loss = l1.mean()
+        if missing.any():       # mean over the steps that exist; the model's own encoder also ignores the padded ones
+            have = (~pad).unsqueeze(-1).to(l1.dtype)
+            l1 = l1 * have
+            loss = l1.sum() / (have.sum() * l1.shape[-1]).clamp(min=1.0)
+            per_joint = l1.detach().sum(dim=(0, 1)) / have.sum().clamp(min=1.0)
+        else:
+            loss = l1.mean()
+            per_joint = l1.detach().mean(dim=(0, 1))
         if self.config.use_vae and mu is not None:
             loss = loss + self.config.kl_weight * (-0.5 * (1 + log_sigma_x2 - mu.pow(2) - log_sigma_x2.exp())).sum(-1).mean()
-        return loss, l1.detach().mean(dim=(0, 1))
+        return loss, per_joint
 
     def mean(self, frames: np.ndarray, state: np.ndarray) -> Any:
         """Deterministic chunk (latent zero) in normalised residual units, (B, H, 6); with grad when enabled."""
