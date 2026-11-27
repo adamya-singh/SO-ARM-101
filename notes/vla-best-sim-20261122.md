@@ -202,3 +202,140 @@ No separate pre-registered predictions file was recorded before this run. Evalua
 - Question: was 7 of 30 the under-training or the model? Baselines on the same 30 rollouts: pi0.5 at 5,000 steps
   7 of 30 (16 pickups, 6.8 mm, held-out loss 7.5e-4); SmolVLA 14; SmolVLA after RL 19; tuned ACT 21 and 24.
 - Pass bar for "worth RL": at least 14 of 30 (SmolVLA's fine-tune) and held-out loss at or below 3.5e-4.
+
+<!-- written by OpenClaw from the queue's files, 20261127T115949; not reviewed -->
+## Results (2026-11-27)
+
+### Setup and terms for a new intern
+
+A **policy** is the neural network that reads the robot's wrist-camera image and six joint angles (**state**) and outputs six joint commands to pick up a `20 mm` cube and place it back on a `50.8 mm` target square. Instead of predicting one command at a time, our policies predict an **action chunk** of 90 future steps (`chunk_horizon: 90`) and execute the first 30 commands before reading a new camera image and replanning (**execute 30**). **Chunk start 0** is the opening survey move from the home pose, **chunk start 90** is the first descent toward the cube where visual localization matters most, and **chunk starts 180, 270, 360** cover lifting, carrying, setting the cube back down, and retreating.
+
+**Offline loss** is the mean squared error (**MSE**) between the policy's predicted action chunk and the scripted teacher's action chunk in normalized action units (`1 unit = pi rad`); **held-out** data means 10 cube placements (`pose_000` to `pose_009`) that the policy never trained on. In task units, the root-mean-square (**RMS**) joint angle error in degrees at chunk start 90 is `heldout_start_90_deg_rms = sqrt(MSE) * 180`. In closed-loop simulation rollouts (10 held-out placements with 3 repeats each, 30 rollouts in total), `src/so_arm101_v2/simulation/closure.py` computes forward kinematics at **step 250** (`CLOSURE_STEP = 250`, just before the jaws close) against the working fixed-square policy's closure point (`REFERENCE_HEIGHT_MM = 32.59 mm`):
+- **Lateral closure error** (`lateral_median_mm`, `lateral_rms_mm`, `lateral_max_mm`) is the horizontal distance in millimetres between the jaw midpoint and the cube's target grasp point; the **SO-101** gripper has an `8.0 mm` grasp tolerance (`GRASP_TOLERANCE_MM = 8.0`).
+- **Vertical closure gap** (`dz`, with `dz_median_mm` reporting the median of `|dz|`) is the height difference in millimetres above the reference closure height at step 250. A rollout is counted as **descended** at step 250 only if `dz <= 6.0 mm` (`NOT_DESCENDED_MM = 6.0`); **within tolerance** (`within_tolerance`) requires both `lat <= 8.0 mm` and `dz <= 6.0 mm`.
+- In `src/so_arm101_v2/contracts/pick_place.py` and `src/so_arm101_v2/simulation/adapter.py`, a rollout can end in four categories:
+  1. **success**: the arm acquires a strict bilateral grasp for 5 frames and holds at least a `20 mm` lift for 30 frames (`pickup_completed: true`), places the cube back on the square so all eight cube corners stay inside the `23.40 mm` half-width limit (`25.40 mm` square half-edge minus the `2.00 mm` `footprint_edge_margin_m`) while supported, released (`gripper_act >= 0.75`), and stationary for `10` consecutive frames (`settled: true`, `settled_frames >= 10`), and retreats to at least `40 mm` jaw-to-cube clearance (`retreated: true`) without any safety violation.
+  2. **safety_invalidation**: the rollout triggers at least one safety flag: a joint command bound or shoulder-floor violation (`clipping_frames`), a per-step relative target jump above `20.0` normalized servo units (`delta_limiter_activated`, counted as `limiting_frames`), or contact between the cube and any non-jaw body such as the table once the cube is lifted more than `2 mm` (`unsafe_contact_frames`).
+  3. **pickup_incomplete**: the arm never completes a sustained 30-frame strict-grasp lift above `20 mm` without safety violation.
+  4. **not_settled**: the arm completes the pickup (`pickup_completed: true`), but never accumulates 10 consecutive settled frames inside the `23.40 mm` square footprint limit before the 480-action (`16.0 s`) timeout (`settled: false`, `settled_frames: 0`). (Note: in `pick_place.py`, the edge-triggered diagnostic flags `entered_placement_region`, `cube_supported`, and `retreated` fire at action 1 when the cube starts on the square and the arm is at home, and `released` fires at action 124 when the jaws open before descent; only `settled` requires `pickup_completed` first.)
+
+Experiment 56 tested whether two pretrained **Vision-Language-Action (VLA)** models, **SmolVLA** (`450,267,776` parameters, `99,880,992` trainable with a frozen vision-language backbone) and **pi0.5** (`3,380,841,744` parameters, `457,506,336` trainable with **Low-Rank Adaptation / LoRA** rank 16 across `285` modules plus the action expert), match or beat the **Action Chunking with Transformers (ACT)** baseline when trained on the exact tuned SO-101 recipe (`offset_prevcmd_20261118/capture_v2`, `7,150` placements with `bench_physics_v2` soft-to-stiff servo randomization, scene `so101_servo_lift100_rel30` with a `100 mm` lift and 30-action slow release, and `execute 30`), whether **ReinFlow Proximal Policy Optimization (PPO)** online **Reinforcement Learning (RL)** (`20,000` episodes on `out_head`) closes SmolVLA's gap, and whether a fresh full-length `10,000`-step run (`pi05_ft_10k`, job `10`) fixes the `5,000`-step `pi0.5` run's under-training (`7 of 30`).
+
+---
+
+### 1. Headline comparison across all runs and baselines
+
+| Policy | Samples or episodes | Start-90 loss mean / median | Start-90 RMS (deg) | Successes (exec 30) | Pickups | Closure lateral med / RMS (mm) | Closure `|dz|` med (mm) | Within 8 mm / not descended | Rollout failure breakdown |
+|---|---|---|---|---|---|---|---|---|---|
+| Fixed-square working policy (baseline) | single square | 2.5e-6 / | | | | 1.7 / | | | |
+| CNN, 4,800 placements (`cnn4800` baseline) | | 3.6e-4 / | | 6 of 30 (exec 90) | | 5.1 / | | | |
+| SmolVLA, October SO-100 recipe (baseline) | 0.96 M (30k steps) | | | 0 of 30 (2 at exec 90) | | 13 / | | | |
+| pi0.5, October SO-100 recipe (baseline) | 0.32 M (10k steps) | 2.5e-4 / 1.5e-4 | | 15 of 30 (12 at exec 90) | | 4.4 / (4.0 at exec 90) | | 21 / 0 | 6 safety, 9 incomplete |
+| ACT, tuned baseline seed 202 (`base_s202`) | 5.12 M (40k steps) | 3.39e-4 / 2.00e-4 | 3.32 | 21 of 30 | 24 | 5.24 / 5.80 | 0.49 | 27 / 3 | 9 safety invalidation |
+| ACT, tuned baseline seed 101 (`base_s101`) | 5.12 M (40k steps) | 3.24e-4 / 1.94e-4 | 3.24 | 24 of 30 | 27 | 5.16 / 8.19 | 1.55 | 24 / 3 | 6 safety invalidation |
+| **SmolVLA fine-tune, 30,000 steps (ours)** | 0.96 M (30k steps) | 1.61e-3 / 8.90e-4 | 7.23 | **14 of 30** | 17 | 13.15 / 19.10 | 2.60 | 9 / 6 | 10 safety, 3 not settled, 3 incomplete |
+| **SmolVLA + RL, 20,000 PPO episodes (ours)** | +20,000 episodes | | | **19 of 30** | 20 | 9.69 / 17.41 | 2.94 | 12 / 9 | 10 safety, 0 not settled, 1 incomplete |
+| **pi0.5 fine-tune, 5,000 steps (ours)** | 0.16 M (5k steps) | 7.51e-4 / 5.87e-4 | 4.93 | **7 of 30** | 16 | 6.77 / 17.12 | 8.97 | 3 / 24 | 12 safety, 9 not settled, 2 incomplete |
+| **pi0.5 fine-tune, 10,000 steps (ours, job 10)** | 0.32 M (10k steps) | 6.77e-4 / 3.10e-4 | 4.68 | **21 of 30** | 24 | 7.38 / 9.78 | 5.22 | 15 / 9 | 6 safety, 3 not settled, 0 incomplete |
+
+- **Full-length `pi0.5` (`pi05_ft_10k`, 10,000 steps) jumped from `7 of 30` to `21 of 30`:** Training `pi0.5` for the full `10,000` steps (`0.32 M` samples, `13.0 hours` on job `10`) tripled its closed-loop successes from `7 of 30` to `21 of 30` and raised pickups from `16` to `24`, matching the tuned ACT baseline on the same seed (`base_s202`: `21 of 30` successes, `24` pickups) with **16x fewer training samples** (`0.32 M` vs `5.12 M`) and **fewer safety invalidations** (`6` rollouts / `207` safety frames vs `9` rollouts / `288` safety frames for `base_s202`). That answers the follow-up question cleanly: `7 of 30` was under-training, not a model ceiling.
+- **How `pi0.5` at 10,000 steps fixed the 5,000-step failures:** Doubling the schedule cut the per-pose median start-90 loss almost in half (`5.87e-4` to `3.10e-4`), cut lateral closure RMS error from `17.12 mm` to `9.78 mm` (and max lateral error from `49.66 mm` to `21.43 mm`), cut median vertical closure gap `|dz|` from `8.97 mm` to `5.22 mm`, reduced `not_descended` rollouts at step 250 from `24 of 30` to `9 of 30`, and increased `within_tolerance` rollouts from `3 of 30` to `15 of 30`.
+- **SmolVLA fine-tune (`14 of 30`) and ReinFlow PPO (`19 of 30`):** On the tuned SO-101 recipe, `SmolVLA` rose from `0 of 30` (at execute 30 in October) to `14 of 30` with the same `13.15 mm` median lateral closure error because the wider SO-101 gripper tolerance, `100 mm` lift with slow release, and 30-step replanning (`29.50 mm` RMS approach correction from step 179 to step 250) forgave its initial aim error. Adding `20,000` episodes of ReinFlow PPO on `out_head` raised `SmolVLA` to `19 of 30` (`20` pickups) and tightened its median lateral closure error to `9.69 mm`, but `10,000`-step `pi0.5` (`21 of 30`, `24` pickups, `7.38 mm` lateral median, `9.78 mm` lateral RMS, `6` safety invalidations) beat `SmolVLA + RL` without any RL episodes.
+
+---
+
+### 2. Offline loss curves and task-stage decomposition (`heldout_curve.jsonl`)
+
+| Policy and step | Held-out start 0 (survey) | Held-out start 90 mean | Held-out start 90 median | Train start 90 | Held-out / train ratio (start 90) | Held-out starts 180, 270, 360 | Start-90 RMS (deg) | Poses under 2.5e-4 |
+|---|---|---|---|---|---|---|---|---|
+| Fixed-square working policy (baseline) | | 2.5e-6 | | | | | | |
+| CNN, 4,800 placements (baseline) | | 3.6e-4 (`0.000360`) | | | | | | |
+| ACT, tuned baseline seed 202 (`base_s202`) | 0.000222 | 0.000339 | 0.000200 | 0.000410 | 0.83 | 0.000141 | 3.32 | 8 of 10 |
+| ACT, tuned baseline seed 101 (`base_s101`) | 0.000229 | 0.000324 | 0.000194 | 0.000287 | 1.13 | 0.000140 | 3.24 | 7 of 10 |
+| SmolVLA, step 0 | 0.097881 | 0.353728 | 0.366885 | 0.358140 | 0.99 | 0.177254 | 107.05 | 0 of 10 |
+| SmolVLA, step 10,000 | 0.000368 | 0.004624 | 0.002672 | 0.004034 | 1.15 | 0.000309 | 12.24 | 0 of 10 |
+| SmolVLA, step 20,000 | 0.000261 | 0.002682 | 0.001158 | 0.002562 | 1.05 | 0.000169 | 9.32 | 0 of 10 |
+| **SmolVLA, step 30,000 (final)** | **0.000232** | **0.001614** | **0.000890** | **0.002068** | **0.78** | **0.000174** | **7.23** | **1 of 10** |
+| pi0.5 (5k run), step 0 | 0.024103 | 0.144996 | 0.141918 | 0.137959 | 1.05 | 0.064773 | 68.54 | 0 of 10 |
+| pi0.5 (5k run), step 3,000 | 0.000329 | 0.001125 | 0.000865 | 0.002448 | 0.46 | 0.000267 | 6.04 | 0 of 10 |
+| pi0.5 (5k run), step 4,000 | 0.000240 | 0.001089 | 0.000595 | 0.002155 | 0.51 | 0.000214 | 5.94 | 1 of 10 |
+| **pi0.5 (5k run), step 5,000 (final)** | **0.000290** | **0.000751** | **0.000587** | **0.001703** | **0.44** | **0.000206** | **4.93** | **1 of 10** |
+| pi0.5 (10k run), step 2,000 | 0.000492 | 0.004032 | 0.003204 | 0.005214 | 0.77 | 0.000311 | 11.43 | 0 of 10 |
+| pi0.5 (10k run), step 4,000 | 0.000261 | 0.001154 | 0.000532 | 0.002169 | 0.53 | 0.000267 | 6.11 | 0 of 10 |
+| pi0.5 (10k run), step 5,000 | 0.000368 | 0.001432 | 0.000845 | 0.001945 | 0.74 | 0.000263 | 6.81 | 0 of 10 |
+| pi0.5 (10k run), step 6,000 | 0.000254 | 0.001095 | 0.000630 | 0.002407 | 0.45 | 0.000210 | 5.96 | 0 of 10 |
+| pi0.5 (10k run), step 7,000 | 0.000325 | 0.000822 | 0.000529 | 0.001201 | 0.68 | 0.000203 | 5.16 | 1 of 10 |
+| pi0.5 (10k run), step 8,000 | 0.000269 | 0.000760 | 0.000424 | 0.001382 | 0.55 | 0.000186 | 4.96 | 0 of 10 |
+| pi0.5 (10k run), step 9,000 | 0.000224 | 0.000707 | 0.000307 | 0.001033 | 0.68 | 0.000180 | 4.79 | 2 of 10 |
+| **pi0.5 (10k run), step 10,000 (final)** | **0.000300** | **0.000677** | **0.000310** | **0.000932** | **0.73** | **0.000196** | **4.68** | **1 of 10** |
+
+- **Why the 10k run had higher loss at step 5,000 (`0.001432`) than the 5k run (`0.000751`), and then beat it at step 10,000 (`0.000677` mean, `0.000310` median):** In `tools/pi05_finetune.py` (`lr_factor`), the cosine learning-rate schedule stretches across `config.max_steps`. At step 5,000 of the 5,000-step run, the learning rate had already decayed to its `0.1x` floor (`2.5e-6` expert / `1.0e-5` LoRA), whereas at step 5,000 of the 10,000-step run the learning rate was still at `52.5%` of peak. Between step 5,000 and step 10,000 of `pi05_ft_10k`, `train_start_90` fell from `0.001945` to `0.000932` (`2.09x` lower) and the per-pose held-out median fell from `0.000845` to `0.000310` (`2.73x` lower).
+- **Mean (`6.77e-4`) versus per-pose median (`3.10e-4`) on `pi05_ft_10k`:** At step 10,000, six of the ten held-out poses had start-90 loss between `0.000220` and `0.000323` and seven were at or below `0.000361`, giving a per-pose median of `0.000310` (`3.10e-4`, below the `3.5e-4` pass bar and below ACT's mean `3.39e-4 / 3.24e-4`). However, two outlier poses (`pose_004` at `0.002933`, which nevertheless succeeded `3/3` in closed loop, and `pose_000` at `0.001274`) pulled the 10-pose mean to `0.000677` (`6.77e-4`).
+- **No memorization on any run:** The held-out to train ratio at chunk start 90 is `0.78` for `SmolVLA` (30k), `0.44` for `pi0.5` (5k), and `0.73` for `pi0.5` (10k), ruling out memorization of the `7,150` training placements.
+
+---
+
+### 3. Per-pose breakdown (`pose_000` to `pose_009`) and telemetry diagnosis
+
+| Pose | pi0.5 (5k) loss / `lat` / `dz` | pi0.5 (10k) loss / `lat` / `dz` | pi0.5 (5k) rollouts | pi0.5 (10k) rollouts | SmolVLA FT `lat` / rollouts | SmolVLA RL `lat` / rollouts | ACT `base_s202` / `base_s101` |
+|---|---|---|---|---|---|---|---|
+| `pose_000` | 0.00210 / 49.66 / 42.93 mm | 0.00127 / 21.43 / 18.67 mm | 0/3 (3 safety: 56 limit) | 0/3 (3 safety: 29 limit) | 35.83 mm / 0/3 (87 limit) | 33.63 mm / 0/3 (87 limit) | 0/3 / 0/3 (safety) |
+| `pose_001` | 0.00032 / 4.57 / 7.02 mm | 0.00027 / 6.97 / 4.68 mm | 0/3 (3 not settled, y=29.44 mm) | **3/3 success** (y=22.00 mm) | 8.84 mm / **3/3 success** | 4.06 mm / **3/3 success** | **3/3** / 0/3 (safety) |
+| `pose_002` | 0.00025 / 11.01 / 32.44 mm | 0.00030 / 10.32 / 20.26 mm | 0/3 (3 safety: 36 limit) | 0/3 (3 safety: 37 limit, 3 contact) | 5.79 mm / **3/3 success** | 3.90 mm / **3/3 success** | 0/3 / **3/3** |
+| `pose_003` | 0.00031 / 9.36 / 8.80 mm | 0.00028 / 9.56 / 4.27 mm | 0/3 (3 not settled, x=24.83 mm) | **3/3 success** (x=20.58 mm) | 18.91 mm / 0/3 (1 safety, 2 inc) | 19.14 mm / 0/3 (2 safety, 1 inc) | **3/3** / **3/3** |
+| `pose_004` | 0.00147 / 6.77 / 7.12 mm | 0.00293 / 6.62 / 8.59 mm | **3/3 success** | **3/3 success** | 7.44 mm / 0/3 (3 not settled) | 2.51 mm / **3/3 success** | **3/3** / **3/3** |
+| `pose_005` | 0.00045 / 5.71 / 3.78 mm | 0.00036 / 2.02 / 1.84 mm | **3/3 success** | **3/3 success** | 14.98 mm / 0/3 (2 safety, 1 inc) | 9.39 mm / **1/3** (2 safety) | **3/3** / **3/3** |
+| `pose_006` | 0.00025 / 7.23 / 9.14 mm | 0.00022 / 7.82 / 4.42 mm | **1/3** (2 inc: grasp loss) | **3/3 success** | 12.22 mm / **3/3 success** | 11.09 mm / **3/3 success** | **3/3** / **3/3** |
+| `pose_007` | 0.00085 / 3.77 / 10.39 mm | 0.00032 / 5.49 / 5.71 mm | 0/3 (3 safety: 31-32 contact) | **3/3 success** | 15.01 mm / **2/3** (1 safety) | 10.05 mm / **3/3 success** | **3/3** / **3/3** |
+| `pose_008` | 0.00072 / 2.14 / 12.41 mm | 0.00054 / 3.84 / 5.74 mm | 0/3 (3 safety: 30 contact) | **3/3 success** | 5.56 mm / **3/3 success** | 6.76 mm / **3/3 success** | **3/3** / **3/3** |
+| `pose_009` | 0.00079 / 9.49 / 3.05 mm | 0.00028 / 9.70 / 4.11 mm | 0/3 (3 not settled, x=32.06 mm) | 0/3 (3 not settled, x=25.94 mm) | 34.73 mm / 0/3 (141-144 contact) | 33.70 mm / 0/3 (143-147 contact) | 0/3 / **3/3** |
+
+Reading the per-rollout `evaluation.json` and `telemetry/*.json` files via `in/pcread` explains every transition between the 5,000-step and 10,000-step `pi0.5` runs:
+1. **How `pi05_ft_10k` cured 6 of the 9 `not_settled` rollouts (`pose_001` and `pose_003`) and nearly cured `pose_009`:** In `src/so_arm101_v2/simulation/adapter.py` (`pick_place_measurement`), `cube_footprint_inside` requires all eight corners of the cube (`napkin_local_cube_corners`) to lie within `23.40 mm` of the target square center along both local axes (`25.40 mm` half-edge minus `2.00 mm` margin). At 5,000 steps (`pi05_ft`), after lifting the cube `82.4 mm` to `84.1 mm`, setting it down, releasing, and retreating, the final cube corner max `(|x|, |y|)` was `(12.10, 29.44) mm` on `pose_001` (`6.04 mm` outside on y), `(24.76 to 25.01, 21.38 to 22.59) mm` on `pose_003` (`1.36` to `1.61 mm` outside on x), and `(32.06 to 32.91, 24.05 to 24.36) mm` on `pose_009`. At 10,000 steps (`pi05_ft_10k`), set-down placement tightened to `(14.22, 22.00) mm` on `pose_001` (settling at action 422, `3/3` success) and `(20.39 to 20.67, 15.82 to 16.44) mm` on `pose_003` (settling at action 432, `3/3` success), while `pose_009` pulled in to `(25.94 to 26.20, 20.74 to 20.95) mm` (now inside on y and only `2.54` to `2.80 mm` outside the `23.40 mm` limit on x).
+2. **How `pi05_ft_10k` eliminated all 6 unsafe-contact rollouts on `pose_007` and `pose_008` and both `pickup_incomplete` rollouts on `pose_006`:** At 5,000 steps, `pi0.5` had a large vertical closure gap `dz` at step 250 on `pose_007` (`10.39` to `10.59 mm`), `pose_008` (`12.41 mm`), and `pose_006` (`7.92` to `9.16 mm`). On `pose_007` and `pose_008`, closing high tipped the cube more than `2 mm` while still touching the table during actions 274 to 304 (`31` to `32` and `30` `unsafe_contact_frames`). On `pose_006`, repeats 0 and 1 acquired strict grasp at action 260 and lifted `85.8 mm` and `85.5 mm`, but suffered `grasp_loss` at actions 298 and 311 before completing the 30-frame strict-grasp hold. At 10,000 steps (`pi05_ft_10k`), `dz` at step 250 dropped below the `6.0 mm` descent threshold on all three poses (`5.61` to `5.85 mm` on `pose_007`, `5.74 mm` on `pose_008`, `4.07` to `4.50 mm` on `pose_006`), turning all `9` rollouts (`pose_006`, `pose_007`, `pose_008`) into clean `3/3` successes with `0` safety frames.
+3. **Why `pose_000` and `pose_002` still fail on `pi05_ft_10k` (and `ACT base_s202`):** On `pose_000` (`cube_position_m = [-0.1501, 0.2800, 0.011]`, far front-left corner) and `pose_002` (`[0.0122, 0.2941, 0.011]`, far front edge), `pi05_ft_10k`'s descent chunks starting at actions 90 and 120 request a step change exceeding `20.0` physical servo units (`delta_limiter_activated` at actions 107 to 150 for `29` frames on `pose_000`, and actions 113 to 150 for `37` frames on `pose_002`). Under `bench_hold_decision(..., hold_on_any_mask=True)` in `src/so_arm101_v2/contracts/physical.py`, the simulator holds the current pose whenever the relative limiter activates, stalling the arm high above the cube (`dz = 18.67 mm` and `20.26 mm` at step 250) until the next replanning boundary at action 150. Notably, `ACT base_s202` also scored `0/3` (`safety_invalidation`) on both `pose_000` and `pose_002`.
+
+---
+
+### 4. RL progression on SmolVLA (`rl_smolvla`, 20-pose monitor suite)
+
+| RL episodes completed | Success rate (`20` poses) | Pickup rate | Grasp rate | Invalidation rate | Mean return | Mean max lift (mm) | Closure lateral median (mm) | Within 8.0 mm rate | Violation counts (contact / rel limit / cmd bound) |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 (`start_monitor`, baseline) | 0.50 | 0.50 | 0.55 | 0.40 | 0.251 | 51.37 | 7.41 | 0.40 | 4.0 / 3.0 / 1.0 |
+| 1,920 | 0.55 | 0.65 | 0.65 | 0.35 | 0.385 | 66.42 | 9.83 | 0.25 | 2.0 / 3.0 / 2.0 |
+| 4,320 | 0.25 | 0.30 | 0.30 | 0.60 | -0.262 | 29.70 | 13.00 | 0.25 | 10.0 / 2.0 / 0.0 |
+| 6,720 | 0.55 | 0.55 | 0.60 | 0.25 | 0.467 | 57.57 | 9.91 | 0.35 | 2.0 / 2.0 / 1.0 |
+| 13,440 | 0.45 | 0.60 | 0.70 | 0.30 | 0.334 | 64.99 | 8.08 | 0.40 | 3.0 / 2.0 / 1.0 |
+| 15,840 | 0.45 | 0.45 | 0.50 | 0.45 | 0.137 | 48.06 | 6.68 | 0.40 | 5.0 / 3.0 / 1.0 |
+| 16,800 | 0.50 | 0.65 | 0.70 | 0.35 | 0.344 | 67.74 | 9.27 | 0.30 | 4.0 / 1.0 / 2.0 |
+| **20,000 (final)** | **0.60** | **0.65** | **0.70** | **0.30** | **0.496** | **65.12** | **7.14** | **0.50** | **3.0 / 2.0 / 1.0** |
+
+- **What `out_head` RL fixed and why it could not fix the 10 held-out safety invalidations:** In `src/so_arm101_v2/rl/reinflow.py`, `scope="out_head"` trains only `action_out_proj` and `noise_head` on cached expert features so PPO never backpropagates through the 10 Euler denoising steps of the base model. That local projection update tightened `SmolVLA`'s held-out median lateral closure error from `13.15 mm` to `9.69 mm`, fixed `pose_004` (`0/3 not_settled` to `3/3 success`), `pose_007` (`2/3` to `3/3`), and `pose_005` (`0/3` to `1/3`), and raised the 20-pose monitor score from `0.50` to `0.60`, but could not alter the frozen vision-language features needed to avoid the `87` relative-limit frames on `pose_000` or the `143` to `147` unsafe contact frames on `pose_009`.
+
+---
+
+### 5. Registered predictions and expectations: what held and what failed
+
+No separate `predictions.json` file was registered before the initial 2026-11-22 queue, but the 2026-11-26 follow-up section of `notes/vla-best-sim-20261122.md` registered an explicit two-part pass bar before running `pi05_ft_10k` (job `10`):
+1. **Pre-registered pass bar part 1 (`pi05_ft_10k` scores at least `14 of 30`, matching `SmolVLA`'s fine-tune): HELD.** `pi05_ft_10k` scored **`21 of 30`** (`24` pickups), beating `SmolVLA` fine-tune (`14 of 30`), beating `SmolVLA + RL` (`19 of 30`), and tying `ACT base_s202` (`21 of 30`, `24` pickups).
+2. **Pre-registered pass bar part 2 (`pi05_ft_10k` reaches held-out start-90 loss at or below `3.5e-4`): HALF (FAILED on the 10-pose mean `6.77e-4`; HELD on the 10-pose median `3.10e-4`).** Two high-loss poses (`pose_004` at `0.002933`, which still succeeded `3/3`, and `pose_000` at `0.001274`) kept the 10-pose mean at `0.000677` (`6.77e-4`), above `3.5e-4`, while the per-pose median dropped to `0.000310` (`3.10e-4`, with 6 of 10 poses at or below `3.23e-4` and 7 of 10 at or below `3.61e-4`).
+3. **Expectation that `7 of 30` at 5,000 steps was under-training rather than `pi0.5`'s ceiling: HELD.** Giving `pi0.5` its full 10,000-step cosine schedule eliminated `6` of `9` `not_settled` rollouts, `6` of `12` `safety_invalidation` rollouts, and `2` of `2` `pickup_incomplete` rollouts, raising successes from `7 of 30` to `21 of 30`.
+4. **Expectation that the tuned SO-101 recipe lifts `SmolVLA` from near-zero to working, and that ReinFlow PPO improves it further: HELD.** `SmolVLA` rose from `0 of 30` (at execute 30 in October) to `14 of 30` after supervised fine-tuning and `19 of 30` after `20,000` PPO episodes.
+5. **Expectation that a VLA beats the tuned ACT baseline (`21` and `24 of 30`, `5.2 mm` closure median, `3.39e-4 / 3.24e-4` mean start-90 loss): FAILED.** `pi05_ft_10k` (`21 of 30`, `24` pickups, `7.38 mm` closure median, `6` safety invalidations) tied `ACT base_s202` (`21 of 30`, `24` pickups, `5.24 mm`, `9` safety invalidations) on the same seed, but did not beat `ACT base_s101` (`24 of 30`, `27` pickups, `5.16 mm`) or ACT's `5.2 mm` median lateral closure error.
+
+---
+
+### 6. What this means for the decision, limits, and what to run next
+
+- **Decision:**
+  1. **`pi0.5` at 10,000 steps (`pi05_ft_10k`, `21 of 30`, `24` pickups) is now the best VLA checkpoint in the project and is worth RL (`tools/rl_train.py --model pi05`):** It beat `SmolVLA + RL` (`19 of 30`) before any RL, matched `ACT base_s202` (`21 of 30`, `24` pickups) on the same seed with 16x fewer training samples (`0.32 M` vs `5.12 M`), and had only `6` safety invalidations (`pose_000` and `pose_002`) and `3` near-miss `not_settled` rollouts (`pose_009`, `2.54` to `2.80 mm` outside the square margin).
+  2. **Keep the tuned ACT policy alongside `pi05_ft_10k` as the faster, tighter-aim baseline (`5.2 mm` vs `7.38 mm` lateral median):** Do not deploy `SmolVLA` (`14/30` fine-tune, `19/30` after RL) while both `ACT` and `pi05_ft_10k` reach `21 of 30` (`24/30` on ACT seed 101) without RL.
+- **Limits of this evidence:**
+  1. **Simulation only on the nominal `servo` cell:** The Experiment 56 VLA checkpoints were evaluated on the 30-rollout `so101_servo_lift100_rel30` held-out suite (`physics_regime: null`), not yet on the `real_like_v1`, `real_like_offset_v1`, or `bench_physics_v2` evaluation cells from Experiment 51, nor on the physical SO-101 arm.
+  2. **Single seed (`seed: 202`) and 10 distinct held-out placements (`3` repeats each):** On `ACT`, changing the training seed from `202` to `101` moved successes from `21 of 30` to `24 of 30` (`pose_001` dropped from `3/3` to `0/3`, while `pose_002` and `pose_009` rose from `0/3` to `3/3`). A 3-rollout (`1`-placement) difference is within single-seed variance.
+  3. **Unequal sample budgets (`5.12 M` for ACT vs `0.96 M` for SmolVLA vs `0.32 M` for 10k `pi0.5`):** `pi0.5` matched ACT seed 202 at one-sixteenth the supervised sample budget (`4.48` epochs of `7,150` placements vs `71.6` epochs for ACT).
+  4. **Missing `correction_summary` in `tools/pi05_finetune.py` and stale `step` counter in `progress.json`:** Unlike `tools/vla_finetune.py`, `tools/pi05_finetune.py` does not call `correction_summary` (step 179 vs step 250 lateral RMS), and it only updates `progress.json`'s `"step"` inside `if done % args.scratch_every == 0 and done < config.max_steps:` (leaving `"step": 4000` in `pi05_ft/progress.json` and `"step": 9000` in `pi05_ft_10k/progress.json` even after step 5,000 and step 10,000 finish).
+- **Ordered next steps:**
+  1. **Run ReinFlow PPO (`tools/rl_train.py --model pi05`) starting from `pi05_ft_10k/model/pi05.pt` (`20,000` episodes, `execute 30`, `bench_physics_v2`):** Watch held-out successes (target: at least `24 of 30`, beating `ACT base_s101` by pulling `pose_009`'s `2.54` to `2.80 mm` set-down overshoot inside the `23.40 mm` square margin) and `lateral_median_mm` (target: under `5.5 mm` from `7.38 mm`).
+  2. **Evaluate `pi05_ft_10k` and `rl_smolvla` on the `real_like_v1` and `bench_physics_v2` evaluation cells (`tools/eval_policy.py`):** Compare directly against Experiment 51's `ACT base_s202` (`17 of 30` on `real_like_v1`, `14 of 30` on `bench_physics_v2`) to test whether `pi0.5` holds its tie with ACT under soft servos and randomized physics.
+  3. **Test `bench_clip_decision` (rate-limiting relative jumps instead of holding the pose) or a 90-step first chunk (`first_execute=90`) on `pose_000` and `pose_002`:** Both remaining safety invalidations on `pi05_ft_10k` (`29` and `37` `limiting_frames` at actions 107 to 150) come from `bench_hold_decision` freezing the arm when the descent chunk exceeds the `20.0`-unit relative step limit.

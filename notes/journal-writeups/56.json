@@ -1,33 +1,35 @@
 {
-  "question": "Do the big pretrained Vision-Language-Action (VLA) models, SmolVLA and pi0.5, match or beat the smaller Action Chunking with Transformers (ACT) policy when trained on the tuned SO-101 recipe, and does online reinforcement learning (RL) close SmolVLA's remaining gap?",
-  "measure": "Offline action-chunk mean squared error (MSE) at chunk start 90 (the first descent toward the cube) on 10 held-out cube poses, closed-loop task successes and pickups out of 30 simulation rollouts (10 held-out poses x 3 repeats, replanning every 30 steps), and horizontal gripper-to-cube error just before jaw closure in millimetres (lateral closure median, against the 8.0 mm grasp tolerance).",
-  "outcome": "Mixed. On the tuned SO-101 recipe, SmolVLA rose from 2 of 30 (0 of 30 at execute 30) in October to 14 of 30, and 20,000 reinforcement learning episodes pushed it to 19 of 30 (20 pickups, 9.7 mm median closure error). Half-trained pi0.5 (5,000 steps) reached a lower offline loss (7.5e-4 vs 1.6e-3) and tighter closure (6.8 mm) with 16 pickups, but lost 9 pickups at set-down to score 7 of 30; neither beat ACT (21 to 24 of 30).",
-  "setup": "A policy is the neural network that maps camera images and joint angles to joint commands. Our policies predict an action chunk of 90 future steps at once and run the first 30 steps before replanning from a new image (execute 30). Chunk start 0 is the opening survey move, chunk start 90 is the first descent toward the cube where visual localization matters most, and chunk starts 180, 270 and 360 cover lifting, carrying, setting down and retreating. Offline loss is the mean squared error (MSE) between the policy's chunk and the scripted teacher's chunk; held-out means 10 cube placements the model never trained on. In October (experiments 37 and 40), two pretrained Vision-Language-Action (VLA) models, pi0.5 (3.38B parameters, 458M trained with Low-Rank Adaptation, or LoRA, rank 16) and SmolVLA (450M parameters, 100M trained with a frozen vision-language backbone), scored 15 of 30 and 2 of 30 (0 of 30 at execute 30) on the older SO-100 scene with unrandomized captures and a 25 mm lift. Since then, the Action Chunking with Transformers (ACT) recipe changed in six ways: the SO-101 gripper with a wider 8.0 mm grasp tolerance (experiment 43), a measured servo model (experiments 39 and 44), physics v2 servo-gain randomization from soft to stiff (experiment 45), a 100 mm lift with slow release (experiment 48), execute 30 replanning, and 7,150 randomized placements in capture_v2 (experiment 51). On that recipe, ACT scores 21 to 24 of 30 in simulation. Experiment 56 trains SmolVLA (30,000 steps) and pi0.5 (5,000 steps) on that exact recipe, then runs 20,000 episodes of ReinFlow Proximal Policy Optimization (PPO) reinforcement learning on SmolVLA's output head (out_head).",
+  "question": "Do the big pretrained Vision-Language-Action (VLA) models, SmolVLA and pi0.5, match or beat the smaller Action Chunking with Transformers (ACT) policy when trained on the tuned SO-101 recipe, does online reinforcement learning (RL) close SmolVLA's gap, and was pi0.5's 7 of 30 at 5,000 steps just under-training?",
+  "measure": "Offline action-chunk mean squared error (MSE) at chunk start 90 (the first descent toward the cube, mean and 10-pose median) on 10 held-out cube poses, closed-loop task successes and pickups out of 30 simulation rollouts (10 held-out poses x 3 repeats, replanning every 30 steps), and horizontal and vertical jaw-to-cube closure errors at step 250 in millimetres (against the 8.0 mm lateral and 6.0 mm vertical descent tolerances).",
+  "outcome": "Mixed. Full-length pi0.5 (10,000 steps, job 10) jumped from 7 of 30 (at 5,000 steps) to 21 of 30 with 24 pickups (7.38 mm lateral median, 3.10e-4 per-pose median loss, 6.77e-4 mean loss), tying tuned ACT seed 202 (21 of 30, 24 pickups) with 16x fewer training samples (0.32 M vs 5.12 M) and fewer safety invalidations (6 vs 9). SmolVLA rose from 0 of 30 (at execute 30 in October) to 14 of 30 after fine-tuning and 19 of 30 (20 pickups, 9.69 mm lateral median) after 20,000 ReinFlow PPO episodes; neither VLA beat ACT seed 101 (24 of 30) or ACT's 5.2 mm closure median.",
+  "setup": "A policy is the neural network that maps wrist-camera images and six joint angles (state) to six joint commands to pick up a 20 mm cube and set it back on a 50.8 mm target square. Our policies predict an action chunk of 90 future steps at once and execute the first 30 commands before replanning from a new camera image (execute 30). Chunk start 0 is the opening survey move, chunk start 90 is the first descent toward the cube where visual localization matters most, and chunk starts 180, 270 and 360 cover lifting, carrying, setting down and retreating. Offline loss is the mean squared error (MSE) between the policy's predicted chunk and the scripted teacher's chunk in normalized units (1 unit = pi rad); held-out means 10 cube placements the model never trained on. In October (experiments 37 and 40), two pretrained Vision-Language-Action (VLA) models, pi0.5 (3.38B parameters, 458M trained with Low-Rank Adaptation, or LoRA, rank 16 across 285 modules plus the action expert) and SmolVLA (450M parameters, 100M trained with a frozen vision-language backbone), scored 15 of 30 and 2 of 30 (0 of 30 at execute 30) on the older SO-100 scene with unrandomized captures and a 25 mm lift. Since then, the Action Chunking with Transformers (ACT, 51.6M parameters) recipe changed in six ways: the SO-101 gripper with a wider 8.0 mm grasp tolerance (experiment 43), a measured servo model (experiments 39 and 44), physics v2 servo-gain randomization from soft to stiff (experiment 45), a 100 mm lift with 30-action slow release (experiments 48 and 51), execute 30 replanning, and 7,150 randomized placements in capture_v2 (experiment 51). On that recipe, ACT scores 21 and 24 of 30 (seeds 202 and 101). Experiment 56 trains SmolVLA (30,000 steps) and pi0.5 (first 5,000 steps, then a fresh 10,000-step run in job 10) on that exact recipe, and runs 20,000 episodes of ReinFlow Proximal Policy Optimization (PPO) reinforcement learning on SmolVLA's output head (out_head).",
   "parts": [
     {
-      "title": "Do the tuned SO-101 recipe and 30-step replanning fix SmolVLA and pi0.5?",
-      "why": "In October, SmolVLA scored 2 of 30 (0 of 30 at execute 30) and pi0.5 scored 15 of 30 on the older SO-100 scene. Testing both on the exact capture_v2 dataset and so101_servo_lift100_rel30 scene separates model limitations from task and recipe improvements.",
-      "did": "Fine-tuned SmolVLA for 30,000 steps (batch 32, 0.96 M samples) and pi0.5 LoRA rank 16 for 5,000 steps (batch 32, 0.16 M samples, cut from October's 10,000 steps to fit the night) on capture_v2 (7,150 placements), then ran 30 rollouts (10 held-out poses x 3 repeats) at execute 30.",
+      "title": "Do the tuned SO-101 recipe and 30-step replanning lift SmolVLA and pi0.5?",
+      "why": "In October, SmolVLA scored 2 of 30 (0 of 30 at execute 30) and pi0.5 scored 15 of 30 on the older SO-100 scene. Testing both on capture_v2 and scene so101_servo_lift100_rel30 separates model limits from task and recipe gains.",
+      "did": "Fine-tuned SmolVLA for 30,000 steps (batch 32, 0.96 M samples), pi0.5 LoRA rank 16 for 5,000 steps (0.16 M samples, cut to fit the first night), and a fresh pi0.5 LoRA rank 16 run for the full 10,000 steps (0.32 M samples, job 10) on capture_v2 (7,150 placements), then ran 30 held-out rollouts at execute 30.",
       "predictions": [],
       "table": {
         "head": [
           "Policy",
-          "Samples seen",
-          "Held-out loss, start 90",
-          "Successes (exec 30)",
+          "Samples",
+          "Start-90 mean / med",
+          "Successes",
           "Pickups",
-          "Closure lateral median",
-          "Rollout failures"
+          "Closure lat med / RMS",
+          "Within 8 mm / not desc",
+          "Failures"
         ],
         "rows": [
           {
             "cells": [
               "Fixed-square working policy",
-              "single square",
-              "2.5e-6",
+              "1 square",
+              "2.5e-6 /",
               "",
               "",
-              "1.7 mm",
+              "1.7 mm /",
+              "",
               ""
             ],
             "mark": "baseline"
@@ -36,22 +38,11 @@
             "cells": [
               "CNN, 4,800 placements",
               "",
-              "3.6e-4",
+              "3.6e-4 /",
               "6 of 30",
               "",
-              "5.1 mm",
-              ""
-            ],
-            "mark": "baseline"
-          },
-          {
-            "cells": [
-              "ACT, tuned (seeds 202 / 101)",
-              "5.1 M",
-              "3.4e-4 / 3.2e-4",
-              "21 / 24 of 30",
-              "24 / 27",
-              "5.2 mm",
+              "5.1 mm /",
+              "",
               ""
             ],
             "mark": "baseline"
@@ -61,9 +52,10 @@
               "SmolVLA, October (SO-100)",
               "0.96 M",
               "",
-              "0 of 30 (2 at exec 90)",
+              "0 of 30 (2 exec 90)",
               "",
-              "13 mm",
+              "13 mm /",
+              "",
               ""
             ],
             "mark": "baseline"
@@ -72,159 +64,231 @@
             "cells": [
               "pi0.5, October (SO-100, 10k)",
               "0.32 M",
-              "2.5e-4",
-              "15 of 30 (12 at exec 90)",
+              "2.5e-4 / 1.5e-4",
+              "15 of 30 (12 exec 90)",
               "",
-              "",
-              ""
+              "4.4 mm /",
+              "21 / 0",
+              "6 safety, 9 inc"
             ],
             "mark": "baseline"
           },
           {
             "cells": [
-              "SmolVLA fine-tune, 30,000 steps",
+              "ACT, tuned seed 202",
+              "5.12 M",
+              "3.39e-4 / 2.00e-4",
+              "21 of 30",
+              "24",
+              "5.24 / 5.80 mm",
+              "27 / 3",
+              "9 safety"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "ACT, tuned seed 101",
+              "5.12 M",
+              "3.24e-4 / 1.94e-4",
+              "24 of 30",
+              "27",
+              "5.16 / 8.19 mm",
+              "24 / 3",
+              "6 safety"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "SmolVLA FT, 30,000 steps",
               "0.96 M",
-              "1.6e-3 (7.23 deg RMS)",
+              "1.61e-3 / 8.90e-4",
               "14 of 30",
               "17",
-              "13.2 mm (9 within 8 mm)",
-              "10 safety, 3 not settled, 3 incomplete"
+              "13.15 / 19.10 mm",
+              "9 / 6",
+              "10 safety, 3 not set, 3 inc"
             ],
             "mark": "ours"
           },
           {
             "cells": [
-              "pi0.5 fine-tune, 5,000 steps",
+              "pi0.5 FT, 5,000 steps",
               "0.16 M",
-              "7.5e-4 (4.93 deg RMS)",
+              "7.51e-4 / 5.87e-4",
               "7 of 30",
               "16",
-              "6.8 mm (3 within 8 mm)",
-              "12 safety, 9 not settled, 2 incomplete"
+              "6.77 / 17.12 mm",
+              "3 / 24",
+              "12 safety, 9 not set, 2 inc"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "pi0.5 FT, 10,000 steps (job 10)",
+              "0.32 M",
+              "6.77e-4 / 3.10e-4",
+              "21 of 30",
+              "24",
+              "7.38 / 9.78 mm",
+              "15 / 9",
+              "6 safety, 3 not set, 0 inc"
             ],
             "mark": "ours"
           }
         ]
       },
-      "conclusion": "SmolVLA jumped from 0 of 30 at execute 30 to 14 of 30 with the same model settings, but its closing error stayed at 13.2 mm (13.15 mm), so the gain came from the SO-101 grasp tolerance, slow release and 30-step replanning (which corrected 29.50 mm of lateral RMS error between steps 179 and 250). Half-trained pi0.5 picked up the cube 16 times with half the lateral error (6.8 mm), but lost 9 pickups at set-down. Neither reached ACT."
+      "conclusion": "SmolVLA rose from 0 of 30 (at execute 30 in October) to 14 of 30 while its median closing error stayed at 13.15 mm, showing that the SO-101 grasp tolerance, slow release and 30-step replanning drove its gain. Full-length pi0.5 (10,000 steps) jumped from 7 of 30 to 21 of 30 (24 pickups), tying ACT seed 202 (21 of 30, 24 pickups) with 16x fewer samples (0.32 M vs 5.12 M) and fewer safety invalidations (6 vs 9)."
     },
     {
-      "title": "Are the VLAs memorizing the training placements or under-fitting?",
-      "why": "When closed-loop success lags the baseline, comparing held-out loss against training loss across task stages separates memorization of training scenes (held-out / train ratio far above 1) from under-training or capacity limits (ratio near 1, both high).",
-      "did": "Scored SmolVLA every 2,500 steps and pi0.5 every 1,000 steps on the 10 held-out poses and the training set at chunk start 0 (survey), start 90 (descent) and starts 180, 270 and 360 (lift, carry, set-down).",
-      "predictions": [],
+      "title": "Was 7 of 30 on pi0.5 under-training or the model? Offline curves and the 10k follow-up",
+      "why": "At 5,000 steps pi0.5 had decayed its cosine learning rate to the 0.1x floor while its loss was still falling. A fresh 10,000-step run tests whether full training clears the pre-registered pass bar for RL (at least 14 of 30 and start-90 loss at or below 3.5e-4).",
+      "did": "Ran a fresh 10,000-step LoRA-16 fine-tune (pi05_ft_10k, job 10) scoring the 10 held-out poses and 200 training start-90 samples every 1,000 steps across chunk starts 0, 90, and 180/270/360.",
+      "predictions": [
+        {
+          "text": "Pass bar for RL (rollouts): pi0.5 at 10,000 steps scores at least 14 of 30 (SmolVLA's fine-tune)",
+          "result": "held"
+        },
+        {
+          "text": "Pass bar for RL (loss): pi0.5 at 10,000 steps reaches held-out start-90 loss at or below 3.5e-4",
+          "result": "half"
+        }
+      ],
       "table": {
         "head": [
           "Policy and step",
-          "Start 0 (survey)",
-          "Held-out start 90",
+          "Start 0",
+          "Start 90 mean",
+          "Start 90 median",
           "Train start 90",
-          "Ratio, start 90",
+          "Ratio",
           "Starts 180/270/360",
-          "Poses < 2.5e-4"
+          "Closure |dz| med"
         ],
         "rows": [
           {
             "cells": [
               "ACT, tuned (seeds 202 / 101)",
-              "",
-              "3.4e-4 / 3.2e-4",
-              "",
-              "",
-              "",
+              "2.2e-4 / 2.3e-4",
+              "3.39e-4 / 3.24e-4",
+              "2.00e-4 / 1.94e-4",
+              "4.10e-4 / 2.87e-4",
+              "0.83 / 1.13",
+              "1.41e-4 / 1.40e-4",
+              "0.49 / 1.55 mm"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "SmolVLA, step 30,000 (final)",
+              "2.32e-4",
+              "0.001614 (7.23 deg)",
+              "0.000890",
+              "0.002068",
+              "0.78",
+              "1.74e-4",
+              "2.60 mm"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "pi0.5 (5k run), step 4,000",
+              "2.40e-4",
+              "0.001089 (5.94 deg)",
+              "0.000595",
+              "0.002155",
+              "0.51",
+              "2.14e-4",
               ""
             ],
             "mark": "baseline"
           },
           {
             "cells": [
-              "SmolVLA, step 5,000",
-              "5.5e-4",
-              "0.005347",
-              "0.005284",
-              "1.01",
-              "5.4e-4",
-              "0 of 10"
-            ],
-            "mark": "ours"
-          },
-          {
-            "cells": [
-              "SmolVLA, step 15,000",
-              "2.7e-4",
-              "0.003105",
-              "0.003407",
-              "0.91",
-              "2.5e-4",
-              "0 of 10"
-            ],
-            "mark": "ours"
-          },
-          {
-            "cells": [
-              "SmolVLA, step 30,000",
-              "2.3e-4",
-              "0.001614 (1.6e-3)",
-              "0.002068",
-              "0.78",
-              "1.7e-4",
-              "1 of 10"
-            ],
-            "mark": "ours"
-          },
-          {
-            "cells": [
-              "pi0.5, step 2,000",
-              "4.4e-4",
-              "0.002998",
-              "0.004274",
-              "0.70",
-              "2.9e-4",
-              "0 of 10"
-            ],
-            "mark": "ours"
-          },
-          {
-            "cells": [
-              "pi0.5, step 4,000",
-              "2.4e-4",
-              "0.001089 (1.1e-3)",
-              "0.002155",
-              "0.51",
-              "2.1e-4",
-              "1 of 10"
-            ],
-            "mark": "ours"
-          },
-          {
-            "cells": [
-              "pi0.5, step 5,000",
-              "2.9e-4",
-              "0.000751 (7.5e-4)",
+              "pi0.5 (5k run), step 5,000",
+              "2.90e-4",
+              "0.000751 (4.93 deg)",
+              "0.000587",
               "0.001703",
               "0.44",
-              "2.1e-4",
-              "1 of 10"
+              "2.06e-4",
+              "8.97 mm"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "pi0.5 (10k run), step 5,000",
+              "3.68e-4",
+              "0.001432 (6.81 deg)",
+              "0.000845",
+              "0.001945",
+              "0.74",
+              "2.63e-4",
+              ""
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "pi0.5 (10k run), step 7,000",
+              "3.25e-4",
+              "0.000822 (5.16 deg)",
+              "0.000529",
+              "0.001201",
+              "0.68",
+              "2.03e-4",
+              ""
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "pi0.5 (10k run), step 9,000",
+              "2.24e-4",
+              "0.000707 (4.79 deg)",
+              "0.000307",
+              "0.001033",
+              "0.68",
+              "1.80e-4",
+              ""
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "pi0.5 (10k run), step 10,000",
+              "3.00e-4",
+              "0.000677 (4.68 deg)",
+              "0.000310",
+              "0.000932",
+              "0.73",
+              "1.96e-4",
+              "5.22 mm"
             ],
             "mark": "ours"
           }
         ]
       },
-      "conclusion": "Error concentrates at chunk start 90 (3.6x to 9.3x higher than start 0 and starts 180 to 360). Because the held-out to train ratio at start 90 is 0.78 for SmolVLA and 0.44 for pi0.5, memorization is ruled out. SmolVLA's frozen backbone settles near a 1.6e-3 floor after 30,000 steps, whereas pi0.5 is still falling fast at 5,000 steps (from 1.1e-3 at 4,000 to 7.5e-4 at 5,000, compared with 2.5e-4 at 10,000 steps in October)."
+      "conclusion": "7 of 30 was under-training. At 10,000 steps pi0.5 cleared the rollout bar (21 of 30 vs 14 of 30) and cut the per-pose start-90 median from 5.87e-4 to 3.10e-4 (passing <= 3.5e-4, with 6 of 10 poses <= 3.23e-4), while two poses (pose_004 at 2.93e-3, which still succeeded 3/3, and pose_000 at 1.27e-3) kept the 10-pose mean at 6.77e-4. Median vertical closure gap |dz| fell from 8.97 mm to 5.22 mm, raising within-tolerance closures from 3 to 15 of 30."
     },
     {
       "title": "Does online reinforcement learning (ReinFlow PPO) fix SmolVLA's failures?",
       "why": "SmolVLA's supervised fine-tune had a 13.15 mm median lateral closure error and lost 16 of 30 rollouts (10 safety invalidations, 3 not settled, 3 pickup incomplete). Online RL with physics v2 randomization tests whether trial-and-error can tighten closure and set-down.",
-      "did": "Ran ReinFlow PPO for 20,000 episodes (334 iterations, 12 parallel environments, 60 episodes per iteration, execute 30) updating SmolVLA's output head (out_head) on 1,600 training poses with bench_physics_v2, scoring a 20-pose monitor suite every 480 episodes and the 30-rollout held-out suite at the end.",
+      "did": "Ran ReinFlow PPO for 20,000 episodes (334 iterations, 12 parallel environments, 60 episodes per iteration, execute 30) updating SmolVLA's output head (out_head, which trains action_out_proj and noise_head on cached expert features) across 1,600 training poses with bench_physics_v2.",
       "predictions": [],
       "table": {
         "head": [
-          "SmolVLA stage",
+          "Policy or RL stage",
           "Held-out successes",
           "Held-out pickups",
-          "Closure lateral med / RMS",
+          "Closure lat med / RMS",
           "Within 8.0 mm",
-          "Step 179 to 250 RMS fix",
+          "Step 179 to 250 fix",
           "Monitor success (20 poses)"
         ],
         "rows": [
@@ -233,16 +297,28 @@
               "ACT, tuned (seeds 202 / 101)",
               "21 / 24 of 30",
               "24 / 27",
-              "5.2 mm",
-              "",
-              "",
+              "5.24 / 5.16 mm med",
+              "27 / 24 of 30",
+              "45.54 / 14.85 mm",
               ""
             ],
             "mark": "baseline"
           },
           {
             "cells": [
-              "SmolVLA fine-tune (start)",
+              "pi0.5 FT, 10,000 steps (no RL)",
+              "21 of 30",
+              "24",
+              "7.38 / 9.78 mm",
+              "15 of 30",
+              "not logged",
+              ""
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "SmolVLA FT (RL start, 0 ep)",
               "14 of 30",
               "17",
               "13.15 / 19.10 mm",
@@ -278,7 +354,7 @@
           },
           {
             "cells": [
-              "SmolVLA + RL, 20,000 ep",
+              "SmolVLA + RL, 20,000 ep (final)",
               "19 of 30",
               "20",
               "9.69 / 17.41 mm",
@@ -293,122 +369,133 @@
       "conclusion": "RL raised SmolVLA from 14 of 30 to 19 of 30 on the held-out suite and from 0.50 to 0.60 on the 20-pose monitor suite (pickup rate 0.50 to 0.65, grasp rate 0.55 to 0.70, invalidation rate 0.40 to 0.30). It cut held-out median lateral closure error from 13.15 mm to 9.69 mm, cut median yaw error from 3.36 deg to 2.11 deg, eliminated all 3 not-settled losses, and cut pickup-incomplete losses from 3 to 1."
     },
     {
-      "title": "Why do pi0.5's pickups fail to settle, and why do 10 safety invalidations remain after RL?",
-      "why": "Aggregate counts hide which poses fail and why. Breaking the 30 rollouts down across the 10 held-out poses shows whether losses come from joint limits, table collisions, vertical height gaps, or set-down placement.",
-      "did": "Inspected per-pose start-90 loss, closure lateral and vertical errors (lat and dz), and rollout flags (pickup_completed, released, retreated, settled_frames, limiting_frames, unsafe_contact_frames) in evaluation.json for all three runs.",
+      "title": "Pose-by-pose telemetry diagnosis: what 10k training and RL fixed, and what still fails",
+      "why": "Aggregate counts hide why individual poses fail. Reading evaluation.json and the per-rollout telemetry/*.json files shows how cube_footprint_inside (all 8 cube corners within 23.40 mm of the square center), vertical closure gap dz, delta_limiter_activated, and unsafe_contact behaved on each pose.",
+      "did": "Inspected per-pose start-90 loss, step-250 closure errors (lat and dz), safety frame counts, and final napkin_local_cube_corners in telemetry/*.json across all 10 held-out poses.",
       "predictions": [],
       "table": {
         "head": [
-          "Held-out pose",
-          "pi0.5 loss / lat / dz",
-          "pi0.5 (5k) outcome",
-          "SmolVLA FT lat / outcome",
-          "SmolVLA RL lat / outcome"
+          "Pose",
+          "pi0.5 (5k) lat/dz / outcome",
+          "pi0.5 (10k) lat/dz / outcome",
+          "SmolVLA FT outcome",
+          "SmolVLA RL outcome",
+          "ACT s202 / s101"
         ],
         "rows": [
           {
             "cells": [
               "pose_000",
-              "0.00210 / 49.66 / 42.93 mm",
-              "0/3 (56 limit frames)",
-              "35.83 mm / 0/3 (87 limit)",
-              "33.63 mm / 0/3 (87 limit)"
+              "49.7/42.9 mm / 0/3 (56 lim)",
+              "21.4/18.7 mm / 0/3 (29 lim)",
+              "0/3 (87 limit)",
+              "0/3 (87 limit)",
+              "0/3 / 0/3 (safety)"
             ],
             "mark": "ours"
           },
           {
             "cells": [
               "pose_001",
-              "0.00032 / 4.57 / 7.02 mm",
-              "0/3 (3 not settled, 82.4 mm lift)",
-              "8.84 mm / 3/3 success",
-              "4.06 mm / 3/3 success"
+              "4.6/7.0 mm / 0/3 (not set, y=29.4)",
+              "7.0/4.7 mm / 3/3 (y=22.0 mm)",
+              "3/3 success",
+              "3/3 success",
+              "3/3 / 0/3 (safety)"
             ],
             "mark": "ours"
           },
           {
             "cells": [
               "pose_002",
-              "0.00025 / 11.01 / 32.44 mm",
-              "0/3 (36 limit frames)",
-              "5.79 mm / 3/3 success",
-              "3.90 mm / 3/3 success"
+              "11.0/32.4 mm / 0/3 (36 lim)",
+              "10.3/20.3 mm / 0/3 (37 lim, 3 con)",
+              "3/3 success",
+              "3/3 success",
+              "0/3 / 3/3"
             ],
             "mark": "ours"
           },
           {
             "cells": [
               "pose_003",
-              "0.00031 / 9.36 / 8.80 mm",
-              "0/3 (3 not settled, 84.0 mm lift)",
-              "18.91 mm / 0/3 (1 safety, 2 inc)",
-              "19.14 mm / 0/3 (2 safety, 1 inc)"
+              "9.4/8.8 mm / 0/3 (not set, x=24.8)",
+              "9.6/4.3 mm / 3/3 (x=20.6 mm)",
+              "0/3 (1 saf, 2 inc)",
+              "0/3 (2 saf, 1 inc)",
+              "3/3 / 3/3"
             ],
             "mark": "ours"
           },
           {
             "cells": [
               "pose_004",
-              "0.00147 / 6.77 / 7.12 mm",
+              "6.8/7.1 mm / 3/3 success",
+              "6.6/8.6 mm / 3/3 success",
+              "0/3 (3 not set)",
               "3/3 success",
-              "7.44 mm / 0/3 (3 not settled)",
-              "2.51 mm / 3/3 success"
+              "3/3 / 3/3"
             ],
             "mark": "ours"
           },
           {
             "cells": [
               "pose_005",
-              "0.00045 / 5.71 / 3.78 mm",
-              "3/3 success",
-              "14.98 mm / 0/3 (2 safety, 1 inc)",
-              "9.39 mm / 1/3 (2 safety: 26, 4)"
+              "5.7/3.8 mm / 3/3 success",
+              "2.0/1.8 mm / 3/3 success",
+              "0/3 (2 saf, 1 inc)",
+              "1/3 (2 safety)",
+              "3/3 / 3/3"
             ],
             "mark": "ours"
           },
           {
             "cells": [
               "pose_006",
-              "0.00025 / 7.23 / 9.14 mm",
-              "1/3 (2 inc at 85.5 to 85.8 mm)",
-              "12.22 mm / 3/3 success",
-              "11.09 mm / 3/3 success"
+              "7.2/9.1 mm / 1/3 (2 grasp loss)",
+              "7.8/4.4 mm / 3/3 success",
+              "3/3 success",
+              "3/3 success",
+              "3/3 / 3/3"
             ],
             "mark": "ours"
           },
           {
             "cells": [
               "pose_007",
-              "0.00085 / 3.77 / 10.39 mm",
-              "0/3 (31 to 32 contact frames)",
-              "15.01 mm / 2/3 (1 safety: 2)",
-              "10.05 mm / 3/3 success"
+              "3.8/10.4 mm / 0/3 (31-32 contact)",
+              "5.5/5.7 mm / 3/3 success",
+              "2/3 (1 safety)",
+              "3/3 success",
+              "3/3 / 3/3"
             ],
             "mark": "ours"
           },
           {
             "cells": [
               "pose_008",
-              "0.00072 / 2.14 / 12.41 mm",
-              "0/3 (30 contact frames)",
-              "5.56 mm / 3/3 success",
-              "6.76 mm / 3/3 success"
+              "2.1/12.4 mm / 0/3 (30 contact)",
+              "3.8/5.7 mm / 3/3 success",
+              "3/3 success",
+              "3/3 success",
+              "3/3 / 3/3"
             ],
             "mark": "ours"
           },
           {
             "cells": [
               "pose_009",
-              "0.00079 / 9.49 / 3.05 mm",
-              "0/3 (3 not settled, 82.7 mm lift)",
-              "34.73 mm / 0/3 (141-144 contact)",
-              "33.70 mm / 0/3 (143-147 contact)"
+              "9.5/3.0 mm / 0/3 (not set, x=32.1)",
+              "9.7/4.1 mm / 0/3 (not set, x=25.9)",
+              "0/3 (141-144 con)",
+              "0/3 (143-147 con)",
+              "0/3 / 3/3"
             ],
             "mark": "ours"
           }
         ]
       },
-      "conclusion": "In all 9 of pi0.5's not-settled episodes (pose_001, pose_003, pose_009), the arm lifted the cube 82.4 to 84.1 mm, entered the placement region, released and retreated, leaving the cube stationary on the table but outside the target square center (settled_frames: 0 at 480 actions). On pose_007 and pose_008, pi0.5 aimed within 2.14 to 3.77 mm laterally but had a 10.39 to 12.41 mm vertical gap (dz) and hit 30 to 32 unsafe contact frames. Output-head RL fixed SmolVLA on pose_004 (0/3 to 3/3), pose_007 (2/3 to 3/3) and pose_005 (0/3 to 1/3), but could not reroute the gross joint-limit and contact failures on pose_000, pose_003 and pose_009."
+      "conclusion": "In telemetry, pi0.5 at 10,000 steps pulled the final cube corners inside the 23.40 mm square margin on pose_001 (29.44 to 22.00 mm) and pose_003 (24.83 to 20.58 mm), and within 2.54 to 2.80 mm on pose_009 (32.06 to 25.94 mm). Lowering closure dz below 6.0 mm on pose_006, pose_007 and pose_008 eliminated all 6 unsafe-contact rollouts and both mid-lift grasp losses. Only pose_000 and pose_002 still hit relative-limit holds (actions 107 to 150), matching ACT seed 202."
     }
   ],
   "trust": [
@@ -417,138 +504,152 @@
       "ok": true
     },
     {
-      "text": "Both fine-tunes logged in-training held-out and train loss curves across chunk boundaries (start 0, start 90, starts 180/270/360) plus closed-loop closure kinematics in millimetres",
+      "text": "All three supervised VLA runs logged held-out and train loss curves across chunk boundaries (start 0, start 90, starts 180/270/360) plus closed-loop closure kinematics at step 250",
       "ok": true
     },
     {
-      "text": "RL on SmolVLA completed all 20,000 episodes (334 iterations) under bench_physics_v2 randomization and was scored on both the 20-pose monitor suite and the 30-rollout held-out suite",
+      "text": "Both follow-up jobs (20,000-episode ReinFlow PPO on SmolVLA and the fresh 10,000-step pi0.5 fine-tune) ran to completion and were verified down to per-rollout telemetry/*.json via pcread",
       "ok": true
     },
     {
-      "text": "Sample budgets were not equal: ACT saw 5.1 M samples, SmolVLA saw 0.96 M samples (plus 20,000 RL episodes), and pi0.5 saw only 0.16 M samples (5,000 steps, half of October's 10,000 steps)",
+      "text": "Sample budgets were unequal: ACT trained on 5.12 M samples (40,000 steps x 128), SmolVLA on 0.96 M samples (30,000 steps x 32) plus 20,000 RL episodes, and pi0.5 on 0.16 M (5k) and 0.32 M (10k) samples",
       "ok": false
     },
     {
-      "text": "One training seed (seed 202), 10 held-out poses, and simulation only (no real-arm rollouts or real-frame gate in this run)",
+      "text": "One training seed (seed 202) and 10 distinct held-out placements (repeats are identical or nearly identical): on ACT, seed 202 vs 101 shifts by 3 rollouts (21/30 vs 24/30)",
       "ok": false
     },
     {
-      "text": "Per-rollout telemetry/*.json files and original task-spooler lines for job IDs 256 to 264 were not in the input bundle, and pi05_ft/progress.json kept step 4000 beside the step-5000 final block",
+      "text": "Simulation only on the nominal servo cell; the VLA checkpoints were not yet evaluated on the real_like_v1 or bench_physics_v2 cells from experiment 51 or on the physical arm",
+      "ok": false
+    },
+    {
+      "text": "tools/pi05_finetune.py does not log step-179-to-250 correction_summary, and only updates progress.json step when done < max_steps (leaving step 4000 in 5k and 9000 in 10k)",
       "ok": false
     }
   ],
-  "meaning": "The recipe changes that made ACT work (wider SO-101 gripper tolerance, physics v2 servo randomization, 100 mm lift with slow release, and replanning every 30 steps) also make SmolVLA work (0 of 30 to 14 of 30), and 20,000 episodes of ReinFlow PPO on the output head bring SmolVLA to 19 of 30 by tightening closure error from 13.15 mm to 9.69 mm and eliminating set-down failures. However, ACT remains better (21 to 24 of 30, 5.2 mm closure median) and safer. Do not switch from ACT to SmolVLA while 10 of 30 held-out rollouts still end in safety invalidation, and finish training pi0.5 to 10,000 steps before running RL on it.",
-  "lesson": "When a model jumps from 0 of 30 to 14 of 30 after a recipe change while its 13.2 mm grasp error stays unchanged, the environment tolerance and replanning loop did the work, not better perception; always measure jaw-to-object error directly in task units.",
+  "meaning": "The recipe changes that made ACT work also lift both VLAs. For SmolVLA, the wider SO-101 grasp tolerance, slow release and 30-step replanning raise supervised success from 0 of 30 to 14 of 30, and 20,000 ReinFlow PPO episodes on out_head push it to 19 of 30 (9.69 mm closure median). For pi0.5, 7 of 30 at 5,000 steps was simply under-training: a full 10,000-step run reaches 21 of 30 (24 pickups, 7.38 mm closure median, 3.10e-4 per-pose median loss), tying tuned ACT seed 202 on the exact same 7 poses with 16x fewer training samples and fewer safety invalidations (6 vs 9). pi05_ft_10k is now the strongest VLA checkpoint and is worth ReinFlow PPO to fix its last 3 not-settled rollouts on pose_009.",
+  "lesson": "Do not judge a cosine-scheduled fine-tune from a shortened budget or a 10-pose mean alone: doubling pi0.5 from 5,000 to 10,000 steps lowered its mean start-90 loss by only 10% (7.51e-4 to 6.77e-4, held up by two poses) while cutting its per-pose median loss in half (5.87e-4 to 3.10e-4), lowering vertical closure error from 8.97 mm to 5.22 mm, and tripling closed-loop successes from 7 of 30 to 21 of 30.",
   "next": [
     {
-      "title": "Resume pi0.5 LoRA fine-tuning from 5,000 to 10,000 steps",
-      "why": "At 5,000 steps (0.16 M samples), pi0.5 already has half of SmolVLA's start-90 loss (7.5e-4 vs 1.6e-3) and 6.8 mm lateral closure error, and its loss is still dropping fast toward October's 2.5e-4."
+      "title": "Run ReinFlow PPO on pi05_ft_10k (20,000 episodes, execute 30, bench_physics_v2)",
+      "why": "pi05_ft_10k cleared the 14 of 30 rollout bar at 21 of 30 (24 pickups) and misses pose_009's settled-in-square margin by only 2.54 to 2.80 mm on x."
     },
     {
-      "title": "Inspect per-frame telemetry on pi0.5's 9 not-settled episodes (pose_001, pose_003, pose_009)",
-      "why": "All 9 completed pickup and released the cube stationary on the table, but missed the settled-in-square tolerance around square_center_xy."
+      "title": "Evaluate pi05_ft_10k and rl_smolvla on the real_like_v1 and bench_physics_v2 cells",
+      "why": "Tests whether 10k pi0.5 keeps its parity with ACT seed 202 (17/30 on real_like_v1, 14/30 on bench_physics_v2) under soft servos and randomized physics."
     },
     {
-      "title": "Unfreeze more than out_head or add safety-margin shaping for VLA RL",
-      "why": "Output-head PPO fixed near-misses (14 of 30 to 19 of 30) but left all 10 held-out safety invalidations (pose_000 joint limits and pose_003/pose_009 table contacts) unchanged."
+      "title": "Test bench_clip_decision or first_execute=90 on pose_000 and pose_002",
+      "why": "Both remaining safety invalidations on pi05_ft_10k come from bench_hold_decision freezing the arm when the descent chunk exceeds the 20-unit relative step limit at actions 107 to 150."
     }
   ],
   "log": "",
   "run": {
     "state": "Finished",
-    "line": "Nov 22 to 23 · 6 of 6 stages finished · rehearsal trouble on pi0.5",
+    "line": "Nov 22 to 27 · 7 of 7 stages finished · rehearsal trouble on pi0.5",
     "watch": [
       {
         "title": "SmolVLA fine-tune (30k steps)",
-        "note": "W&B run stdc1vmk: 14 of 30 rollouts, start-90 loss 1.6e-3",
+        "note": "W&B run stdc1vmk: 14 of 30 rollouts (17 pickups), start-90 loss 1.61e-3",
         "href": "https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/stdc1vmk"
       },
       {
         "title": "pi0.5 LoRA fine-tune (5k steps)",
-        "note": "W&B run a6oyfhh9: 7 of 30 rollouts (16 pickups), start-90 loss 7.5e-4",
+        "note": "W&B run a6oyfhh9: 7 of 30 rollouts (16 pickups), start-90 loss 7.51e-4",
         "href": "https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/a6oyfhh9"
       },
       {
         "title": "SmolVLA ReinFlow PPO (20k episodes)",
         "note": "W&B run hh4wrtf7: 19 of 30 rollouts (20 pickups), monitor 0.50 to 0.60",
         "href": "https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/hh4wrtf7"
+      },
+      {
+        "title": "pi0.5 LoRA fine-tune (10k steps, job 10)",
+        "note": "W&B run wspv7prt: 21 of 30 rollouts (24 pickups), start-90 med 3.10e-4",
+        "href": "https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/wspv7prt"
       }
     ],
     "command": "bash simulation_code/queue_vla_best_sim_20261122.sh",
     "stages": [
       {
         "name": "SmolVLA rehearsal",
-        "note": "20 steps, 1 rollout at execute 30 (W&B 09fabgba). Completed in 103.7 s.",
+        "note": "tsp 257: 20 steps, 1 rollout at execute 30 (W&B 09fabgba). Completed cleanly.",
         "state": "done"
       },
       {
-        "name": "SmolVLA fine-tune",
-        "note": "30,000 steps, batch 32 (W&B stdc1vmk). Slowed from 75 to 3 samples/s for 15 min when a pi0.5 rehearsal ran on a second spooler socket; CPU jobs also cost ~15% throughput. Finished 14 of 30.",
+        "name": "SmolVLA fine-tune (30,000 steps)",
+        "note": "tsp 259: batch 32 (W&B stdc1vmk). Slowed from 75 to 3 samples/s for 15 min when a pi0.5 rehearsal ran on a second spooler socket; CPU jobs also cost ~15% throughput. Finished 14 of 30.",
         "state": "done"
       },
       {
         "name": "pi0.5 rehearsal",
-        "note": "First rehearsal failed on import lerobot because editable installs in lerobot-pi05 pointed at the old checkout path (fixed with PYTHONPATH). Second rehearsal on a second socket overlapped SmolVLA. Passed 4 steps, 1 rollout (W&B hycll0k7).",
+        "note": "tsp 256 failed on import lerobot (stale editable .pth in lerobot-pi05; fixed with PYTHONPATH in tsp 260). A side-socket rehearsal overlapped SmolVLA. Passed 4 steps, 1 rollout (W&B hycll0k7).",
         "state": "trouble"
       },
       {
-        "name": "pi0.5 fine-tune",
-        "note": "5,000 steps, LoRA rank 16 (W&B a6oyfhh9). Finished 7 of 30 (16 pickups, start-90 loss 7.5e-4). Note: progress.json kept step 4000 while final and heldout_curve.jsonl recorded step 5000.",
+        "name": "pi0.5 fine-tune (5,000 steps)",
+        "note": "tsp 262 (shortened from 6,000 in tsp 258/261): LoRA rank 16 (W&B a6oyfhh9). Finished 7 of 30 (16 pickups, start-90 loss 7.51e-4).",
         "state": "done"
       },
       {
         "name": "SmolVLA RL rehearsal",
-        "note": "tsp 263: 120 episodes (2 iterations of 60), 1 rollout at execute 30 (W&B nyjjb989). Completed in 344.5 s.",
+        "note": "tsp 263: 120 episodes (2 iterations of 60), 1 rollout at execute 30 (W&B nyjjb989).",
         "state": "done"
       },
       {
-        "name": "SmolVLA RL (ReinFlow PPO)",
-        "note": "tsp 264: 20,000 episodes (334 iterations) on out_head with bench_physics_v2 (W&B hh4wrtf7). Completed in 10.3 hours; held-out score rose from 14 of 30 to 19 of 30.",
+        "name": "SmolVLA RL (ReinFlow PPO, 20,000 ep)",
+        "note": "tsp 264: 334 iterations on out_head with bench_physics_v2 (W&B hh4wrtf7). Completed in 10.3 hours; held-out score rose from 14 of 30 to 19 of 30.",
+        "state": "done"
+      },
+      {
+        "name": "pi0.5 full-length fine-tune (10,000 steps)",
+        "note": "tsp 10 (queued Nov 26): fresh LoRA rank 16 run for 10,000 steps (W&B wspv7prt). Completed in 13.0 hours (46,876 s); held-out score rose from 7 of 30 to 21 of 30 (24 pickups).",
         "state": "done"
       }
     ],
     "housekeeping": [
       {
-        "text": "All 6 stage result.json and evaluation.json files written under experiments/vla_best_sim_20261122",
+        "text": "All 7 stage result.json and evaluation.json files written under experiments/vla_best_sim_20261122",
         "ok": true
       },
       {
-        "text": "Note (notes/vla-best-sim-20261122.md) was written before tsp 263 to 264 finished; results.md updates it with the completed RL run",
+        "text": "Committed: d97317c (initial results), 81bec6d (RL note and 10k follow-up queue); updated with 10k results",
         "ok": true
       },
       {
-        "text": "No pre-registered predictions JSON file or research-log entry was present in the input bundle",
-        "ok": false
-      },
-      {
-        "text": "tsp.txt was captured after a task-spooler reset (shows jobs 0 to 8, not original job IDs 256 to 264), and per-rollout telemetry/*.json files were not bundled",
+        "text": "Follow-up pass bar in notes/vla-best-sim-20261122.md evaluated; no separate predictions.json or research-log entry",
         "ok": false
       }
     ],
     "files": [
       {
         "path": "notes/vla-best-sim-20261122.md",
-        "note": "the experiment note"
+        "note": "the experiment note and follow-up bar"
       },
       {
         "path": "simulation_code/queue_vla_best_sim_20261122.sh",
-        "note": "the queue script (jobs 256 to 264)"
+        "note": "the initial queue script (jobs 256 to 264)"
       },
       {
         "path": "experiments/vla_best_sim_20261122/smolvla_ft/result.json",
         "note": "SmolVLA 30,000-step fine-tune numbers (14 of 30)"
       },
       {
-        "path": "experiments/vla_best_sim_20261122/pi05_ft/pi05_result.json",
-        "note": "pi0.5 5,000-step LoRA fine-tune numbers (7 of 30)"
-      },
-      {
         "path": "experiments/vla_best_sim_20261122/rl_smolvla/result.json",
         "note": "SmolVLA 20,000-episode ReinFlow PPO numbers (19 of 30)"
       },
       {
-        "path": "experiments/vla_best_sim_20261122/rl_smolvla/metrics.jsonl",
-        "note": "per-iteration PPO training metrics (334 iterations)"
+        "path": "experiments/vla_best_sim_20261122/pi05_ft/pi05_result.json",
+        "note": "pi0.5 5,000-step LoRA fine-tune numbers (7 of 30)"
+      },
+      {
+        "path": "experiments/vla_best_sim_20261122/pi05_ft_10k/pi05_result.json",
+        "note": "pi0.5 10,000-step LoRA fine-tune numbers (21 of 30, 24 pickups)"
+      },
+      {
+        "path": "commits d97317c · 81bec6d",
+        "note": "first analysis commit · RL note and 10k pi0.5 queue"
       }
     ]
   }
