@@ -10,7 +10,8 @@ The fields and their limits are in notes/journal-writeups/README.md.
   python tools/journal_writeup.py put --all
   python tools/journal_writeup.py get NN           print what the journal has
   python tools/journal_writeup.py record           list the journal's experiments
-  python tools/journal_writeup.py add FILE.json    create a record ({question, direction, when, status, ...})
+  python tools/journal_writeup.py add FILE.json    create a record; every field of RECORD_FIELDS is required
+  python tools/journal_writeup.py pictures         list the card pictures in use, with an experiment that has each
   python tools/journal_writeup.py update NN FILE.json   patch a record's fields (status, answer, numbers, ...)
 
 The journal's address comes from JOURNAL_URL (default: the laptop's tailnet address).
@@ -156,6 +157,24 @@ def numbers(args):
     return args or sorted(p.stem for p in DIR.glob("[0-9]*.json"))
 
 
+# What a new record must say. The journal itself accepts less and fills the gaps silently (a record without a
+# picture gets the same stacked blocks as every other one), so the check is here.
+RECORD_FIELDS = {
+    "question": "what the experiment asks",
+    "direction": "the lane it belongs to (`record` shows the ones in use)",
+    "when": "the date, YYYY-MM-DD",
+    "status": "running, or planned when it is written down but not started",
+    "details": "the setup in a few sentences",
+    "buildsOn": "ids of the experiments it grew out of, as strings, the main one first",
+    "picture": "the 3D scene on the front of its card (`pictures` lists them)",
+}
+
+
+def pictures():
+    """The card pictures in use: name -> the latest experiment that has it."""
+    return {e["picture"]: e for e in call("GET", "/api/experiments")["data"]["experiments"] if e.get("picture")}
+
+
 def main(argv):
     if len(argv) < 1:
         raise SystemExit(__doc__)
@@ -183,8 +202,17 @@ def main(argv):
     elif command == "record":
         for e in call("GET", "/api/experiments")["data"]["experiments"]:
             print(e["id"], e["when"], e["direction"], e["status"], "|", e["question"])
+    elif command == "pictures":
+        for name, e in sorted(pictures().items()):
+            print(f"{name:<14} {e['id']:>3}  {e['question'][:90]}")
     elif command == "add":
-        created = call("POST", "/api/experiments", {"op": "create", "experiment": json.loads(Path(args[0]).read_text())})["experiment"]
+        record = json.loads(Path(args[0]).read_text())
+        missing = [f"  {name}: {what}" for name, what in RECORD_FIELDS.items() if record.get(name) in (None, "", [])]
+        if missing:
+            raise SystemExit("Nothing was created. The record leaves out:\n" + "\n".join(missing))
+        if record["picture"] not in pictures():
+            print(f"Note: no other experiment uses the picture '{record['picture']}'; if the card shows the wrong scene, run `pictures`.")
+        created = call("POST", "/api/experiments", {"op": "create", "experiment": record})["experiment"]
         print(f"Created experiment {created['id']}: {created['question']}")
     elif command == "update":
         call("POST", "/api/experiments", {"op": "update", "id": args[0], "patch": json.loads(Path(args[1]).read_text())})
