@@ -61,7 +61,8 @@ part of the work, for every agent:
 - **When an experiment is queued.** Create its record, so it shows as running:
   `python tools/journal_writeup.py add new.json` with `{"question", "direction", "when", "status":
   "running", "details", "buildsOn"}` (`record` lists the existing ones and their directions;
-  `buildsOn[0]` is the experiment it grew out of). Then write a first
+  `buildsOn[0]` is the experiment it grew out of; the ids are strings). An experiment that is written
+  down but not started takes `"status": "planned"` and needs no write-up yet. Then write a first
   `notes/journal-writeups/<NN>.json` with the question, the setup, the registered predictions
   (`result: "open"`) and `run.stages` as `waiting`, and `put` it. Update the stages when you check
   on the queue.
