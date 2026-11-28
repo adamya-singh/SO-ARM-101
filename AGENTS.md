@@ -52,6 +52,24 @@ that cannot load them as skills should read the file and follow it.
 - Never weaken the strict-grasp criterion, recalibrate the servos, or widen mechanical limits;
   shoulder lift never below -92 calibrated units.
 
+## Experiments are designed on their merits (user rule, 2026-11-28)
+
+An experiment's design answers one thing: what do we need to run to learn what we are trying to learn. Time, GPU
+hours, VRAM, disk, the queue and "it has to fit overnight" are not part of that answer. Do not shorten training,
+drop seeds, shrink the data, skip a baseline's tuning, reuse an old budget or cut the evaluation because of them.
+
+- Design it first as if those limits did not exist: steps until the held-out curve says it is done, the seeds the
+  claim needs, baselines tuned as carefully as the thing being tested, the same budget rule for every arm.
+- Then say what it costs, and name every outside constraint that bites (how long it runs, what it blocks in the
+  queue, what does not fit in memory). Bring both to the user with the plan, before queueing, so he can choose to
+  adjust it. The choice is his; never make it silently.
+- If he chooses a cheaper version, the note, the predictions file and the write-up say so in plain words: what
+  the full design was, what was cut, and what that stops the result from showing.
+- If a limit only shows up mid-run (a job is slower than planned, a queue is behind), stop and ask. Do not trim
+  the experiment to make it fit.
+- A budget carried over from an earlier experiment is a choice too. Say where it came from and whether the curve
+  it was read from still applies.
+
 ## The experiment record (user request 2026-11-23)
 
 The user reads every experiment in the Agentic Journal (`/experiments` on the laptop). The journal
