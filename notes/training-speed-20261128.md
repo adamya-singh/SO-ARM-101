@@ -53,12 +53,15 @@ has been idle runs about 15% slow; it is thrown away.
 ## What changed in the code
 
 - `tools/vla_finetune.py`: the loss readback is deferred and the scratch save is threaded (always on, same values). New `--speed` flag with
-  `channels-last`, `compile`, `fused-adamw`; off by default, recorded in `identity.json` only when used.
+  `channels-last`, `compile`, `fused-adamw`, recorded in `identity.json` as `speed`. **On by default for ACT since the
+  evening of 2026-11-28** (the user's decision); `--speed none` is the plain path every earlier run used.
 - `ACTModel.accelerate` in `src/so_arm101_v2/learning/vla_models.py` implements the first two.
 - A 60-step rehearsal with all three switches ran end to end (evals, scratch saves, checkpoint, rollout).
 
-To use: add `--speed channels-last compile fused-adamw` to the trainer line of a queue script. Use it for every run of
-an experiment or for none, since fast and plain runs are not the same numbers.
+Nothing needs adding to a queue script. Runs from before the default changed have no `speed` in their identity and
+are plain; they are not the same numbers as a default run now, so compare within one path. Resuming a half-finished
+plain run needs `--speed none` (the identity check refuses otherwise). A rehearsal of both paths after the change:
+1,083 samples/s by default, 772 with `--speed none`.
 
 ## Evaluation cells
 

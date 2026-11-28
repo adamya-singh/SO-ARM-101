@@ -180,9 +180,10 @@ def main(argv=None) -> int:
     p.add_argument("--rl-steps", type=int, default=None, help="flow models: also run the exec-90 rollouts at this denoising-step count (the K RL will use)")
     p.add_argument("--loader-threads", type=int, default=8)
     p.add_argument("--amp", choices=("auto", "on", "off"), default="auto", help="bf16 autocast (auto: on for SmolVLA, off for ACT)")
-    p.add_argument("--speed", nargs="*", default=[], choices=SPEED_SWITCHES, metavar="SWITCH",
-                   help="ACT speed switches that leave the model, data and optimisation unchanged (results agree to rounding, "
-                        f"not bit for bit; notes/training-speed-20261128.md): {', '.join(SPEED_SWITCHES)}")
+    p.add_argument("--speed", nargs="+", default=None, choices=SPEED_SWITCHES + ("none",), metavar="SWITCH",
+                   help="ACT speed switches; they leave the model, data and optimisation unchanged, and results agree with the "
+                        "plain path to rounding, not bit for bit (notes/training-speed-20261128.md). Default for ACT since "
+                        f"2026-11-28: all of {', '.join(SPEED_SWITCHES)}. 'none' is the plain path every earlier run used")
     p.add_argument("--rollout-limit", type=int, default=None, help="rehearsal only: first N held-out scenarios, 1 repeat")
     p.add_argument("--run-name", default=None)
     p.add_argument("--tranche", default=TRANCHE_TAG, help="W&B tag and identity field naming the tranche")
@@ -252,10 +253,17 @@ def main(argv=None) -> int:
         identity["init_checkpoint"] = str(args.init_checkpoint.resolve())
     if args.cut_actions is not None:
         identity["cut_actions"] = [int(c) for c in args.cut_actions]
-    speed = sorted(set(args.speed))
-    if speed:
+    if args.speed is None:            # all switches for ACT; the other models have none
+        speed = sorted(SPEED_SWITCHES) if args.model == "act" else []
+    elif "none" in args.speed:
+        if len(args.speed) > 1:
+            raise SystemExit("--speed none stands alone")
+        speed = []
+    else:
         if args.model != "act":
             raise SystemExit("--speed is for ACT")
+        speed = sorted(set(args.speed))
+    if speed:                         # absent on the plain path, so runs from before the switches keep their identity
         identity["speed"] = speed
     if not args.probe:
         write_immutable_json(root / "identity.json", identity)
