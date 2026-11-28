@@ -30,9 +30,29 @@ has been idle runs about 15% slow; it is thrown away.
 - fp16 autocast is about 10% faster than bf16 on its own but is a different precision, so it was not pursued.
 - In-run overhead is small: a held-out score takes 0.3 s and a scratch save 7 s, every 2,500 steps.
 
+## Later the same day
+
+- **CUDA graphs** (`torch.compile` in reduce-overhead mode): 816, 959 and 1,098 samples/s on three runs. It is the same
+  function and draws fresh noise each step, but the first run after compiling gave different losses from the next two
+  (which matched each other). A queue's first run would differ from the rest, so it is not offered.
+- **Two trainings at once** on the GPU: 373 samples/s each, 747 together, against about 900 for one. Slower.
+- **`max-autotune`**: 1,051 samples/s with autotune errors in the log; the repo's numerics rule already forbids it.
+- **Resume checkpoint** is now copied off the GPU and written in a thread (same file contents), instead of 7 s of idle GPU.
+- **On the real trainer**, 5,000 steps of experiment 58's test arm, seed 202, 10 rollouts
+  (`speed-ab-*` rehearsal runs in W&B):
+
+| Run | Samples/s | Wall-clock | Held-out start 90 at 5,000 | Rollouts |
+|---|---|---|---|---|
+| plain | 750 | 1,045 s | 1.01e-3 | 5/10 |
+| plain again | 742 | 1,056 s | 1.01e-3 (identical checkpoint) | 5/10 |
+| fast | 1,010 | 834 s | 9.7e-4 | 5/10 |
+
+  The two plain runs wrote identical checkpoints and curves, but their rollouts differed slightly (217 and 232 safety
+  frames): the rollouts are where the repeatability is lost, not the training.
+
 ## What changed in the code
 
-- `tools/vla_finetune.py`: the loss readback is deferred (always on, same logged values). New `--speed` flag with
+- `tools/vla_finetune.py`: the loss readback is deferred and the scratch save is threaded (always on, same values). New `--speed` flag with
   `channels-last`, `compile`, `fused-adamw`; off by default, recorded in `identity.json` only when used.
 - `ACTModel.accelerate` in `src/so_arm101_v2/learning/vla_models.py` implements the first two.
 - A 60-step rehearsal with all three switches ran end to end (evals, scratch saves, checkpoint, rollout).

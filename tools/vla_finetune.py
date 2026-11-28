@@ -25,6 +25,7 @@ import dataclasses
 import json
 from pathlib import Path
 import sys
+import threading
 import time
 
 import numpy as np
@@ -43,6 +44,8 @@ JOINTS = ("shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_ro
 PHASES = ("load", "train", "score", "rollouts", "complete")
 TRANCHE_TAG = "retry-tranche-20261004"
 # cuDNN autotune is deliberately not offered: with it two identical runs stop giving the same losses (measured 2026-11-28).
+# Compiling in reduce-overhead mode (CUDA graphs) is not offered either: it measured 816 to 1,098 samples/s against 900, but
+# its losses depended on whether the compile cache was warm, so the first run of a queue would differ from the rest.
 SPEED_SWITCHES = ("channels-last", "compile", "fused-adamw")
 
 
@@ -124,6 +127,25 @@ def summary_figure(path: Path, label: str, curve_path: Path, final: dict | None,
     ax.set_xticks(np.arange(len(labels))); ax.set_xticklabels(labels, fontsize=7, rotation=15); ax.set_ylabel("successes of 30")
     ax.set_title("closed loop on 10 unseen placements x 3")
     fig.tight_layout(); fig.savefig(path, dpi=110); plt.close(fig)
+
+
+def _to_cpu(value):
+    """A CPU copy of every tensor in a nested state dict, so later in-place GPU updates cannot reach it."""
+    import torch
+    if isinstance(value, torch.Tensor):
+        return value.detach().cpu()
+    if isinstance(value, dict):
+        return {k: _to_cpu(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return type(value)(_to_cpu(v) for v in value)
+    return value
+
+
+def _write_scratch(payload: dict, scratch: Path) -> None:
+    import torch
+    tmp = scratch.with_suffix(".tmp")
+    torch.save(payload, tmp)
+    tmp.replace(scratch)
 
 
 def main(argv=None) -> int:
@@ -374,6 +396,7 @@ def main(argv=None) -> int:
             model.train()
             window = dict(loss=[], joints=[], grad=[], wait=0.0, t=time.time(), steps=0)
             run_started = time.time()
+            saver = None
             for step in range(start_step, config.max_steps):
                 factor = lr_factor(step, config.warmup_steps, config.max_steps, config.final_lr_fraction)
                 for g in optimizer.param_groups:
@@ -422,9 +445,16 @@ def main(argv=None) -> int:
                     evaluate(done)
                     model.train()
                 if done % args.scratch_every == 0 and done < config.max_steps:
-                    tmp = scratch.with_suffix(".tmp")
-                    torch.save(dict(step=done, master=[m.detach().cpu() for m in weights.master], optimizer=optimizer.state_dict()), tmp)
-                    tmp.replace(scratch)
+                    # Copy to the CPU now (the optimizer's tensors are updated in place by the next step), write in a
+                    # thread: the 600 MB write took 7 s of every 2,500 steps with the GPU idle. Same file contents.
+                    if saver is not None:
+                        saver.join()
+                    payload = dict(step=done, master=[m.detach().cpu() for m in weights.master], optimizer=_to_cpu(optimizer.state_dict()))
+                    saver = threading.Thread(target=_write_scratch, args=(payload, scratch))
+                    saver.start()
+                    del payload
+            if saver is not None:
+                saver.join()
             batches.pool.shutdown(wait=False, cancel_futures=True)
             del optimizer, weights
             torch.cuda.empty_cache()

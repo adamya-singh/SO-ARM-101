@@ -497,7 +497,7 @@ class ACTModel(ResidualModel):
             groups.append(dict(params=backbone, lr=self.config.backbone_learning_rate, base_lr=self.config.backbone_learning_rate))
         return groups
 
-    def accelerate(self, *, channels_last: bool = False, compile: bool = False) -> None:
+    def accelerate(self, *, channels_last: bool = False, compile: bool = False, compile_mode: str = "default") -> None:
         """Speed switches that leave the model, the data and the optimisation unchanged (2026-11-28).
 
         ``channels_last`` stores the ResNet's weights and its input in NHWC, the layout cuDNN's mixed-precision
@@ -512,7 +512,7 @@ class ACTModel(ResidualModel):
         if compile:
             import torch._inductor.config as inductor_config
             inductor_config.fallback_random = True      # dropout and the latent noise keep the eager random stream
-            self._net = torch.compile(self.policy.model)
+            self._net = torch.compile(self.policy.model, mode=compile_mode)
 
     def _batch(self, frames: np.ndarray, state: np.ndarray, *, shift: int = 0, generator: Any = None) -> dict[str, Any]:
         torch = _torch()

@@ -38,6 +38,7 @@ def main() -> int:
     p.add_argument("--lazy-sync", action="store_true", help="read loss and grad norm from the GPU every 20 steps, not every step")
     p.add_argument("--profile", action="store_true", help="synchronise after each phase and report where the time goes")
     p.add_argument("--out", type=Path, default=None)
+    p.add_argument("--compile-mode", default="default")
     p.add_argument("--torch-profile", type=int, default=0, help="profile this many steps after warm-up with torch.profiler and print the top operators")
     p.add_argument("--fallback-random", action="store_true", help="compile: draw dropout and latent noise from the eager random stream")
     p.add_argument("--score", action="store_true", help="also time one held-out scoring pass and one scratch save")
@@ -66,7 +67,7 @@ def main() -> int:
                for d, n, c in zip(dirs, limits, cuts)]
     stats = QuantileStats.from_json(json.loads((E / "inherited_generalization_20261127/test_s202/stats.json").read_text()))
     model, info = build_model(config, stats, "cuda")
-    model.accelerate(channels_last=a.channels_last, compile=a.compile)
+    model.accelerate(channels_last=a.channels_last, compile=a.compile, compile_mode=a.compile_mode)
     named = [(n, q) for n, q in model.policy.named_parameters() if q.requires_grad]
     dtype = {"bf16": torch.bfloat16, "fp16": torch.float16}.get(a.amp)
     autocast = (lambda: torch.autocast("cuda", dtype=dtype)) if dtype else contextlib.nullcontext
