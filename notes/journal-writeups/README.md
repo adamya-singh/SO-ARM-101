@@ -50,3 +50,45 @@ Run and watch (`run`):
 | `stages[]` | 24 | `{name (80), note (300), state}`: `done`, `trouble`, `running` or `waiting` |
 | `housekeeping[]` | 16 | `{text (400), ok}`: committed, written up, logged |
 | `files[]` | 24 | `{path (300), note (160)}`: the note, the report, the queue script, commits |
+| `post` | | The tab as a post that zooms. When it is given, the tab shows it and not the lists above (keep `state` and `line`: they are the status line). See below. |
+
+## Run and watch as a post (`run.post`)
+
+`56.json` is the model, and `56_post.py` is how it was built. The post follows the research-log shape of the
+`summarize-experiment-as-adamya` skill: the question as the title, a TL;DR, then sections named Problem,
+Experiment, Outcome, one "Why · ..." per mechanism, Takeaway, How it ran. The reader switches experiments often,
+so every section opens as its gist and he zooms in only where he needs to.
+
+| Field | Limit | What goes in it |
+|---|---|---|
+| `title` | 200 | The question, with the experiment's number: "56. Can ...?" |
+| `tldr` | 500 | What we found and why it matters |
+| `sections[]` | 12 | `name` (60), `gist` (320), `story[]` (8 blocks), `detail[]` (8 blocks, may be empty) |
+
+- `gist` is one or two sentences and must stand alone: it is all that shows at first.
+- `story` is the paragraph in Adamya's voice and the one chart it points at. Put the chart right after the
+  paragraph. Keep numbers out of the sentences: they belong on the chart, in its caption or in a table.
+- `detail` is for looking things up: exact settings, the full table, what a label means, the files.
+
+A block is one of:
+
+| `kind` | Fields |
+|---|---|
+| `text` | `text` (1200), markdown: bold, italic, code, links |
+| `listing` | `text` (2400), fixed-width lines such as the queue's jobs; the words `ok` and `failed` are coloured |
+| `table` | `head` (up to 8 cells; empty strings for no heading), `rows` (up to 24, each as wide as `head`) |
+| `figure` | `figure`, `caption` (500, markdown; start with the claim in bold) |
+| `command` | `text` (600), shown with a copy button |
+| `files` | `files[]`: `{path, note}` |
+
+A figure is one of (a `tone` is `accent`, `blue`, `soft`, `grey`, `good`, `bad` or `warn`; use `grey` for baselines):
+
+| `type` | Fields |
+|---|---|
+| `bars` | A scoreboard. `of` (what the bars are out of), `rows[]`: `{label, value, note, tone, strong}` |
+| `lines` | Curves. `x` (axis label), `log`, `series[]`: `{name, tone, dashed, thin, points: [[x, y], ...], end}` (`end` labels the last point), `marks[]`: `{y, label}` for a level line such as a bar set beforehand, `callouts[]`: `{x, y, label, tone}` |
+| `outcomes` | One small bar per rollout. `column` (what a column is), `legend[]`: `{code, label, tone}` with one-character codes, `rows[]`: `{label, cells, total, gap}` where each cell is a string of codes, one per try |
+| `columns` | One upright bar per case. `x`, `log`, `bars[]`: `{label, value, tone, top}` (`top` is the word above the bar), `marks[]` |
+
+The numbers in a figure are never typed. Write a short script beside the write-up (`NN_post.py`) that reads the
+run's result files and writes `run.post` into `NN.json`, then run `check`.

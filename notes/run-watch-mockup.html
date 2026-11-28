@@ -1,0 +1,463 @@
+<title>Run and Watch Mockup</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Instrument+Serif&display=swap">
+<style>
+/* Layout: the journal's daylight pane on its night sky; inside it one 660px reading column, figures sit in the column right under the sentence that points at them. */
+:root{
+  --sky:#0d0b0a; --sky-ink:#cfc8bc; --sky-dim:#8f887c;
+  --pane:#ffffff; --ink:#1d1a17; --dim:#6d665d; --rule:#e7e2da; --wash:#f6f3ee; --code:#f3f0ea;
+  --xa:#a8541c;
+  --smol:#3d6fa3; --pi:#a8541c; --pi-soft:#d9a57e;
+  --ok:#2f7d4f; --bad:#c2452d; --warn:#c98a1a; --part:#7b8798; --empty:#e9e5de;
+  --serif:'Instrument Serif',Georgia,serif; --sans:Geist,system-ui,sans-serif; --mono:'Geist Mono',ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --sky:#070606; --sky-ink:#cfc8bc; --sky-dim:#8f887c;
+  --pane:#16130f; --ink:#ece6dc; --dim:#a0988b; --rule:#2c2721; --wash:#1d1915; --code:#1f1b16;
+  --xa:#e08a4c;
+  --smol:#7fb0e0; --pi:#e08a4c; --pi-soft:#8a5a3a;
+  --ok:#5fb884; --bad:#e8715a; --warn:#e3ae45; --part:#93a0b3; --empty:#2c2721; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --sky:#070606; --sky-ink:#cfc8bc; --sky-dim:#8f887c;
+  --pane:#16130f; --ink:#ece6dc; --dim:#a0988b; --rule:#2c2721; --wash:#1d1915; --code:#1f1b16;
+  --xa:#e08a4c;
+  --smol:#7fb0e0; --pi:#e08a4c; --pi-soft:#8a5a3a;
+  --ok:#5fb884; --bad:#e8715a; --warn:#e3ae45; --part:#93a0b3; --empty:#2c2721; color-scheme:dark }
+
+body{background:var(--sky);color:var(--sky-ink);font:16px/1.6 var(--sans);padding-block:28px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:820px;margin:0 auto;display:grid;gap:22px}
+.intro{font-size:14px;color:var(--sky-dim);max-width:62ch}
+.intro b{color:var(--sky-ink);font-weight:500}
+
+.pane{background:var(--pane);color:var(--ink);border-radius:16px;overflow:clip}
+.bar{border-radius:16px 16px 0 0;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;padding:12px 20px;border-bottom:1px solid var(--rule);font:12px var(--mono);color:var(--dim)}
+.bar .num{color:var(--ink);font-weight:500}
+.tabs{display:flex;gap:4px;margin-left:auto}
+.tabs span{padding:5px 11px;border-radius:999px}
+.tabs .on{background:var(--ink);color:var(--pane)}
+
+article{max-width:660px;margin:0 auto;padding:36px 20px 44px;display:grid;gap:18px;min-width:0}
+article>*{min-width:0;margin:0}
+h1{font:400 40px/1.08 var(--serif);text-wrap:balance;letter-spacing:-.01em}
+.status{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;font:12px var(--mono);color:var(--dim)}
+.status b{color:var(--ok);font-weight:500;letter-spacing:.08em;text-transform:uppercase}
+h2{font:600 18px/1.3 var(--sans);margin-top:16px;text-wrap:balance}
+p{max-width:66ch}
+a{color:var(--xa);text-underline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--xa);outline-offset:2px}
+code{font:.86em var(--mono);background:var(--code);padding:1px 5px;border-radius:4px}
+.score{display:grid;grid-template-columns:max-content 1fr 30px max-content;gap:7px 12px;align-items:center;font-size:14px;margin-top:6px}
+.score .t{height:14px;background:var(--wash);border-radius:3px;min-width:0}
+.score .t i{display:block;height:100%;border-radius:3px}
+.score i.base{background:var(--part)} .score i.pi{background:var(--pi)} .score i.smol{background:var(--smol)} .score i.soft{background:var(--pi-soft)}
+.score .v{font:13px var(--mono);text-align:right;font-variant-numeric:tabular-nums}
+.score .m,.score .hd{font:12px var(--mono);color:var(--dim)}
+.score .hd{font-size:11px}.score .hd:nth-child(3){text-align:right}
+.cap{font-size:13px;color:var(--dim);margin-top:-8px}
+.cap .miss{color:var(--bad)}
+.tldr{border-left:3px solid var(--xa);padding-left:14px;font-size:17px}
+i.q{font-style:italic;color:var(--dim)}
+p.mech{margin-top:14px}
+h1{font-size:36px}
+.zbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--pane);border-bottom:1px solid var(--rule);display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:8px 20px;font:12px var(--mono);color:var(--dim)}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:999px;padding:2px}
+.seg button{border:0;border-radius:999px;background:none;color:var(--dim);padding:4px 13px}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--pane)}
+.z{display:grid;gap:10px;border-top:1px solid var(--rule);padding-top:13px}
+.z>*{min-width:0;margin:0}
+.zh{display:flex;align-items:center;gap:10px;min-height:26px}
+.zh .name{font:500 11px var(--mono);letter-spacing:.09em;text-transform:uppercase;color:var(--dim)}
+.step{margin-left:auto;display:inline-flex;align-items:center;gap:7px}
+.step button{width:26px;height:26px;padding:0;border-radius:50%;font:15px/1 var(--mono);color:var(--dim)}
+.step button:disabled{opacity:.3;cursor:default;border-color:var(--rule)}
+.dots{display:inline-flex;gap:3px}
+.dots i{width:6px;height:6px;border-radius:50%;background:var(--rule)}
+.dots i.on{background:var(--xa)}
+.gist{cursor:zoom-in;border-radius:6px}
+.gist:hover{background:var(--wash);box-shadow:0 0 0 6px var(--wash)}
+.lv{display:grid;gap:14px}
+.lv>*{min-width:0;margin:0}
+.lv.deep{border-left:2px solid var(--rule);padding-left:14px}
+.lv .cap{margin-top:0}
+.z-in{animation:zin .24s ease-out}
+@keyframes zin{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.z-in{animation:none}}
+table{border-collapse:collapse;font-size:13.5px;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:6px 12px 6px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:500;color:var(--dim);white-space:nowrap}
+table.num{min-width:520px}
+ul.files{list-style:none;padding:0;display:grid;gap:7px;font-size:14px}
+ul.files li{display:grid;gap:1px}
+ul.files code{background:none;padding:0;overflow-wrap:anywhere}
+ul.files span{color:var(--dim);font-size:13px}
+ul.know{list-style:none;padding:0;display:grid;gap:9px;margin-top:6px}
+ul.know li{padding-left:14px;border-left:3px solid var(--rule);max-width:66ch}
+ul.know li.open{border-left-color:var(--xa)}
+
+pre{font:12.5px/1.65 var(--mono);background:var(--code);border-radius:10px;padding:14px 16px;overflow-x:auto;font-variant-numeric:tabular-nums}
+pre .ok{color:var(--ok)} pre .bad{color:var(--bad);font-weight:500} pre .dim{color:var(--dim)}
+.cmd{display:flex;gap:10px;align-items:center;background:var(--code);border-radius:10px;padding:10px 12px 10px 16px}
+.cmd code{background:none;padding:0;flex:1;min-width:0;overflow-x:auto;white-space:nowrap;font-size:12.5px}
+button{font:500 12px var(--sans);color:var(--ink);background:var(--pane);border:1px solid var(--rule);border-radius:8px;padding:6px 11px;cursor:pointer}
+button:hover{border-color:var(--dim)}
+
+figure{display:grid;gap:8px;margin-block:4px}
+figure .plot{overflow-x:auto}
+figure svg{display:block;width:100%;min-width:520px;height:auto}
+figcaption{font-size:13px;line-height:1.5;color:var(--dim);max-width:70ch}
+figcaption b{color:var(--ink);font-weight:600}
+.key{display:flex;flex-wrap:wrap;gap:4px 16px;font:12px var(--mono);color:var(--dim)}
+.key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.key i.line{height:0;width:16px;border-top:2.5px solid;border-radius:0;vertical-align:3px}
+.key i.dash{border-top-style:dashed}
+
+svg text{font:11px var(--mono);fill:var(--dim)}
+svg .lab{fill:var(--ink)}
+svg .grid{stroke:var(--rule);stroke-width:1;fill:none}
+svg .axis{stroke:var(--dim);stroke-width:1;fill:none}
+svg .bar-line{stroke:var(--ink);stroke-width:1;stroke-dasharray:2 4;fill:none}
+svg .ln{fill:none;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
+svg .thin{fill:none;stroke-width:1.1}
+.c-smol{stroke:var(--smol)} .f-smol{fill:var(--smol)}
+.c-pi{stroke:var(--pi)} .f-pi{fill:var(--pi)}
+.c-soft{stroke:var(--pi-soft)} .f-soft{fill:var(--pi-soft)}
+.c-part{stroke:var(--part)} .f-part{fill:var(--part)}
+.f-ok{fill:var(--ok)} .f-bad{fill:var(--bad)} .f-warn{fill:var(--warn)} .f-pane{fill:var(--pane)}
+.t-smol{fill:var(--smol)!important} .t-pi{fill:var(--pi)!important}
+
+.grid10{display:grid;grid-template-columns:minmax(118px,1.3fr) repeat(10,minmax(30px,1fr)) 62px;gap:6px 4px;align-items:center;min-width:560px;font:12px var(--mono)}
+.grid10 .h{color:var(--dim);text-align:center;font-size:11px}
+.grid10 .name{color:var(--ink);font-family:var(--sans);font-size:13px}
+.grid10 .tot{text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}
+.cell{display:flex;gap:2px;justify-content:center}
+.cell i{width:8px;height:20px;border-radius:2px;background:var(--empty)}
+.cell i.s{background:var(--ok)} .cell i.x{background:var(--bad)} .cell i.n{background:var(--warn)} .cell i.p{background:var(--part)}
+.grid10 .sep{grid-column:1/-1;border-top:1px solid var(--rule)}
+
+ul.ends{list-style:none;padding:0;display:grid;gap:6px;font-size:15px}
+ul.ends li{display:grid;grid-template-columns:18px 1fr;gap:6px}
+ul.ends .y{color:var(--ok)} ul.ends .n{color:var(--bad)}
+details{border-top:1px solid var(--rule);padding-top:12px;font-size:14px}
+summary{cursor:pointer;color:var(--dim);font:12px var(--mono)}
+details ul{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:7px}
+details li{display:grid;gap:1px}
+details li code{background:none;padding:0;overflow-wrap:anywhere}
+details li span{color:var(--dim);font-size:13px}
+.asks{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font:12px var(--mono);color:var(--dim);border-top:1px solid var(--rule);padding-top:16px}
+.asks button{border-radius:999px}
+
+.notes{font-size:14px;color:var(--sky-dim);display:grid;gap:8px;max-width:70ch}
+.notes h3{font:500 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--sky-ink);margin:0}
+.notes ul{margin:0;padding-left:18px;display:grid;gap:6px}
+.notes code{background:#ffffff14;color:var(--sky-ink)}
+@media (max-width:520px){ h1{font-size:31px} article{padding:26px 16px 34px} .tabs{margin-left:0} }
+</style>
+
+<div class="wrap">
+  <p class="intro"><b>Mockup of the Run and watch tab</b>, filled with experiment 56's real files. Every number and chart point is read from <code>experiments/vla_best_sim_20261122</code>. Not wired into the journal yet.</p>
+
+  <section class="pane" aria-label="Mock workspace for experiment 56">
+    <div class="bar">
+      <span><span class="num">56</span> · VLAs on the tuned SO-101 recipe</span>
+      <div class="tabs" aria-hidden="true"><span>Understand it</span><span class="on">Run and watch</span></div>
+    </div>
+
+    <div class="zbar" role="group" aria-label="Zoom every section">
+      <span>Zoom</span>
+      <span class="seg"><button type="button" data-all="1" aria-pressed="true">Gist</button><button type="button" data-all="2" aria-pressed="false">Story</button><button type="button" data-all="3" aria-pressed="false">Everything</button></span>
+      <span class="hint">or click a section</span>
+    </div>
+    <article>
+      <h1>56. Can the big pretrained models match ACT on the recipe that works?</h1>
+      <div class="status"><b>Finished</b><span>Nov 22 to 27, 2026</span><span>7 of 7 stages</span><span>sim only, one seed</span></div>
+      <p class="tldr"><b>TL;DR:</b> Yes for pi0.5, once I let it finish training. It ties ACT on a sixteenth of the data, so it is worth carrying forward. SmolVLA is still behind.</p>
+
+      <section class="z" id="z-problem" data-max="3">
+        <div class="zh"><span class="name">Problem</span><span class="step"><button type="button" class="out" aria-label="Zoom out of Problem">&minus;</button><span class="dots" aria-hidden="true"></span><button type="button" class="in" aria-label="Zoom in on Problem">+</button></span></div>
+        <p class="gist" data-lv="1">ACT works, and the two big pretrained models did badly in October. But they were never tested on the recipe I have changed almost everything about since.</p>
+        <div class="lv" data-lv="2+" hidden><p>ACT is the small policy that works for us. It picks up the cube most of the time in sim and lifts it on the real arm. The two VLAs (big pretrained vision-language-action models, pi0.5 and SmolVLA) were last tested in October, and they did badly. But since then I changed almost everything about the recipe: a new gripper, a measured servo model, a higher lift, replanning three times as often. None of that ever reached the VLAs.</p>
+ <p><i class="q">How we know:</i> in October pi0.5 got half of the held-out placements and SmolVLA got almost none, while ACT on the new recipe gets most of them. What I didn't know was whether the VLAs were worse at this task or just stuck on the old recipe.</p></div>
+        <div class="lv deep" data-lv="3+" hidden><table><thead><tr><th>Held-out successes of 30</th><th>October recipe</th><th>Today's recipe</th></tr></thead><tbody>
+ <tr><td>ACT</td><td></td><td>21 and 24 (two seeds)</td></tr><tr><td>pi0.5</td><td>15</td><td>not tested</td></tr><tr><td>SmolVLA</td><td>2</td><td>not tested</td></tr></tbody></table>
+ <p class="cap">October used the older SO-100 gripper scene and a 25 mm lift.</p></div>
+      </section>
+
+      <section class="z" id="z-experiment" data-max="3">
+        <div class="zh"><span class="name">Experiment</span><span class="step"><button type="button" class="out" aria-label="Zoom out of Experiment">&minus;</button><span class="dots" aria-hidden="true"></span><button type="button" class="in" aria-label="Zoom in on Experiment">+</button></span></div>
+        <p class="gist" data-lv="1">I fine-tuned pi0.5 and SmolVLA on the exact data and scene the tuned ACT used, and scored them on the same held-out placements. Then I ran RL on top of SmolVLA.</p>
+        <div class="lv" data-lv="2+" hidden><p>Take the recipe out of the picture. I fine-tuned both VLAs (fine-tuning is basically continuing to train a pretrained model on our own data) on the exact data and scene the tuned ACT used, then scored them on the same ten held-out cube placements, three tries each. Then I ran RL on top of SmolVLA.</p>
+ <p><i class="q">What we hope to learn:</i> if the VLAs reach ACT, the recipe was the gap and they are worth building on. If they don't, the model is the limit for this task.</p></div>
+        <div class="lv deep" data-lv="3+" hidden><table><tbody>
+ <tr><th>Data</th><td><code>capture_v2</code>, 7,150 placements</td></tr>
+ <tr><th>Scene</th><td><code>so101_servo_lift100_rel30</code>, replanning every 30 steps</td></tr>
+ <tr><th>SmolVLA</th><td>30,000 steps, batch 32</td></tr>
+ <tr><th>pi0.5</th><td>LoRA rank 16, first 5,000 steps, then a fresh 10,000-step run</td></tr>
+ <tr><th>RL</th><td>PPO on SmolVLA's output head, 20,000 episodes</td></tr>
+ <tr><th>Bar for the full pi0.5 run</th><td>at least 14 of 30, and held-out loss at or below 3.5e-4</td></tr></tbody></table></div>
+      </section>
+
+      <section class="z" id="z-outcome" data-max="3">
+        <div class="zh"><span class="name">Outcome</span><span class="step"><button type="button" class="out" aria-label="Zoom out of Outcome">&minus;</button><span class="dots" aria-hidden="true"></span><button type="button" class="in" aria-label="Zoom in on Outcome">+</button></span></div>
+        <p class="gist" data-lv="1">pi0.5 reached ACT's weaker seed on a sixteenth of the data. SmolVLA did not, even with RL.</p>
+        <div class="lv" data-lv="2+" hidden><p>pi0.5 reached ACT. SmolVLA did not:</p>
+ <div class="score" role="img" aria-label="Held-out successes out of 30 and training samples: ACT seed 101 24, ACT seed 202 21, pi0.5 full run 21, SmolVLA after RL 19, SmolVLA 14, pi0.5 half run 7">
+        <span></span><span></span><span class="hd">wins</span><span class="hd">trained on</span>
+        <span class="n">ACT, seed 101</span><span class="t"><i class="base" style="width:80%"></i></span><span class="v">24</span><span class="m">5.12 M samples</span>
+        <span class="n">ACT, seed 202</span><span class="t"><i class="base" style="width:70%"></i></span><span class="v">21</span><span class="m">5.12 M</span>
+        <span class="n"><b>pi0.5, full run</b></span><span class="t"><i class="pi" style="width:70%"></i></span><span class="v"><b>21</b></span><span class="m">0.32 M</span>
+        <span class="n">SmolVLA + RL</span><span class="t"><i class="smol" style="width:63.3%"></i></span><span class="v">19</span><span class="m">0.96 M + RL</span>
+        <span class="n">SmolVLA</span><span class="t"><i class="smol" style="width:46.7%"></i></span><span class="v">14</span><span class="m">0.96 M</span>
+        <span class="n">pi0.5, half run</span><span class="t"><i class="soft" style="width:23.3%"></i></span><span class="v">7</span><span class="m">0.16 M</span>
+      </div>
+ <p class="cap">Held-out successes out of 30. The full pi0.5 run is 10,000 steps and the half run is 5,000.</p>
+ <p>pi0.5 cleared the rollout bar easily and cleared the loss bar only on the median. So the next call is whether to queue RL on the full-length pi0.5. What I still don't know is how any of this holds on the real arm or on a second seed.</p></div>
+        <div class="lv deep" data-lv="3+" hidden><div class="plot"><table class="num"><thead><tr><th>Policy</th><th>Wins</th><th>Pickups</th><th>Sideways miss</th><th>How the rest failed</th></tr></thead><tbody>
+ <tr><td>ACT, seed 101</td><td>24</td><td>27</td><td>5.2 mm</td><td>6 safety</td></tr>
+ <tr><td>ACT, seed 202</td><td>21</td><td>24</td><td>5.2 mm</td><td>9 safety</td></tr>
+ <tr><td>pi0.5, full run</td><td>21</td><td>24</td><td>7.4 mm</td><td>6 safety, 3 not settled</td></tr>
+ <tr><td>SmolVLA + RL</td><td>19</td><td>20</td><td>9.7 mm</td><td>10 safety, 1 pickup incomplete</td></tr>
+ <tr><td>SmolVLA</td><td>14</td><td>17</td><td>13.2 mm</td><td>10 safety, 3 not settled, 3 pickup incomplete</td></tr>
+ <tr><td>pi0.5, half run</td><td>7</td><td>16</td><td>6.8 mm</td><td>12 safety, 9 not settled, 2 pickup incomplete</td></tr></tbody></table></div>
+ <p class="cap">Sideways miss is the median distance between the jaws and the cube when they close. The grasp tolerates 8 mm.</p></div>
+      </section>
+
+      <section class="z" id="z-length" data-max="3">
+        <div class="zh"><span class="name">Why · training length</span><span class="step"><button type="button" class="out" aria-label="Zoom out of Why · training length">&minus;</button><span class="dots" aria-hidden="true"></span><button type="button" class="in" aria-label="Zoom in on Why · training length">+</button></span></div>
+        <p class="gist" data-lv="1"><b>The first pi0.5 score was my fault.</b> I cut that run in half to fit a night, and its loss was still falling.</p>
+        <div class="lv" data-lv="2+" hidden><p><b>The first pi0.5 score was my fault.</b> I cut that run in half to fit it into one night, and it scored worse than October. Think pulling a cake out at half time. The loss was still heading down when I stopped it. Before the full run I wrote down a bar for it, and it finished with its median under the bar and its mean still above. SmolVLA got three times the steps and still ends well above both.</p>
+ <figure>
+        <div class="key"><span><i class="line" style="border-color:var(--smol)"></i>SmolVLA, mean</span><span><i class="line" style="border-color:var(--pi)"></i>pi0.5 10k, mean</span><span><i class="line dash" style="border-color:var(--pi)"></i>pi0.5 10k, median</span><span><i class="line" style="border-color:var(--pi-soft)"></i>pi0.5 5k, mean</span></div>
+        <div class="plot" id="fig-loss"></div>
+        <figcaption><b>Held-out loss on the first move down to the cube, log scale.</b> Runs: <a href="https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/wspv7prt" target="_blank" rel="noopener noreferrer">pi0.5 10k</a>, <a href="https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/a6oyfhh9" target="_blank" rel="noopener noreferrer">pi0.5 5k</a>, <a href="https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/stdc1vmk" target="_blank" rel="noopener noreferrer">SmolVLA</a>.</figcaption>
+      </figure></div>
+        <div class="lv deep" data-lv="3+" hidden><p class="cap">Scored on the 10 held-out placements every 1,000 steps for pi0.5 and every 2,500 for SmolVLA. Untrained, pi0.5 starts at 0.145 and SmolVLA at 0.354, off the top of the chart. Files: <code>pi05_ft_10k/heldout_curve.jsonl</code>, <code>pi05_ft/heldout_curve.jsonl</code>, <code>smolvla_ft/heldout_curve.jsonl</code>.</p></div>
+      </section>
+
+      <section class="z" id="z-placements" data-max="3">
+        <div class="zh"><span class="name">Why · which placements</span><span class="step"><button type="button" class="out" aria-label="Zoom out of Why · which placements">&minus;</button><span class="dots" aria-hidden="true"></span><button type="button" class="in" aria-label="Zoom in on Why · which placements">+</button></span></div>
+        <p class="gist" data-lv="1"><b>The whole jump is six placements.</b> Two more fail for every policy, so those are about the task.</p>
+        <div class="lv" data-lv="2+" hidden><p><b>The whole jump is six placements.</b> Read the two pi0.5 rows against each other. Same model, twice the steps, and six placements go from failing to clean. Placements 0 and 9 fail for every policy. It is like a quiz where every student misses the same two questions: blame the questions. For SmolVLA, RL fixed placement 4, where it used to set the cube down off-target, and won one more try each on 5 and 7. Its safety stops did not move.</p>
+ <figure>
+        <div class="key"><span><i style="background:var(--ok)"></i>success</span><span><i style="background:var(--bad)"></i>safety stop</span><span><i style="background:var(--warn)"></i>cube not settled</span><span><i style="background:var(--part)"></i>pickup incomplete</span></div>
+        <div class="plot"><div class="grid10" id="fig-grid"></div></div>
+        <figcaption><b>Every held-out rollout.</b> One bar is one try.</figcaption>
+      </figure></div>
+        <div class="lv deep" data-lv="3+" hidden><p class="cap">A safety stop means the arm hit a limit and the rollout was thrown out. Not settled means the cube was set down but not resting inside the target square. Files: each run's <code>evaluations/exec30/.../evaluation.json</code>.</p></div>
+      </section>
+
+      <section class="z" id="z-loss" data-max="3">
+        <div class="zh"><span class="name">Why · loss vs outcome</span><span class="step"><button type="button" class="out" aria-label="Zoom out of Why · loss vs outcome">&minus;</button><span class="dots" aria-hidden="true"></span><button type="button" class="in" aria-label="Zoom in on Why · loss vs outcome">+</button></span></div>
+        <p class="gist" data-lv="1"><b>The loss does not tell you which placements fail.</b> The placement with the worst loss works every time.</p>
+        <div class="lv" data-lv="2+" hidden><p><b>The loss does not tell you which placements fail.</b> You would expect the worst loss to mean a failed pickup. Turns out placement 4 has the worst loss of all and works every time, while 2 and 9 sit under the bar and never work. The loss only grades the first move down to the cube, and these failures come later in the episode. A good first step does not mean you finish the walk.</p>
+ <figure>
+        <div class="plot" id="fig-pose"></div>
+        <figcaption><b>The full pi0.5 run: loss per placement, labelled with its rollouts.</b> On 0 and 2 the arm stops on a joint limit hold. On 9 it sets the cube down 2.5 to 2.8 mm outside the margin.</figcaption>
+      </figure></div>
+        <div class="lv deep" data-lv="3+" hidden><p class="cap">Placements 0 and 4 are what lift the mean above the bar. File: <code>pi05_ft_10k/pi05_result.json</code>.</p></div>
+      </section>
+
+      <section class="z" id="z-rl" data-max="3">
+        <div class="zh"><span class="name">Why · RL</span><span class="step"><button type="button" class="out" aria-label="Zoom out of Why · RL">&minus;</button><span class="dots" aria-hidden="true"></span><button type="button" class="in" aria-label="Zoom in on Why · RL">+</button></span></div>
+        <p class="gist" data-lv="1"><b>RL helped SmolVLA a little.</b> The monitor number in the write-up is noise.</p>
+        <div class="lv" data-lv="2+" hidden><p><b>RL helped SmolVLA a little, and the monitor is noise.</b> The write-up says the monitor went from 0.50 to 0.60. That is its first and last points and nothing in between. Each reading is twenty episodes, which is like judging a coin by twenty flips. The smoothed training curve is the one to believe, and it creeps up by a few points.</p>
+ <figure>
+        <div class="key"><span><i class="line" style="border-color:var(--smol)"></i>training episodes, mean of 1,200</span><span><i class="line" style="border-color:var(--part);border-top-width:1.2px"></i>monitor, 20 episodes each</span></div>
+        <div class="plot" id="fig-rl"></div>
+        <figcaption><b>Success rate over 20,000 RL episodes.</b> Training episodes have exploration noise and randomized physics, so they sit below the held-out score. Over the run the median sideways miss at the cube went from 13.6 to 11.6 mm. Run: <a href="https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/hh4wrtf7" target="_blank" rel="noopener noreferrer">SmolVLA RL</a>.</figcaption>
+      </figure></div>
+        <div class="lv deep" data-lv="3+" hidden><p class="cap">334 updates of 60 episodes each, 10.3 hours. The monitor is read every 480 episodes. Files: <code>rl_smolvla/metrics.jsonl</code>, <code>rl_smolvla/result.json</code>.</p></div>
+      </section>
+
+      <section class="z" id="z-takeaway" data-max="2">
+        <div class="zh"><span class="name">Takeaway</span><span class="step"><button type="button" class="out" aria-label="Zoom out of Takeaway">&minus;</button><span class="dots" aria-hidden="true"></span><button type="button" class="in" aria-label="Zoom in on Takeaway">+</button></span></div>
+        <p class="gist" data-lv="1">The bad pi0.5 number was measuring my schedule, not the model.</p>
+        <div class="lv" data-lv="2+" hidden><p>The bad pi0.5 number was measuring my schedule, not the model. Before you call a model worse, give it the same recipe and the same full training as the baseline. And count your independent tries: "30 rollouts" here is really ten placements, because the three tries almost always agree.</p></div>
+      </section>
+
+      <section class="z" id="z-ran" data-max="3">
+        <div class="zh"><span class="name">How it ran</span><span class="step"><button type="button" class="out" aria-label="Zoom out of How it ran">&minus;</button><span class="dots" aria-hidden="true"></span><button type="button" class="in" aria-label="Zoom in on How it ran">+</button></span></div>
+        <p class="gist" data-lv="1">All seven stages finished. One import error and one GPU collision on the way.</p>
+        <div class="lv" data-lv="2+" hidden><pre><span class="dim">job   what                          result</span>
+257   SmolVLA rehearsal             <span class="ok">ok</span>
+256   pi0.5 rehearsal               <span class="bad">failed</span>   stale .pth, import lerobot
+260   pi0.5 rehearsal, again        <span class="ok">ok</span>       PYTHONPATH set
+259   SmolVLA fine-tune, 30k steps  <span class="ok">ok</span>       14 of 30   <span class="bad">75 to 3 samples/s for 15 min</span>
+262   pi0.5 fine-tune, 5k steps     <span class="ok">ok</span>        7 of 30   <span class="dim">cut from 6k</span>
+263   SmolVLA RL rehearsal          <span class="ok">ok</span>
+264   SmolVLA RL, 20k episodes      <span class="ok">ok</span>       19 of 30   <span class="dim">10.3 h</span>
+ 10   pi0.5 fine-tune, 10k steps    <span class="ok">ok</span>       21 of 30   <span class="dim">13.0 h, Nov 26</span></pre>
+ <p>Two things went wrong, both boring. The pi0.5 environment had a stale path file, so its rehearsal could not import lerobot until I set <code>PYTHONPATH</code>. Then a second GPU job started on a side socket while SmolVLA was training, and SmolVLA slowed to a crawl for fifteen minutes. One GPU, one job.</p></div>
+        <div class="lv deep" data-lv="3+" hidden><div class="cmd"><code id="cmd">bash simulation_code/queue_vla_best_sim_20261122.sh</code><button type="button" id="copy">Copy</button></div>
+ <p class="cap">Re-queues jobs 256 to 264. Committed in <code>d97317c</code>, <code>81bec6d</code>, <code>4620124</code>. <span class="miss">Missing: a research-log entry.</span></p>
+ <ul class="files">
+          <li><code>notes/vla-best-sim-20261122.md</code><span>the note, with the bar written before the long run</span></li>
+          <li><code>simulation_code/queue_vla_best_sim_20261122.sh</code><span>the queue, jobs 256 to 264</span></li>
+          <li><code>experiments/vla_best_sim_20261122/pi05_ft_10k/</code><span>pi0.5 at 10,000 steps: result, loss curve, rollouts</span></li>
+          <li><code>experiments/vla_best_sim_20261122/pi05_ft/</code><span>pi0.5 at 5,000 steps</span></li>
+          <li><code>experiments/vla_best_sim_20261122/smolvla_ft/</code><span>SmolVLA fine-tune</span></li>
+          <li><code>experiments/vla_best_sim_20261122/rl_smolvla/</code><span>SmolVLA RL: per-update metrics and the monitor</span></li>
+        </ul></div>
+      </section>
+
+      <div class="asks" role="group" aria-label="Ask OpenClaw about the run">
+        <span>Ask OpenClaw</span>
+        <button type="button">Status update</button><button type="button">How much time is left?</button><button type="button">Where are the latest videos?</button>
+      </div>
+    </article>
+  </section>
+
+  <section class="notes">
+    <h3>How the zoom works</h3>
+    <ul>
+      <li>Every section opens as one or two sentences. Click it, or press +, for the full paragraph and its chart. Press + again for the exact settings, the full numbers and the files.</li>
+      <li>The three buttons at the top set every section at once and stay in view while you scroll. The section you are reading stays put when they change.</li>
+      <li>The sections are the research-log shape: Problem, Experiment, Outcome and its reasons, Takeaway, then how it ran.</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+(function(){
+  var NS='http://www.w3.org/2000/svg';
+  function svg(w,h){var s=document.createElementNS(NS,'svg');s.setAttribute('viewBox','0 0 '+w+' '+h);s.setAttribute('role','img');return s;}
+  function el(p,tag,a,txt){var e=document.createElementNS(NS,tag);for(var k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;p.appendChild(e);return e;}
+  function path(pts){return pts.map(function(p,i){return (i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1);}).join(' ');}
+  function sci(v){var e=Math.floor(Math.log10(v));return (v/Math.pow(10,e)).toFixed(1)+'e'+e;}
+
+  /* Figure 1: held-out start-90 loss. Source: */
+  var smol=[[2500,6.268e-3],[5000,5.347e-3],[7500,3.793e-3],[10000,4.624e-3],[12500,2.867e-3],[15000,3.105e-3],[17500,3.077e-3],[20000,2.682e-3],[22500,2.514e-3],[25000,2.379e-3],[27500,2.189e-3],[30000,1.614e-3]];
+  var pi10=[[1000,6.679e-3],[2000,4.032e-3],[3000,1.330e-3],[4000,1.154e-3],[5000,1.432e-3],[6000,1.095e-3],[7000,8.220e-4],[8000,7.595e-4],[9000,7.074e-4],[10000,6.774e-4]];
+  var pi10m=[[1000,6.060e-3],[2000,3.204e-3],[3000,1.075e-3],[4000,5.318e-4],[5000,8.449e-4],[6000,6.300e-4],[7000,5.288e-4],[8000,4.244e-4],[9000,3.068e-4],[10000,3.096e-4]];
+  var pi5=[[1000,6.313e-3],[2000,2.998e-3],[3000,1.125e-3],[4000,1.089e-3],[5000,7.509e-4]];
+  (function(){
+    var W=680,H=310,L=52,R=20,T=14,B=34,s=svg(W,H);
+    s.setAttribute('aria-label','Held-out loss at chunk start 90 against training steps for SmolVLA and pi0.5');
+    var x=function(v){return L+(W-L-R)*v/30000;}, y=function(v){return T+(H-T-B)*(Math.log10(1e-2)-Math.log10(v))/2;};
+    [1e-4,1e-3,1e-2].forEach(function(v){el(s,'line',{class:'grid',x1:L,x2:W-R,y1:y(v),y2:y(v)});el(s,'text',{x:L-8,y:y(v)+4,'text-anchor':'end'},v.toExponential(0).replace('+',''));});
+    [0,5000,10000,20000,30000].forEach(function(v){el(s,'line',{class:'axis',x1:x(v),x2:x(v),y1:H-B,y2:H-B+4});el(s,'text',{x:x(v),y:H-B+18,'text-anchor':'middle'},v?v/1000+'k':'0');});
+    el(s,'text',{x:W-R,y:H-2,'text-anchor':'end'},'training steps');
+    el(s,'line',{class:'bar-line',x1:L,x2:W-R,y1:y(3.5e-4),y2:y(3.5e-4)});
+    el(s,'text',{class:'lab',x:W-R,y:y(3.5e-4)+15,'text-anchor':'end'},'the bar, 3.5e-4');
+    function line(d,cls,dash){var p=el(s,'path',{class:'ln '+cls,d:path(d.map(function(q){return [x(q[0]),y(q[1])];}))});if(dash)p.setAttribute('stroke-dasharray','5 5');}
+    function dots(d,fc,name){d.forEach(function(q){var c=el(s,'circle',{class:fc,cx:x(q[0]),cy:y(q[1]),r:2.6});el(c,'title',{},name+', step '+q[0].toLocaleString()+': '+sci(q[1]));});}
+    line(smol,'c-smol');dots(smol,'f-smol','SmolVLA mean');
+    line(pi5,'c-soft');dots(pi5,'f-soft','pi0.5 5k mean');
+    line(pi10m,'c-pi',true);dots(pi10m,'f-pi','pi0.5 10k median');
+    line(pi10,'c-pi');dots(pi10,'f-pi','pi0.5 10k mean');
+    el(s,'text',{class:'t-smol',x:x(30000)-6,y:y(1.614e-3)-10,'text-anchor':'end'},'SmolVLA 1.6e-3');
+    el(s,'text',{class:'t-pi',x:x(10000)+9,y:y(6.774e-4)+4},'mean 6.8e-4');
+    el(s,'text',{class:'t-pi',x:x(10000)+9,y:y(3.096e-4)+4},'median 3.1e-4');
+    el(s,'circle',{class:'f-pane c-soft',cx:x(5000),cy:y(7.509e-4),r:4.5,'stroke-width':2});
+    el(s,'line',{class:'axis',x1:x(5000),x2:x(5000),y1:y(7.509e-4)+6,y2:y(2.1e-4)-12});
+    el(s,'text',{class:'lab',x:x(5000),y:y(2.1e-4),'text-anchor':'middle'},'5k run stops here, 7.5e-4');
+    document.getElementById('fig-loss').appendChild(s);
+  })();
+
+  /* Figure 2: outcome grid. s success, x safety stop, n not settled, p pickup incomplete */
+  (function(){
+    var rows=[
+      ['SmolVLA, fine-tuned','xxx sss sss xpp nnn pxx sss sxs sss xxx','14 / 30'],
+      ['SmolVLA, after RL','xxx sss sss xxp sss xxs sss sss sss xxx','19 / 30'],
+      null,
+      ['pi0.5, 5k steps','xxx nnn xxx nnn sss sss pps xxx xxx nnn',' 7 / 30'],
+      ['pi0.5, 10k steps','xxx sss xxx sss sss sss sss sss sss nnn','21 / 30']
+    ];
+    var names={s:'success',x:'safety stop',n:'cube not settled',p:'pickup incomplete'};
+    var g=document.getElementById('fig-grid'),h='<span class="h" style="text-align:left">placement</span>';
+    for(var i=0;i<10;i++)h+='<span class="h">'+i+'</span>';
+    h+='<span class="h" style="text-align:right">wins</span>';
+    rows.forEach(function(r){
+      if(!r){h+='<span class="sep"></span>';return;}
+      h+='<span class="name">'+r[0]+'</span>';
+      r[1].split(' ').forEach(function(c,i){h+='<span class="cell" title="placement '+i+': '+c.split('').map(function(k){return names[k];}).join(', ')+'">'+c.split('').map(function(k){return '<i class="'+k+'"></i>';}).join('')+'</span>';});
+      h+='<span class="tot">'+r[2]+'</span>';
+    });
+    g.innerHTML=h;
+  })();
+
+  /* Figure 3: pi0.5 10k per-placement loss, colored by rollouts */
+  (function(){
+    var d=[[1.27e-3,'bad'],[2.69e-4,'ok'],[2.97e-4,'bad'],[2.77e-4,'ok'],[2.93e-3,'ok'],[3.61e-4,'ok'],[2.20e-4,'ok'],[3.23e-4,'ok'],[5.44e-4,'ok'],[2.77e-4,'warn']];
+    var out={ok:'3 of 3',bad:'0 of 3, safety stop',warn:'0 of 3, not settled'};
+    var W=680,H=210,L=52,R=20,T=22,B=30,s=svg(W,H);
+    s.setAttribute('aria-label','pi0.5 loss per held-out placement, colored by rollout outcome');
+    var lo=Math.log10(1e-4),hi=Math.log10(5e-3),y=function(v){return T+(H-T-B)*(hi-Math.log10(v))/(hi-lo);};
+    [1e-4,1e-3].forEach(function(v){el(s,'line',{class:'grid',x1:L,x2:W-R,y1:y(v),y2:y(v)});el(s,'text',{x:L-8,y:y(v)+4,'text-anchor':'end'},v.toExponential(0).replace('+',''));});
+    var bw=(W-L-R)/10;
+    d.forEach(function(q,i){
+      var cx=L+bw*i+bw/2,r=el(s,'rect',{class:'f-'+q[1],x:cx-15,y:y(q[0]),width:30,height:y(1e-4)-y(q[0]),rx:3});
+      el(r,'title',{},'placement '+i+': loss '+sci(q[0])+', '+out[q[1]]);
+      el(s,'text',{x:cx,y:H-B+16,'text-anchor':'middle'},i);
+      el(s,'text',{class:'lab',x:cx,y:y(q[0])-6,'text-anchor':'middle'},q[1]=='ok'?'3/3':'0/3');
+    });
+    el(s,'line',{class:'bar-line',x1:L,x2:W-R,y1:y(3.5e-4),y2:y(3.5e-4)});
+    el(s,'text',{class:'lab',x:W-R,y:y(3.5e-4)-5,'text-anchor':'end'},'the bar');
+    el(s,'text',{x:W-R,y:H-1,'text-anchor':'end'},'held-out placement');
+    document.getElementById('fig-pose').appendChild(s);
+  })();
+
+  /* Figure 4: RL success rate */
+  (function(){
+    var mon=[[0,.5],[480,.35],[960,.5],[1440,.45],[1920,.55],[2400,.45],[2880,.35],[3360,.45],[3840,.4],[4320,.25],[4800,.25],[5280,.3],[5760,.45],[6240,.3],[6720,.55],[7200,.4],[7680,.35],[8160,.5],[8640,.35],[9120,.4],[9600,.25],[10080,.4],[10560,.4],[11040,.35],[11520,.3],[12000,.4],[12480,.35],[12960,.45],[13440,.45],[13920,.4],[14400,.35],[14880,.45],[15360,.5],[15840,.45],[16320,.5],[16800,.5],[17280,.3],[17760,.35],[18240,.25],[18720,.45],[19200,.3],[19680,.25],[20000,.6]];
+    var tr=[.137,.151,.176,.157,.159,.158,.139,.164,.159,.172,.172,.168,.161,.173,.154,.172,.169].map(function(v,i){return [i<16?600+1200*i:19600,v];});
+    var W=680,H=250,L=52,R=20,T=14,B=34,s=svg(W,H);
+    s.setAttribute('aria-label','Success rate over 20,000 RL episodes: smoothed training episodes and the 20-episode monitor');
+    var x=function(v){return L+(W-L-R)*v/20000;}, y=function(v){return T+(H-T-B)*(.7-v)/.7;};
+    [0,.2,.4,.6].forEach(function(v){el(s,'line',{class:'grid',x1:L,x2:W-R,y1:y(v),y2:y(v)});el(s,'text',{x:L-8,y:y(v)+4,'text-anchor':'end'},v.toFixed(1));});
+    [0,5000,10000,15000,20000].forEach(function(v){el(s,'line',{class:'axis',x1:x(v),x2:x(v),y1:H-B,y2:H-B+4});el(s,'text',{x:x(v),y:H-B+18,'text-anchor':'middle'},v?v/1000+'k':'0');});
+    el(s,'text',{x:W-R,y:H-2,'text-anchor':'end'},'RL episodes');
+    el(s,'path',{class:'thin c-part',d:path(mon.map(function(q){return [x(q[0]),y(q[1])];}))});
+    mon.forEach(function(q){var c=el(s,'circle',{class:'f-part',cx:x(q[0]),cy:y(q[1]),r:2});el(c,'title',{},'monitor at '+q[0].toLocaleString()+' episodes: '+q[1].toFixed(2));});
+    el(s,'path',{class:'ln c-smol',d:path(tr.map(function(q){return [x(q[0]),y(q[1])];}))});
+    tr.forEach(function(q){var c=el(s,'circle',{class:'f-smol',cx:x(q[0]),cy:y(q[1]),r:2.6});el(c,'title',{},'training mean near '+q[0].toLocaleString()+' episodes: '+q[1].toFixed(3));});
+    el(s,'text',{class:'t-smol',x:x(600)+2,y:y(.137)+18},'0.14');
+    el(s,'text',{class:'t-smol',x:x(19600),y:y(.169)+18,'text-anchor':'end'},'0.17');
+    el(s,'text',{class:'lab',x:x(0)+6,y:y(.5)-8},'0.50');
+    el(s,'text',{class:'lab',x:x(20000),y:y(.6)-8,'text-anchor':'end'},'0.60');
+    document.getElementById('fig-rl').appendChild(s);
+  })();
+
+  /* Semantic zoom: each section holds a level from 1 (gist) to its max. data-lv="1" shows only at 1, "2+" from 2, "3+" from 3. */
+  var secs=[].slice.call(document.querySelectorAll('.z')),allBtns=[].slice.call(document.querySelectorAll('[data-all]'));
+  function draw(sec,animate){
+    var lv=sec._lv,max=+sec.dataset.max;
+    [].forEach.call(sec.querySelectorAll('[data-lv]'),function(n){
+      var r=n.dataset.lv,show=r=='1'?lv==1:lv>=parseInt(r,10),was=!n.hidden;
+      n.hidden=!show;n.classList.toggle('z-in',!!animate&&show&&!was);
+    });
+    var d='';for(var i=1;i<=max;i++)d+='<i'+(i<=lv?' class="on"':'')+'></i>';
+    sec.querySelector('.dots').innerHTML=d;
+    sec.querySelector('.out').disabled=lv<=1;sec.querySelector('.in').disabled=lv>=max;
+  }
+  function sync(){
+    allBtns.forEach(function(b){var n=+b.dataset.all;b.setAttribute('aria-pressed',secs.every(function(s){return s._lv==Math.min(n,+s.dataset.max);})?'true':'false');});
+  }
+  function set(sec,lv){sec._lv=Math.max(1,Math.min(+sec.dataset.max,lv));draw(sec,true);sync();}
+  secs.forEach(function(sec){
+    sec._lv=1;draw(sec,false);
+    sec.querySelector('.in').addEventListener('click',function(){set(sec,sec._lv+1);});
+    sec.querySelector('.out').addEventListener('click',function(){
+      var top=sec.getBoundingClientRect().top;set(sec,sec._lv-1);
+      if(top<0)sec.scrollIntoView({block:'start'});
+    });
+    sec.querySelector('.gist').addEventListener('click',function(){set(sec,2);});
+  });
+  allBtns.forEach(function(b){b.addEventListener('click',function(){
+    /* keep the section being read where it is while everything around it changes size */
+    var anchor=null,y=0;
+    for(var i=0;i<secs.length;i++){var r=secs[i].getBoundingClientRect();if(r.bottom>60){anchor=secs[i];y=r.top;break;}}
+    secs.forEach(function(s){s._lv=Math.min(+b.dataset.all,+s.dataset.max);draw(s,true);});
+    sync();
+    if(anchor&&y<0)window.scrollBy(0,anchor.getBoundingClientRect().top-y);
+  });});
+  sync();
+
+  var b=document.getElementById('copy');
+  b.addEventListener('click',function(){
+    var t=document.getElementById('cmd');
+    function done(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy';},1500);}
+    function pick(){var r=document.createRange();r.selectNodeContents(t);var s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent='Selected';}
+    try{navigator.clipboard.writeText(t.textContent).then(done,pick);}catch(e){pick();}
+  });
+})();
+</script>
