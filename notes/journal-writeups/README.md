@@ -98,4 +98,6 @@ A figure is one of (a `tone` is `accent`, `blue`, `soft`, `grey`, `good`, `bad` 
 | `columns` | One upright bar per case. `x`, `log`, `bars[]`: `{label, value, tone, top}` (`top` is the word above the bar), `marks[]` |
 
 The numbers in a figure are never typed. Write a short script beside the write-up (`NN_post.py`) that reads the
-run's result files and writes `post` into `NN.json`, then run `check`.
+run's result files and writes `post` into `NN.json`, then run `check`. The automatic analysis job
+(`tools/queue_analysis.sh`) cannot run scripts here: it copies each number from a file it read, and what it writes
+is marked not reviewed, so check its charts against the files.

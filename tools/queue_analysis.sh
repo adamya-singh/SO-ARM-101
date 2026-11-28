@@ -22,7 +22,7 @@
 # but not write to it). OpenClaw runs on the laptop. It reads this machine through tools/pc_read.sh, a sandbox
 # with nothing writable, no GPU, no serial port and no network, so it cannot train, evaluate or move the arm:
 #   1. The results folder's text files (reports, matrices, logs; no models, frames or telemetry), the note, the
-#      predictions, `tsp -l`, and the rules (the skill, the write-up guide and model) are copied to the laptop,
+#      predictions, `tsp -l`, and the rules (the skill, the write-up guide, its model and a voice example) are copied to the laptop,
 #      into ~/.openclaw/workspace/so-arm-101-analysis/exp-<NN>/in, with a helper, in/pcread, that runs one
 #      read-only command on this machine (the code, every artifact, git history, the memory notes).
 #   2. `openclaw agent` is given the instructions and writes three files into .../out: results.md (the results
@@ -79,7 +79,8 @@ cp "$note" "$stage/in/note.md"
 (tsp -l 2>/dev/null || echo "tsp -l could not be read") > "$stage/in/tsp.txt"
 cp .claude/skills/experiment-analyze-explain/SKILL.md "$stage/in/rules/analysis-skill.md"
 cp notes/journal-writeups/README.md "$stage/in/rules/writeup-guide.md"
-cp notes/journal-writeups/53.json "$stage/in/rules/writeup-model-53.json"
+cp notes/journal-writeups/56.json "$stage/in/rules/writeup-model-56.json"
+cp ~/.claude/skills/summarize-experiment-as-adamya/references/example-entry.md "$stage/in/rules/voice-example.md" 2>/dev/null || true
 python3 tools/journal_writeup.py record > "$stage/in/journal-record.txt" 2>/dev/null || echo "the journal did not answer" > "$stage/in/journal-record.txt"
 cat > "$stage/in/pcread" <<PCREAD
 #!/usr/bin/env bash
@@ -109,11 +110,12 @@ A machine-learning experiment queue has finished for the SO-ARM-101 robot-arm pr
 - in/journal-record.txt: the journal's experiments, so you can name the ones this builds on.
 - in/pcread: reads the rest of the project on the PC where it lives. \`$base/in/pcread '<shell command>'\` runs the command in the repository's root there, read-only: the code (tools/, src/), every file under artifacts/ (in/results is only a copy of this experiment's small text files), notes/, the git history (git log, git show) and the project's memory notes (~/.claude/projects/-home-win10ubuntu-projects-SO-ARM-101/memory on the PC). Use grep, cat, head, sed -n, find, wc, git and python3 for reading. Nothing can be written, started or sent from there, and it has no GPU, so do not try to run tools, training or evaluation through it. Use it whenever the answer depends on how a number was computed (read the code that wrote it), on a baseline from another experiment, or on a file the copy does not have.
 - in/rules/analysis-skill.md: how to analyse and explain a result. Follow it on the files you have; you cannot take new measurements, so if one is needed, say which under the follow-ups.
-- in/rules/writeup-guide.md and in/rules/writeup-model-53.json: the fields, limits and rules of a journal write-up, and a finished one to copy the level of detail from.
+- in/rules/writeup-guide.md and in/rules/writeup-model-56.json: the fields, limits and rules of a journal write-up, and a finished one to copy. The journal shows a write-up as its "post": read the guide's section on the post and the post inside the model before you write anything.
+- in/rules/voice-example.md (if it is there): a research-log entry the user approved. The post's paragraphs are in this voice.
 
 Write exactly these three files into $base/out:
 1. results.md: the results section for the note, starting with a "## Results" heading that carries today's date. Tables with their baseline rows, what held and what failed, what it means for the decision the experiment was for, the limits, and what to run next.
-2. $experiment.json: the journal write-up, following the guide exactly (valid JSON, only the guide's fields, within its limits).
+2. $experiment.json: the journal write-up, following the guide exactly (valid JSON, only the guide's fields, within its limits). It MUST have a "post": that is all the journal shows, with run.state and run.line as its status line. The post is the research-log entry with its charts: the question as its title, a TL;DR, then the sections the guide names, in its order. Every section opens with a gist of one or two sentences that makes sense alone, then a story (a short paragraph in the first person, in the user's voice as in the model and the voice example, with one chart or table right after the paragraph that points at it), then the details (exact settings, the full table, the files). Keep numbers out of the sentences: they go on the charts, in captions, in tables and in the listing of stages. A chart's numbers are copied from a file you read, as that file gives them; draw no chart you would have to estimate. Also fill the guide's other fields (question, measure, outcome, parts with their tables and predictions, trust, next, run) as before: they are the record the post is checked against.
 3. patch.json: {"status": "worked" | "failed" | "mixed" | "finding", "answer": "<one line>", "numbers": ["<up to 8 short strings>"]}. If the queue failed part-way, write up what exists, name the failed stage as "trouble" in run.stages, and use "status": "running".
 
 Rules: every number comes from a file you read; copy it as the file gives it and never estimate one. If predictions were registered, mark every one of them held, failed, half or open, not only the headline ones, and say plainly which failed. Plain words for a new intern, every term defined on first use, no em dashes. Write only inside $base. Reach the PC only through in/pcread, never with ssh directly, and do not contact any other computer or start jobs. If a claim rests on how a probe, a score or a gain is computed, read that code through in/pcread and say what you found; do not guess. Finish by replying with five short lines: what the experiment found, what failed, what you could not determine, which files you wrote, and anything a person should check.
@@ -158,6 +160,7 @@ if [[ -s "\$out/results.md" ]]; then
 else say "FAILED: no results.md, the note is unchanged."; ok=0; fi
 if [[ -s "\$out/$experiment.json" ]]; then
   cp "\$out/$experiment.json" "notes/journal-writeups/$experiment.json"
+  python3 -c "import json,sys; sys.exit(0 if (json.load(open('notes/journal-writeups/$experiment.json')).get('post') or {}).get('sections') else 1)" || { say "FAILED: the write-up has no post, so the journal will show it as plain lists. Write the post (notes/journal-writeups/README.md)."; ok=0; }
   if python3 tools/journal_writeup.py put $experiment; then
     [[ -s "\$out/patch.json" ]] && { python3 tools/journal_writeup.py update $experiment "\$out/patch.json" || { say "FAILED: the record's outcome was refused."; ok=0; }; }
   else say "FAILED: the write-up is not valid or the journal refused it. The file is kept at notes/journal-writeups/$experiment.json."; ok=0; fi

@@ -73,7 +73,8 @@ part of the work, for every agent:
   read the whole project on this machine through `tools/pc_read.sh` (the code, every artifact, git history, the
   memory notes), in a sandbox with nothing writable, no GPU, no serial port and no network, so it cannot train,
   evaluate or move the arm. The job then appends OpenClaw's results section
-  to the note, uploads the write-up, sets the record's outcome and commits. `--dry-run` shows what it would
+  to the note, uploads the write-up (written as a post, the form the journal shows; the job's log says FAILED if
+  the post is missing), sets the record's outcome and commits. `--dry-run` shows what it would
   send. So the experiment needs its journal record and its note before the queue is built, and anything the
   analysis must know (the baselines, the question, the pass bars) has to be in the note or the predictions file.
   What OpenClaw writes is marked "not reviewed" in the note and the commit. If you are in a session when or
