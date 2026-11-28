@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds the "Run and watch" post of experiment 56 (run.post in 56.json) from the run's own files.
+"""Builds the post of experiment 56 (`post` in 56.json) from the run's own files.
 
 Every point on a chart and every count in a table is read here from
 artifacts/.../experiments/vla_best_sim_20261122. The ACT baseline rows and the sample counts are the ones
@@ -124,6 +124,13 @@ post = {
                  ["Bar for the full pi0.5 run", "at least 14 of 30, and held-out loss at or below 3.5e-4"],
              ]},
          ]},
+        {"name": "Predictions",
+         "gist": "I wrote down two bars before the full pi0.5 run. It cleared the rollout bar and cleared the loss bar on the median only.",
+         "story": [{"kind": "predictions", "items": [
+             {"text": "The full pi0.5 run scores at least 14 of 30, which is what SmolVLA's fine-tune got.", "result": "held"},
+             {"text": "Its held-out loss on the first move down to the cube ends at or below 3.5e-4.", "result": "half"},
+         ]}],
+         "detail": [text("Half, because the loss passes on the median across the ten placements and fails on the mean. Clearing both was the condition for running RL on pi0.5. The bar is written in `notes/vla-best-sim-20261122.md`.")]},
         {"name": "Outcome",
          "gist": "pi0.5 reached ACT's weaker seed on a sixteenth of the data. SmolVLA did not, even with RL.",
          "story": [
@@ -188,9 +195,32 @@ post = {
                  f"**Success rate over 20,000 RL episodes.** Training episodes have exploration noise and randomized physics, so they sit below the held-out score. Over the run the median sideways miss at the cube went from {miss[0]:.1f} to {miss[-1]:.1f} mm. Run: {link('rl_smolvla', 'SmolVLA RL')}."),
          ],
          "detail": [text(f"{len(metrics)} updates of 60 episodes each, 10.3 hours. The monitor is read every 480 episodes. Files: `rl_smolvla/metrics.jsonl`, `rl_smolvla/result.json`.")]},
+        {"name": "Can I trust it?",
+         "gist": "The comparison is fair on data, scene and test placements. It is one seed, in simulation, on unequal training budgets.",
+         "story": [{"kind": "checks", "items": [
+             {"text": "Same training data, scene and held-out placements as the tuned ACT.", "ok": True},
+             {"text": "Every run logged held-out and training loss at each chunk start, plus where the jaws were when they closed.", "ok": True},
+             {"text": "Both follow-up runs finished, and I checked them down to the per-rollout telemetry files.", "ok": True},
+             {"text": "Unequal budgets. ACT saw 5.12 M samples, SmolVLA 0.96 M plus RL, and pi0.5 0.32 M at most.", "ok": False},
+             {"text": "One seed. On ACT a second seed moves the score by three rollouts.", "ok": False},
+             {"text": "Simulation only, on the nominal servo. Nothing here ran with soft servos, randomized physics or the real arm.", "ok": False},
+             {"text": "The pi0.5 trainer does not log how much the policy corrects on its final approach, so that comparison with ACT is missing.", "ok": False},
+         ]}],
+         "detail": [text("The missing log is the step-179-to-250 correction summary in `tools/pi05_finetune.py`. The same tool leaves a stale step in `progress.json` when a run ends (4,000 for the half run, 9,000 for the full one), so read the step from the result file.")]},
         {"name": "Takeaway",
          "gist": "The bad pi0.5 number was measuring my schedule, not the model.",
          "story": [text("The bad pi0.5 number was measuring my schedule, not the model. Before you call a model worse, give it the same recipe and the same full training as the baseline. And count your independent tries: \"30 rollouts\" here is really ten placements, because the three tries almost always agree.")],
+         "detail": []},
+        {"name": "What next",
+         "gist": "Three follow-ups: RL on the full pi0.5, both winners under soft servos, and the limit hold that kills placements 0 and 2.",
+         "story": [{"kind": "next", "items": [
+             {"title": "Run RL on the full-length pi0.5",
+              "why": "It cleared the rollout bar, and on placement 9 it misses the target square by under 3 mm. Same setup as SmolVLA's RL: 20,000 episodes with randomized physics."},
+             {"title": "Test the full pi0.5 and SmolVLA + RL under soft servos and randomized physics",
+              "why": "Checks whether pi0.5 still matches ACT there. ACT seed 202 gets 17 of 30 with real-like servos and 14 of 30 with randomized physics."},
+             {"title": "Try clipping instead of holding on placements 0 and 2",
+              "why": "Both remaining pi0.5 safety stops come from the hold that freezes the arm when one step of the descent asks for more than the 20-unit limit."},
+         ]}],
          "detail": []},
         {"name": "How it ran",
          "gist": "All seven stages finished. One import error and one GPU collision on the way.",
@@ -226,6 +256,7 @@ post = {
 
 path = Path(__file__).with_name("56.json")
 writeup = json.loads(path.read_text())
-writeup["run"]["post"] = post
+writeup["run"].pop("post", None)   # where it was before the two tabs became one
+writeup["post"] = post
 path.write_text(json.dumps(writeup, indent=2, ensure_ascii=False) + "\n")
 print(f"56: post written, {len(post['sections'])} sections")

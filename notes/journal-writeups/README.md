@@ -2,7 +2,8 @@
 
 One file per experiment, `NN.json`, where `NN` is the experiment's number in the Agentic Journal's record
 (`python tools/journal_writeup.py record` lists them). The journal shows the file in that experiment's workspace,
-in two tabs: **Understand it** and **Run and watch**. `53.json` is the model to copy.
+in its **Write-up** tab. `56.json` is the model to copy: it is written as a post (see below). The older files
+fill the fields under "Fields" and show as plain lists.
 
     python tools/journal_writeup.py check 41     # validate
     python tools/journal_writeup.py put 41       # validate, then upload
@@ -24,7 +25,7 @@ the `experiment-analyze-explain` skill explains a result.
 
 ## Fields
 
-Understand it:
+Without a post, what it asks and found:
 
 | Field | Limit | What goes in it |
 |---|---|---|
@@ -39,7 +40,7 @@ Understand it:
 | `next[]` | 6 | `{title (200), why (400)}`: follow-ups that were, or should be, run |
 | `log` | 6000 | The research-log entry as markdown, only if one exists in `notes/research-log/` |
 
-Run and watch (`run`):
+How the run went (`run`; with a post, only `state` and `line` are shown):
 
 | Field | Limit | What goes in it |
 |---|---|---|
@@ -50,14 +51,17 @@ Run and watch (`run`):
 | `stages[]` | 24 | `{name (80), note (300), state}`: `done`, `trouble`, `running` or `waiting` |
 | `housekeeping[]` | 16 | `{text (400), ok}`: committed, written up, logged |
 | `files[]` | 24 | `{path (300), note (160)}`: the note, the report, the queue script, commits |
-| `post` | | The tab as a post that zooms. When it is given, the tab shows it and not the lists above (keep `state` and `line`: they are the status line). See below. |
 
-## Run and watch as a post (`run.post`)
+## The write-up as a post (`post`)
 
-`56.json` is the model, and `56_post.py` is how it was built. The post follows the research-log shape of the
-`summarize-experiment-as-adamya` skill: the question as the title, a TL;DR, then sections named Problem,
-Experiment, Outcome, one "Why · ..." per mechanism, Takeaway, How it ran. The reader switches experiments often,
-so every section opens as its gist and he zooms in only where he needs to.
+The journal shows a write-up in one tab, **Write-up**. When the file has a `post`, the tab is the status line
+(`run.state`, `run.line`) and that post, and none of the fields above are shown. Write every new experiment this
+way. `56.json` is the model, and `56_post.py` is how it was built.
+
+The post follows the research-log shape of the `summarize-experiment-as-adamya` skill: the question as the title,
+a TL;DR, then sections named Problem, Experiment, Predictions, Outcome, one "Why · ..." per mechanism,
+Can I trust it?, Takeaway, What next, How it ran. Leave out a section that has nothing in it. The reader switches
+experiments often, so every section opens as its gist and he zooms in only where he needs to.
 
 | Field | Limit | What goes in it |
 |---|---|---|
@@ -80,6 +84,9 @@ A block is one of:
 | `figure` | `figure`, `caption` (500, markdown; start with the claim in bold) |
 | `command` | `text` (600), shown with a copy button |
 | `files` | `files[]`: `{path, note}` |
+| `predictions` | `items[]`: `{text (300), result}`, only what was written down before the run |
+| `checks` | `items[]`: `{text (400), ok}`: what makes the comparison fair (`true`) and its limits (`false`) |
+| `next` | `items[]`: `{title (200), why (400)}`: follow-ups; the title becomes the new experiment's question |
 
 A figure is one of (a `tone` is `accent`, `blue`, `soft`, `grey`, `good`, `bad` or `warn`; use `grey` for baselines):
 
@@ -91,4 +98,4 @@ A figure is one of (a `tone` is `accent`, `blue`, `soft`, `grey`, `good`, `bad` 
 | `columns` | One upright bar per case. `x`, `log`, `bars[]`: `{label, value, tone, top}` (`top` is the word above the bar), `marks[]` |
 
 The numbers in a figure are never typed. Write a short script beside the write-up (`NN_post.py`) that reads the
-run's result files and writes `run.post` into `NN.json`, then run `check`.
+run's result files and writes `post` into `NN.json`, then run `check`.

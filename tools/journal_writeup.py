@@ -2,7 +2,7 @@
 """Check and upload experiment write-ups to the Agentic Journal.
 
 A write-up is notes/journal-writeups/<NN>.json (NN = the experiment's number in the journal's
-record). It fills the two tabs of that experiment's workspace: "Understand it" and "Run and watch".
+record). It fills the "Write-up" tab of that experiment's workspace.
 The fields and their limits are in notes/journal-writeups/README.md.
 
   python tools/journal_writeup.py check [NN ...]   validate files (all of them when none is named)
@@ -28,6 +28,7 @@ DIR = Path(__file__).resolve().parent.parent / "notes" / "journal-writeups"
 RESULTS = {"held", "failed", "half", "open"}
 STAGES = {"done", "trouble", "running", "waiting"}
 MARKS = {"", "baseline", "ours"}
+KINDS = {"text", "listing", "table", "figure", "command", "files", "predictions", "checks", "next"}
 TONES = {"accent", "blue", "soft", "grey", "good", "bad", "warn"}
 TOP = {"question": 600, "measure": 600, "outcome": 600, "setup": 2500, "meaning": 1500, "lesson": 600, "log": 6000}
 
@@ -66,7 +67,7 @@ def problems(w):
                 if not isinstance(c.get("ok"), bool):
                     out.append(f"{where}[{i}].ok: must be true or false")
 
-    if not keys("writeup", w, (*TOP, "parts", "trust", "next", "run")):
+    if not keys("writeup", w, (*TOP, "parts", "trust", "next", "run", "post")):
         return out
     for key, limit in TOP.items():
         text(key, w.get(key, ""), limit)
@@ -235,28 +236,49 @@ def problems(w):
                     if keys(f"{at}.files[{j}]", f, ("path", "note")):
                         text(f"{at}.files[{j}].path", f.get("path", ""), 300, True)
                         text(f"{at}.files[{j}].note", f.get("note", ""), 160)
-            elif kind not in ("text", "command", "listing", "table", "figure", "files"):
-                out.append(f"{at}.kind: must be 'text', 'listing', 'table', 'figure', 'command' or 'files'")
+            elif kind == "predictions" and keys(at, b, ("kind", "items")):
+                made = items(f"{at}.items", b.get("items", []), 8)
+                if not made:
+                    out.append(f"{at}.items: is empty")
+                for j, pr in enumerate(made):
+                    if keys(f"{at}.items[{j}]", pr, ("text", "result")):
+                        text(f"{at}.items[{j}].text", pr.get("text", ""), 300, True)
+                        if pr.get("result") not in RESULTS:
+                            out.append(f"{at}.items[{j}].result: must be one of {sorted(RESULTS)}")
+            elif kind == "checks" and keys(at, b, ("kind", "items")):
+                if not b.get("items"):
+                    out.append(f"{at}.items: is empty")
+                checks(f"{at}.items", b.get("items", []))
+            elif kind == "next" and keys(at, b, ("kind", "items")):
+                after = items(f"{at}.items", b.get("items", []), 6)
+                if not after:
+                    out.append(f"{at}.items: is empty")
+                for j, n in enumerate(after):
+                    if keys(f"{at}.items[{j}]", n, ("title", "why")):
+                        text(f"{at}.items[{j}].title", n.get("title", ""), 200, True)
+                        text(f"{at}.items[{j}].why", n.get("why", ""), 400)
+            elif kind not in KINDS:
+                out.append(f"{at}.kind: must be one of {sorted(KINDS)}")
 
     def post(p):
-        if not keys("run.post", p, ("title", "tldr", "sections")):
+        if not keys("post", p, ("title", "tldr", "sections")):
             return
-        text("run.post.title", p.get("title", ""), 200)
-        text("run.post.tldr", p.get("tldr", ""), 500)
-        sections = items("run.post.sections", p.get("sections", []), 12)
+        text("post.title", p.get("title", ""), 200)
+        text("post.tldr", p.get("tldr", ""), 500)
+        sections = items("post.sections", p.get("sections", []), 12)
         if not sections:
-            out.append("run.post.sections: is empty")
+            out.append("post.sections: is empty")
         for i, s in enumerate(sections):
-            at = f"run.post.sections[{i}]"
+            at = f"post.sections[{i}]"
             if keys(at, s, ("name", "gist", "story", "detail")):
                 text(f"{at}.name", s.get("name", ""), 60, True)
                 text(f"{at}.gist", s.get("gist", ""), 320, True)
                 blocks(f"{at}.story", s.get("story", []))
                 blocks(f"{at}.detail", s.get("detail", []))
 
-    if keys("run", run, ("state", "line", "watch", "command", "stages", "housekeeping", "files", "post")):
-        if run.get("post") is not None:
-            post(run["post"])
+    if w.get("post") is not None:
+        post(w["post"])
+    if keys("run", run, ("state", "line", "watch", "command", "stages", "housekeeping", "files")):
         text("run.state", run.get("state", ""), 120)
         text("run.line", run.get("line", ""), 300)
         text("run.command", run.get("command", ""), 600)

@@ -651,1002 +651,1096 @@
         "path": "commits d97317c · 81bec6d",
         "note": "first analysis commit · RL note and 10k pi0.5 queue"
       }
-    ],
-    "post": {
-      "title": "56. Can the big pretrained models match ACT on the recipe that works?",
-      "tldr": "Yes for pi0.5, once I let it finish training. It ties ACT on a sixteenth of the data, so it is worth carrying forward. SmolVLA is still behind.",
-      "sections": [
-        {
-          "name": "Problem",
-          "gist": "ACT works, and the two big pretrained models did badly in October. But they were never tested on the recipe I have changed almost everything about since.",
-          "story": [
-            {
-              "kind": "text",
-              "text": "ACT is the small policy that works for us. It picks up the cube most of the time in sim and lifts it on the real arm. The two VLAs (big pretrained vision-language-action models, pi0.5 and SmolVLA) were last tested in October, and they did badly. But since then I changed almost everything about the recipe: a new gripper, a measured servo model, a higher lift, replanning three times as often. None of that ever reached the VLAs."
-            },
-            {
-              "kind": "text",
-              "text": "*How we know:* in October pi0.5 got half of the held-out placements and SmolVLA got almost none, while ACT on the new recipe gets most of them. What I didn't know was whether the VLAs were worse at this task or just stuck on the old recipe."
-            }
-          ],
-          "detail": [
-            {
-              "kind": "table",
-              "head": [
-                "Held-out successes of 30",
-                "October recipe",
-                "Today's recipe"
-              ],
-              "rows": [
-                [
-                  "ACT",
-                  "",
-                  "21 and 24 (two seeds)"
-                ],
-                [
-                  "pi0.5",
-                  "15",
-                  "not tested"
-                ],
-                [
-                  "SmolVLA",
-                  "2",
-                  "not tested"
-                ]
-              ]
-            },
-            {
-              "kind": "text",
-              "text": "October used the older SO-100 gripper scene and a 25 mm lift."
-            }
-          ]
-        },
-        {
-          "name": "Experiment",
-          "gist": "I fine-tuned pi0.5 and SmolVLA on the exact data and scene the tuned ACT used, and scored them on the same held-out placements. Then I ran RL on top of SmolVLA.",
-          "story": [
-            {
-              "kind": "text",
-              "text": "Take the recipe out of the picture. I fine-tuned both VLAs (fine-tuning is basically continuing to train a pretrained model on our own data) on the exact data and scene the tuned ACT used, then scored them on the same ten held-out cube placements, three tries each. Then I ran RL on top of SmolVLA."
-            },
-            {
-              "kind": "text",
-              "text": "*What we hope to learn:* if the VLAs reach ACT, the recipe was the gap and they are worth building on. If they don't, the model is the limit for this task."
-            }
-          ],
-          "detail": [
-            {
-              "kind": "table",
-              "head": [
+    ]
+  },
+  "post": {
+    "title": "56. Can the big pretrained models match ACT on the recipe that works?",
+    "tldr": "Yes for pi0.5, once I let it finish training. It ties ACT on a sixteenth of the data, so it is worth carrying forward. SmolVLA is still behind.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "ACT works, and the two big pretrained models did badly in October. But they were never tested on the recipe I have changed almost everything about since.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "ACT is the small policy that works for us. It picks up the cube most of the time in sim and lifts it on the real arm. The two VLAs (big pretrained vision-language-action models, pi0.5 and SmolVLA) were last tested in October, and they did badly. But since then I changed almost everything about the recipe: a new gripper, a measured servo model, a higher lift, replanning three times as often. None of that ever reached the VLAs."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* in October pi0.5 got half of the held-out placements and SmolVLA got almost none, while ACT on the new recipe gets most of them. What I didn't know was whether the VLAs were worse at this task or just stuck on the old recipe."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Held-out successes of 30",
+              "October recipe",
+              "Today's recipe"
+            ],
+            "rows": [
+              [
+                "ACT",
                 "",
-                ""
+                "21 and 24 (two seeds)"
               ],
-              "rows": [
-                [
-                  "Data",
-                  "capture_v2, 7,150 placements"
-                ],
-                [
-                  "Scene",
-                  "so101_servo_lift100_rel30, replanning every 30 steps"
-                ],
-                [
-                  "SmolVLA",
-                  "30,000 steps, batch 32"
-                ],
-                [
-                  "pi0.5",
-                  "LoRA rank 16, first 5,000 steps, then a fresh 10,000-step run"
-                ],
-                [
-                  "RL",
-                  "PPO on SmolVLA's output head, 20,000 episodes"
-                ],
-                [
-                  "Bar for the full pi0.5 run",
-                  "at least 14 of 30, and held-out loss at or below 3.5e-4"
-                ]
-              ]
-            }
-          ]
-        },
-        {
-          "name": "Outcome",
-          "gist": "pi0.5 reached ACT's weaker seed on a sixteenth of the data. SmolVLA did not, even with RL.",
-          "story": [
-            {
-              "kind": "text",
-              "text": "pi0.5 reached ACT. SmolVLA did not:"
-            },
-            {
-              "kind": "figure",
-              "figure": {
-                "type": "bars",
-                "of": 30,
-                "rows": [
-                  {
-                    "label": "ACT, seed 101",
-                    "value": 24,
-                    "note": "5.12 M samples",
-                    "tone": "grey"
-                  },
-                  {
-                    "label": "ACT, seed 202",
-                    "value": 21,
-                    "note": "5.12 M",
-                    "tone": "grey"
-                  },
-                  {
-                    "label": "pi0.5, full run",
-                    "value": 21,
-                    "note": "0.32 M",
-                    "tone": "accent",
-                    "strong": true
-                  },
-                  {
-                    "label": "SmolVLA + RL",
-                    "value": 19,
-                    "note": "0.96 M + RL",
-                    "tone": "blue"
-                  },
-                  {
-                    "label": "SmolVLA",
-                    "value": 14,
-                    "note": "0.96 M",
-                    "tone": "blue"
-                  },
-                  {
-                    "label": "pi0.5, half run",
-                    "value": 7,
-                    "note": "0.16 M",
-                    "tone": "soft"
-                  }
-                ]
-              },
-              "caption": "Held-out successes out of 30. The full pi0.5 run is 10,000 steps and the half run is 5,000."
-            },
-            {
-              "kind": "text",
-              "text": "pi0.5 cleared the rollout bar easily and cleared the loss bar only on the median. So the next call is whether to queue RL on the full-length pi0.5. What I still don't know is how any of this holds on the real arm or on a second seed."
-            }
-          ],
-          "detail": [
-            {
-              "kind": "table",
-              "head": [
-                "Policy",
-                "Wins",
-                "Pickups",
-                "Sideways miss",
-                "How the rest failed"
+              [
+                "pi0.5",
+                "15",
+                "not tested"
               ],
-              "rows": [
-                [
-                  "ACT, seed 101",
-                  "24",
-                  "27",
-                  "5.2 mm",
-                  "6 safety"
-                ],
-                [
-                  "ACT, seed 202",
-                  "21",
-                  "24",
-                  "5.2 mm",
-                  "9 safety"
-                ],
-                [
-                  "pi0.5, full run",
-                  "21",
-                  "24",
-                  "7.4 mm",
-                  "6 safety, 3 not settled"
-                ],
-                [
-                  "SmolVLA + RL",
-                  "19",
-                  "20",
-                  "9.7 mm",
-                  "10 safety, 1 pickup incomplete"
-                ],
-                [
-                  "SmolVLA",
-                  "14",
-                  "17",
-                  "13.2 mm",
-                  "10 safety, 3 pickup incomplete, 3 not settled"
-                ],
-                [
-                  "pi0.5, half run",
-                  "7",
-                  "16",
-                  "6.8 mm",
-                  "12 safety, 9 not settled, 2 pickup incomplete"
-                ]
+              [
+                "SmolVLA",
+                "2",
+                "not tested"
               ]
-            },
-            {
-              "kind": "text",
-              "text": "Sideways miss is the median distance between the jaws and the cube when they close. The grasp tolerates 8 mm."
-            }
-          ]
-        },
-        {
-          "name": "Why · training length",
-          "gist": "**The first pi0.5 score was my fault.** I cut that run in half to fit a night, and its loss was still falling.",
-          "story": [
-            {
-              "kind": "text",
-              "text": "**The first pi0.5 score was my fault.** I cut that run in half to fit it into one night, and it scored worse than October. Think pulling a cake out at half time. The loss was still heading down when I stopped it. Before the full run I wrote down a bar for it, and it finished with its median under the bar and its mean still above. SmolVLA got three times the steps and still ends well above both."
-            },
-            {
-              "kind": "figure",
-              "figure": {
-                "type": "lines",
-                "x": "training steps",
-                "log": true,
-                "series": [
-                  {
-                    "name": "SmolVLA, mean",
-                    "tone": "blue",
-                    "points": [
-                      [
-                        2500,
-                        0.006268
-                      ],
-                      [
-                        5000,
-                        0.005347
-                      ],
-                      [
-                        7500,
-                        0.003793
-                      ],
-                      [
-                        10000,
-                        0.004624
-                      ],
-                      [
-                        12500,
-                        0.002867
-                      ],
-                      [
-                        15000,
-                        0.003105
-                      ],
-                      [
-                        17500,
-                        0.003077
-                      ],
-                      [
-                        20000,
-                        0.002682
-                      ],
-                      [
-                        22500,
-                        0.002514
-                      ],
-                      [
-                        25000,
-                        0.002379
-                      ],
-                      [
-                        27500,
-                        0.002189
-                      ],
-                      [
-                        30000,
-                        0.001614
-                      ]
-                    ],
-                    "end": "SmolVLA 1.6e-3"
-                  },
-                  {
-                    "name": "pi0.5 half run, mean",
-                    "tone": "soft",
-                    "points": [
-                      [
-                        1000,
-                        0.006313
-                      ],
-                      [
-                        2000,
-                        0.002998
-                      ],
-                      [
-                        3000,
-                        0.001125
-                      ],
-                      [
-                        4000,
-                        0.001089
-                      ],
-                      [
-                        5000,
-                        0.0007509
-                      ]
-                    ]
-                  },
-                  {
-                    "name": "pi0.5 full run, median",
-                    "tone": "accent",
-                    "dashed": true,
-                    "points": [
-                      [
-                        1000,
-                        0.00606
-                      ],
-                      [
-                        2000,
-                        0.003204
-                      ],
-                      [
-                        3000,
-                        0.001075
-                      ],
-                      [
-                        4000,
-                        0.0005318
-                      ],
-                      [
-                        5000,
-                        0.0008449
-                      ],
-                      [
-                        6000,
-                        0.00063
-                      ],
-                      [
-                        7000,
-                        0.0005288
-                      ],
-                      [
-                        8000,
-                        0.0004244
-                      ],
-                      [
-                        9000,
-                        0.0003068
-                      ],
-                      [
-                        10000,
-                        0.0003096
-                      ]
-                    ],
-                    "end": "median 3.1e-4"
-                  },
-                  {
-                    "name": "pi0.5 full run, mean",
-                    "tone": "accent",
-                    "points": [
-                      [
-                        1000,
-                        0.006679
-                      ],
-                      [
-                        2000,
-                        0.004032
-                      ],
-                      [
-                        3000,
-                        0.00133
-                      ],
-                      [
-                        4000,
-                        0.001154
-                      ],
-                      [
-                        5000,
-                        0.001432
-                      ],
-                      [
-                        6000,
-                        0.001095
-                      ],
-                      [
-                        7000,
-                        0.000822
-                      ],
-                      [
-                        8000,
-                        0.0007595
-                      ],
-                      [
-                        9000,
-                        0.0007074
-                      ],
-                      [
-                        10000,
-                        0.0006774
-                      ]
-                    ],
-                    "end": "mean 6.8e-4"
-                  }
-                ],
-                "marks": [
-                  {
-                    "y": 0.00035,
-                    "label": "the bar, 3.5e-4"
-                  }
-                ],
-                "callouts": [
-                  {
-                    "x": 5000,
-                    "y": 0.0007509,
-                    "label": "half run stops here, 7.5e-4",
-                    "tone": "soft"
-                  }
-                ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "October used the older SO-100 gripper scene and a 25 mm lift."
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "I fine-tuned pi0.5 and SmolVLA on the exact data and scene the tuned ACT used, and scored them on the same held-out placements. Then I ran RL on top of SmolVLA.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Take the recipe out of the picture. I fine-tuned both VLAs (fine-tuning is basically continuing to train a pretrained model on our own data) on the exact data and scene the tuned ACT used, then scored them on the same ten held-out cube placements, three tries each. Then I ran RL on top of SmolVLA."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if the VLAs reach ACT, the recipe was the gap and they are worth building on. If they don't, the model is the limit for this task."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Data",
+                "capture_v2, 7,150 placements"
+              ],
+              [
+                "Scene",
+                "so101_servo_lift100_rel30, replanning every 30 steps"
+              ],
+              [
+                "SmolVLA",
+                "30,000 steps, batch 32"
+              ],
+              [
+                "pi0.5",
+                "LoRA rank 16, first 5,000 steps, then a fresh 10,000-step run"
+              ],
+              [
+                "RL",
+                "PPO on SmolVLA's output head, 20,000 episodes"
+              ],
+              [
+                "Bar for the full pi0.5 run",
+                "at least 14 of 30, and held-out loss at or below 3.5e-4"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Predictions",
+        "gist": "I wrote down two bars before the full pi0.5 run. It cleared the rollout bar and cleared the loss bar on the median only.",
+        "story": [
+          {
+            "kind": "predictions",
+            "items": [
+              {
+                "text": "The full pi0.5 run scores at least 14 of 30, which is what SmolVLA's fine-tune got.",
+                "result": "held"
               },
-              "caption": "**Held-out loss on the first move down to the cube, log scale.** Runs: [pi0.5 full](https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/wspv7prt), [pi0.5 half](https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/a6oyfhh9), [SmolVLA](https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/stdc1vmk)."
-            }
-          ],
-          "detail": [
-            {
-              "kind": "text",
-              "text": "Scored on the 10 held-out placements every 1,000 steps for pi0.5 and every 2,500 for SmolVLA. The untrained starting points are far off the top of the chart. Files: `pi05_ft_10k/heldout_curve.jsonl`, `pi05_ft/heldout_curve.jsonl`, `smolvla_ft/heldout_curve.jsonl`."
-            }
-          ]
-        },
-        {
-          "name": "Why · which placements",
-          "gist": "**The whole jump is six placements.** Two more fail for every policy, so those are about the task.",
-          "story": [
-            {
-              "kind": "text",
-              "text": "**The whole jump is six placements.** Read the two pi0.5 rows against each other. Same model, twice the steps, and six placements go from failing to clean. Placements 0 and 9 fail for every policy. It is like a quiz where every student misses the same two questions: blame the questions. For SmolVLA, RL fixed placement 4, where it used to set the cube down off-target, and won one more try each on 5 and 7. Its safety stops did not move."
-            },
-            {
-              "kind": "figure",
-              "figure": {
-                "type": "outcomes",
-                "column": "placement",
-                "legend": [
-                  {
-                    "code": "s",
-                    "label": "success",
-                    "tone": "good"
-                  },
-                  {
-                    "code": "x",
-                    "label": "safety stop",
-                    "tone": "bad"
-                  },
-                  {
-                    "code": "n",
-                    "label": "cube not settled",
-                    "tone": "warn"
-                  },
-                  {
-                    "code": "p",
-                    "label": "pickup incomplete",
-                    "tone": "grey"
-                  }
-                ],
-                "rows": [
-                  {
-                    "label": "SmolVLA, fine-tuned",
-                    "cells": [
-                      "xxx",
-                      "sss",
-                      "sss",
-                      "xpp",
-                      "nnn",
-                      "pxx",
-                      "sss",
-                      "sxs",
-                      "sss",
-                      "xxx"
-                    ],
-                    "total": "14 / 30",
-                    "gap": false
-                  },
-                  {
-                    "label": "SmolVLA, after RL",
-                    "cells": [
-                      "xxx",
-                      "sss",
-                      "sss",
-                      "xxp",
-                      "sss",
-                      "xxs",
-                      "sss",
-                      "sss",
-                      "sss",
-                      "xxx"
-                    ],
-                    "total": "19 / 30",
-                    "gap": false
-                  },
-                  {
-                    "label": "pi0.5, half run",
-                    "cells": [
-                      "xxx",
-                      "nnn",
-                      "xxx",
-                      "nnn",
-                      "sss",
-                      "sss",
-                      "pps",
-                      "xxx",
-                      "xxx",
-                      "nnn"
-                    ],
-                    "total": "7 / 30",
-                    "gap": true
-                  },
-                  {
-                    "label": "pi0.5, full run",
-                    "cells": [
-                      "xxx",
-                      "sss",
-                      "xxx",
-                      "sss",
-                      "sss",
-                      "sss",
-                      "sss",
-                      "sss",
-                      "sss",
-                      "nnn"
-                    ],
-                    "total": "21 / 30",
-                    "gap": false
-                  }
-                ]
-              },
-              "caption": "**Every held-out rollout.** One bar is one try."
-            }
-          ],
-          "detail": [
-            {
-              "kind": "text",
-              "text": "A safety stop means the arm hit a limit and the rollout was thrown out. Not settled means the cube was set down but not resting inside the target square. Files: each run's `evaluations/exec30/.../evaluation.json`."
-            }
-          ]
-        },
-        {
-          "name": "Why · loss vs outcome",
-          "gist": "**The loss does not tell you which placements fail.** The placement with the worst loss works every time.",
-          "story": [
-            {
-              "kind": "text",
-              "text": "**The loss does not tell you which placements fail.** You would expect the worst loss to mean a failed pickup. Turns out placement 4 has the worst loss of all and works every time, while 2 and 9 sit under the bar and never work. The loss only grades the first move down to the cube, and these failures come later in the episode. A good first step does not mean you finish the walk."
-            },
-            {
-              "kind": "figure",
-              "figure": {
-                "type": "columns",
-                "x": "held-out placement",
-                "log": true,
-                "bars": [
-                  {
-                    "label": "0",
-                    "value": 0.001274,
-                    "tone": "bad",
-                    "top": "0/3"
-                  },
-                  {
-                    "label": "1",
-                    "value": 0.000269,
-                    "tone": "good",
-                    "top": "3/3"
-                  },
-                  {
-                    "label": "2",
-                    "value": 0.0002965,
-                    "tone": "bad",
-                    "top": "0/3"
-                  },
-                  {
-                    "label": "3",
-                    "value": 0.0002772,
-                    "tone": "good",
-                    "top": "3/3"
-                  },
-                  {
-                    "label": "4",
-                    "value": 0.002933,
-                    "tone": "good",
-                    "top": "3/3"
-                  },
-                  {
-                    "label": "5",
-                    "value": 0.0003612,
-                    "tone": "good",
-                    "top": "3/3"
-                  },
-                  {
-                    "label": "6",
-                    "value": 0.0002197,
-                    "tone": "good",
-                    "top": "3/3"
-                  },
-                  {
-                    "label": "7",
-                    "value": 0.0003226,
-                    "tone": "good",
-                    "top": "3/3"
-                  },
-                  {
-                    "label": "8",
-                    "value": 0.0005438,
-                    "tone": "good",
-                    "top": "3/3"
-                  },
-                  {
-                    "label": "9",
-                    "value": 0.0002774,
-                    "tone": "warn",
-                    "top": "0/3"
-                  }
-                ],
-                "marks": [
-                  {
-                    "y": 0.00035,
-                    "label": "the bar"
-                  }
-                ]
-              },
-              "caption": "**The full pi0.5 run: loss per placement, labelled with its rollouts.** On 0 and 2 the arm stops on a joint limit hold. On 9 it sets the cube down 2.5 to 2.8 mm outside the margin."
-            }
-          ],
-          "detail": [
-            {
-              "kind": "text",
-              "text": "Placements 0 and 4 are what lift the mean above the bar. File: `pi05_ft_10k/pi05_result.json`."
-            }
-          ]
-        },
-        {
-          "name": "Why · RL",
-          "gist": "**RL helped SmolVLA a little.** The monitor number in the write-up is noise.",
-          "story": [
-            {
-              "kind": "text",
-              "text": "**RL helped SmolVLA a little, and the monitor is noise.** The write-up says the monitor went from 0.50 to 0.60. That is its first and last points and nothing in between. Each reading is twenty episodes, which is like judging a coin by twenty flips. The smoothed training curve is the one to believe, and it creeps up by a few points."
-            },
-            {
-              "kind": "figure",
-              "figure": {
-                "type": "lines",
-                "x": "RL episodes",
-                "log": false,
-                "series": [
-                  {
-                    "name": "monitor, 20 episodes each",
-                    "tone": "grey",
-                    "thin": true,
-                    "points": [
-                      [
-                        0,
-                        0.5
-                      ],
-                      [
-                        480,
-                        0.35
-                      ],
-                      [
-                        960,
-                        0.5
-                      ],
-                      [
-                        1440,
-                        0.45
-                      ],
-                      [
-                        1920,
-                        0.55
-                      ],
-                      [
-                        2400,
-                        0.45
-                      ],
-                      [
-                        2880,
-                        0.35
-                      ],
-                      [
-                        3360,
-                        0.45
-                      ],
-                      [
-                        3840,
-                        0.4
-                      ],
-                      [
-                        4320,
-                        0.25
-                      ],
-                      [
-                        4800,
-                        0.25
-                      ],
-                      [
-                        5280,
-                        0.3
-                      ],
-                      [
-                        5760,
-                        0.45
-                      ],
-                      [
-                        6240,
-                        0.3
-                      ],
-                      [
-                        6720,
-                        0.55
-                      ],
-                      [
-                        7200,
-                        0.4
-                      ],
-                      [
-                        7680,
-                        0.35
-                      ],
-                      [
-                        8160,
-                        0.5
-                      ],
-                      [
-                        8640,
-                        0.35
-                      ],
-                      [
-                        9120,
-                        0.4
-                      ],
-                      [
-                        9600,
-                        0.25
-                      ],
-                      [
-                        10080,
-                        0.4
-                      ],
-                      [
-                        10560,
-                        0.4
-                      ],
-                      [
-                        11040,
-                        0.35
-                      ],
-                      [
-                        11520,
-                        0.3
-                      ],
-                      [
-                        12000,
-                        0.4
-                      ],
-                      [
-                        12480,
-                        0.35
-                      ],
-                      [
-                        12960,
-                        0.45
-                      ],
-                      [
-                        13440,
-                        0.45
-                      ],
-                      [
-                        13920,
-                        0.4
-                      ],
-                      [
-                        14400,
-                        0.35
-                      ],
-                      [
-                        14880,
-                        0.45
-                      ],
-                      [
-                        15360,
-                        0.5
-                      ],
-                      [
-                        15840,
-                        0.45
-                      ],
-                      [
-                        16320,
-                        0.5
-                      ],
-                      [
-                        16800,
-                        0.5
-                      ],
-                      [
-                        17280,
-                        0.3
-                      ],
-                      [
-                        17760,
-                        0.35
-                      ],
-                      [
-                        18240,
-                        0.25
-                      ],
-                      [
-                        18720,
-                        0.45
-                      ],
-                      [
-                        19200,
-                        0.3
-                      ],
-                      [
-                        19680,
-                        0.25
-                      ],
-                      [
-                        20000,
-                        0.6
-                      ]
-                    ]
-                  },
-                  {
-                    "name": "training episodes, mean of 20 updates",
-                    "tone": "blue",
-                    "points": [
-                      [
-                        630,
-                        0.137
-                      ],
-                      [
-                        1830,
-                        0.151
-                      ],
-                      [
-                        3030,
-                        0.176
-                      ],
-                      [
-                        4230,
-                        0.157
-                      ],
-                      [
-                        5430,
-                        0.159
-                      ],
-                      [
-                        6630,
-                        0.158
-                      ],
-                      [
-                        7830,
-                        0.139
-                      ],
-                      [
-                        9030,
-                        0.164
-                      ],
-                      [
-                        10230,
-                        0.159
-                      ],
-                      [
-                        11430,
-                        0.172
-                      ],
-                      [
-                        12630,
-                        0.172
-                      ],
-                      [
-                        13830,
-                        0.168
-                      ],
-                      [
-                        15030,
-                        0.161
-                      ],
-                      [
-                        16230,
-                        0.173
-                      ],
-                      [
-                        17430,
-                        0.154
-                      ],
-                      [
-                        18630,
-                        0.172
-                      ],
-                      [
-                        19647,
-                        0.169
-                      ]
-                    ],
-                    "end": "0.17"
-                  }
-                ]
-              },
-              "caption": "**Success rate over 20,000 RL episodes.** Training episodes have exploration noise and randomized physics, so they sit below the held-out score. Over the run the median sideways miss at the cube went from 13.6 to 11.6 mm. Run: [SmolVLA RL](https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/hh4wrtf7)."
-            }
-          ],
-          "detail": [
-            {
-              "kind": "text",
-              "text": "334 updates of 60 episodes each, 10.3 hours. The monitor is read every 480 episodes. Files: `rl_smolvla/metrics.jsonl`, `rl_smolvla/result.json`."
-            }
-          ]
-        },
-        {
-          "name": "Takeaway",
-          "gist": "The bad pi0.5 number was measuring my schedule, not the model.",
-          "story": [
-            {
-              "kind": "text",
-              "text": "The bad pi0.5 number was measuring my schedule, not the model. Before you call a model worse, give it the same recipe and the same full training as the baseline. And count your independent tries: \"30 rollouts\" here is really ten placements, because the three tries almost always agree."
-            }
-          ],
-          "detail": []
-        },
-        {
-          "name": "How it ran",
-          "gist": "All seven stages finished. One import error and one GPU collision on the way.",
-          "story": [
-            {
-              "kind": "listing",
-              "text": "job   what                          result\n257   SmolVLA rehearsal             ok\n256   pi0.5 rehearsal               failed   stale .pth, import lerobot\n260   pi0.5 rehearsal, again        ok       PYTHONPATH set\n259   SmolVLA fine-tune, 30k steps  ok       14 of 30   75 to 3 samples/s for 15 min\n262   pi0.5 fine-tune, 5k steps     ok        7 of 30   cut from 6k\n263   SmolVLA RL rehearsal          ok\n264   SmolVLA RL, 20k episodes      ok       19 of 30   10.3 h\n 10   pi0.5 fine-tune, 10k steps    ok       21 of 30   13.0 h, Nov 26"
-            },
-            {
-              "kind": "text",
-              "text": "Two things went wrong, both boring. The pi0.5 environment had a stale path file, so its rehearsal could not import lerobot until I set `PYTHONPATH`. Then a second GPU job started on a side socket while SmolVLA was training, and SmolVLA slowed to a crawl for fifteen minutes. One GPU, one job."
-            }
-          ],
-          "detail": [
-            {
-              "kind": "command",
-              "text": "bash simulation_code/queue_vla_best_sim_20261122.sh"
-            },
-            {
-              "kind": "text",
-              "text": "Re-queues jobs 256 to 264. Committed in `d97317c`, `81bec6d`, `4620124`. Missing: a research-log entry."
-            },
-            {
-              "kind": "files",
-              "files": [
+              {
+                "text": "Its held-out loss on the first move down to the cube ends at or below 3.5e-4.",
+                "result": "half"
+              }
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Half, because the loss passes on the median across the ten placements and fails on the mean. Clearing both was the condition for running RL on pi0.5. The bar is written in `notes/vla-best-sim-20261122.md`."
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "pi0.5 reached ACT's weaker seed on a sixteenth of the data. SmolVLA did not, even with RL.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "pi0.5 reached ACT. SmolVLA did not:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 30,
+              "rows": [
                 {
-                  "path": "notes/vla-best-sim-20261122.md",
-                  "note": "the note, with the bar written before the long run"
+                  "label": "ACT, seed 101",
+                  "value": 24,
+                  "note": "5.12 M samples",
+                  "tone": "grey"
                 },
                 {
-                  "path": "simulation_code/queue_vla_best_sim_20261122.sh",
-                  "note": "the queue, jobs 256 to 264"
+                  "label": "ACT, seed 202",
+                  "value": 21,
+                  "note": "5.12 M",
+                  "tone": "grey"
                 },
                 {
-                  "path": "experiments/vla_best_sim_20261122/pi05_ft_10k/",
-                  "note": "pi0.5 at 10,000 steps: result, loss curve, rollouts"
+                  "label": "pi0.5, full run",
+                  "value": 21,
+                  "note": "0.32 M",
+                  "tone": "accent",
+                  "strong": true
                 },
                 {
-                  "path": "experiments/vla_best_sim_20261122/pi05_ft/",
-                  "note": "pi0.5 at 5,000 steps"
+                  "label": "SmolVLA + RL",
+                  "value": 19,
+                  "note": "0.96 M + RL",
+                  "tone": "blue"
                 },
                 {
-                  "path": "experiments/vla_best_sim_20261122/smolvla_ft/",
-                  "note": "SmolVLA fine-tune"
+                  "label": "SmolVLA",
+                  "value": 14,
+                  "note": "0.96 M",
+                  "tone": "blue"
                 },
                 {
-                  "path": "experiments/vla_best_sim_20261122/rl_smolvla/",
-                  "note": "SmolVLA RL: per-update metrics and the monitor"
-                },
-                {
-                  "path": "notes/journal-writeups/56_post.py",
-                  "note": "builds this post from those files"
+                  "label": "pi0.5, half run",
+                  "value": 7,
+                  "note": "0.16 M",
+                  "tone": "soft"
                 }
               ]
-            }
-          ]
-        }
-      ]
-    }
+            },
+            "caption": "Held-out successes out of 30. The full pi0.5 run is 10,000 steps and the half run is 5,000."
+          },
+          {
+            "kind": "text",
+            "text": "pi0.5 cleared the rollout bar easily and cleared the loss bar only on the median. So the next call is whether to queue RL on the full-length pi0.5. What I still don't know is how any of this holds on the real arm or on a second seed."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Policy",
+              "Wins",
+              "Pickups",
+              "Sideways miss",
+              "How the rest failed"
+            ],
+            "rows": [
+              [
+                "ACT, seed 101",
+                "24",
+                "27",
+                "5.2 mm",
+                "6 safety"
+              ],
+              [
+                "ACT, seed 202",
+                "21",
+                "24",
+                "5.2 mm",
+                "9 safety"
+              ],
+              [
+                "pi0.5, full run",
+                "21",
+                "24",
+                "7.4 mm",
+                "6 safety, 3 not settled"
+              ],
+              [
+                "SmolVLA + RL",
+                "19",
+                "20",
+                "9.7 mm",
+                "10 safety, 1 pickup incomplete"
+              ],
+              [
+                "SmolVLA",
+                "14",
+                "17",
+                "13.2 mm",
+                "10 safety, 3 pickup incomplete, 3 not settled"
+              ],
+              [
+                "pi0.5, half run",
+                "7",
+                "16",
+                "6.8 mm",
+                "12 safety, 9 not settled, 2 pickup incomplete"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Sideways miss is the median distance between the jaws and the cube when they close. The grasp tolerates 8 mm."
+          }
+        ]
+      },
+      {
+        "name": "Why · training length",
+        "gist": "**The first pi0.5 score was my fault.** I cut that run in half to fit a night, and its loss was still falling.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The first pi0.5 score was my fault.** I cut that run in half to fit it into one night, and it scored worse than October. Think pulling a cake out at half time. The loss was still heading down when I stopped it. Before the full run I wrote down a bar for it, and it finished with its median under the bar and its mean still above. SmolVLA got three times the steps and still ends well above both."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "lines",
+              "x": "training steps",
+              "log": true,
+              "series": [
+                {
+                  "name": "SmolVLA, mean",
+                  "tone": "blue",
+                  "points": [
+                    [
+                      2500,
+                      0.006268
+                    ],
+                    [
+                      5000,
+                      0.005347
+                    ],
+                    [
+                      7500,
+                      0.003793
+                    ],
+                    [
+                      10000,
+                      0.004624
+                    ],
+                    [
+                      12500,
+                      0.002867
+                    ],
+                    [
+                      15000,
+                      0.003105
+                    ],
+                    [
+                      17500,
+                      0.003077
+                    ],
+                    [
+                      20000,
+                      0.002682
+                    ],
+                    [
+                      22500,
+                      0.002514
+                    ],
+                    [
+                      25000,
+                      0.002379
+                    ],
+                    [
+                      27500,
+                      0.002189
+                    ],
+                    [
+                      30000,
+                      0.001614
+                    ]
+                  ],
+                  "end": "SmolVLA 1.6e-3"
+                },
+                {
+                  "name": "pi0.5 half run, mean",
+                  "tone": "soft",
+                  "points": [
+                    [
+                      1000,
+                      0.006313
+                    ],
+                    [
+                      2000,
+                      0.002998
+                    ],
+                    [
+                      3000,
+                      0.001125
+                    ],
+                    [
+                      4000,
+                      0.001089
+                    ],
+                    [
+                      5000,
+                      0.0007509
+                    ]
+                  ]
+                },
+                {
+                  "name": "pi0.5 full run, median",
+                  "tone": "accent",
+                  "dashed": true,
+                  "points": [
+                    [
+                      1000,
+                      0.00606
+                    ],
+                    [
+                      2000,
+                      0.003204
+                    ],
+                    [
+                      3000,
+                      0.001075
+                    ],
+                    [
+                      4000,
+                      0.0005318
+                    ],
+                    [
+                      5000,
+                      0.0008449
+                    ],
+                    [
+                      6000,
+                      0.00063
+                    ],
+                    [
+                      7000,
+                      0.0005288
+                    ],
+                    [
+                      8000,
+                      0.0004244
+                    ],
+                    [
+                      9000,
+                      0.0003068
+                    ],
+                    [
+                      10000,
+                      0.0003096
+                    ]
+                  ],
+                  "end": "median 3.1e-4"
+                },
+                {
+                  "name": "pi0.5 full run, mean",
+                  "tone": "accent",
+                  "points": [
+                    [
+                      1000,
+                      0.006679
+                    ],
+                    [
+                      2000,
+                      0.004032
+                    ],
+                    [
+                      3000,
+                      0.00133
+                    ],
+                    [
+                      4000,
+                      0.001154
+                    ],
+                    [
+                      5000,
+                      0.001432
+                    ],
+                    [
+                      6000,
+                      0.001095
+                    ],
+                    [
+                      7000,
+                      0.000822
+                    ],
+                    [
+                      8000,
+                      0.0007595
+                    ],
+                    [
+                      9000,
+                      0.0007074
+                    ],
+                    [
+                      10000,
+                      0.0006774
+                    ]
+                  ],
+                  "end": "mean 6.8e-4"
+                }
+              ],
+              "marks": [
+                {
+                  "y": 0.00035,
+                  "label": "the bar, 3.5e-4"
+                }
+              ],
+              "callouts": [
+                {
+                  "x": 5000,
+                  "y": 0.0007509,
+                  "label": "half run stops here, 7.5e-4",
+                  "tone": "soft"
+                }
+              ]
+            },
+            "caption": "**Held-out loss on the first move down to the cube, log scale.** Runs: [pi0.5 full](https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/wspv7prt), [pi0.5 half](https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/a6oyfhh9), [SmolVLA](https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/stdc1vmk)."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Scored on the 10 held-out placements every 1,000 steps for pi0.5 and every 2,500 for SmolVLA. The untrained starting points are far off the top of the chart. Files: `pi05_ft_10k/heldout_curve.jsonl`, `pi05_ft/heldout_curve.jsonl`, `smolvla_ft/heldout_curve.jsonl`."
+          }
+        ]
+      },
+      {
+        "name": "Why · which placements",
+        "gist": "**The whole jump is six placements.** Two more fail for every policy, so those are about the task.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The whole jump is six placements.** Read the two pi0.5 rows against each other. Same model, twice the steps, and six placements go from failing to clean. Placements 0 and 9 fail for every policy. It is like a quiz where every student misses the same two questions: blame the questions. For SmolVLA, RL fixed placement 4, where it used to set the cube down off-target, and won one more try each on 5 and 7. Its safety stops did not move."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "outcomes",
+              "column": "placement",
+              "legend": [
+                {
+                  "code": "s",
+                  "label": "success",
+                  "tone": "good"
+                },
+                {
+                  "code": "x",
+                  "label": "safety stop",
+                  "tone": "bad"
+                },
+                {
+                  "code": "n",
+                  "label": "cube not settled",
+                  "tone": "warn"
+                },
+                {
+                  "code": "p",
+                  "label": "pickup incomplete",
+                  "tone": "grey"
+                }
+              ],
+              "rows": [
+                {
+                  "label": "SmolVLA, fine-tuned",
+                  "cells": [
+                    "xxx",
+                    "sss",
+                    "sss",
+                    "xpp",
+                    "nnn",
+                    "pxx",
+                    "sss",
+                    "sxs",
+                    "sss",
+                    "xxx"
+                  ],
+                  "total": "14 / 30",
+                  "gap": false
+                },
+                {
+                  "label": "SmolVLA, after RL",
+                  "cells": [
+                    "xxx",
+                    "sss",
+                    "sss",
+                    "xxp",
+                    "sss",
+                    "xxs",
+                    "sss",
+                    "sss",
+                    "sss",
+                    "xxx"
+                  ],
+                  "total": "19 / 30",
+                  "gap": false
+                },
+                {
+                  "label": "pi0.5, half run",
+                  "cells": [
+                    "xxx",
+                    "nnn",
+                    "xxx",
+                    "nnn",
+                    "sss",
+                    "sss",
+                    "pps",
+                    "xxx",
+                    "xxx",
+                    "nnn"
+                  ],
+                  "total": "7 / 30",
+                  "gap": true
+                },
+                {
+                  "label": "pi0.5, full run",
+                  "cells": [
+                    "xxx",
+                    "sss",
+                    "xxx",
+                    "sss",
+                    "sss",
+                    "sss",
+                    "sss",
+                    "sss",
+                    "sss",
+                    "nnn"
+                  ],
+                  "total": "21 / 30",
+                  "gap": false
+                }
+              ]
+            },
+            "caption": "**Every held-out rollout.** One bar is one try."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "A safety stop means the arm hit a limit and the rollout was thrown out. Not settled means the cube was set down but not resting inside the target square. Files: each run's `evaluations/exec30/.../evaluation.json`."
+          }
+        ]
+      },
+      {
+        "name": "Why · loss vs outcome",
+        "gist": "**The loss does not tell you which placements fail.** The placement with the worst loss works every time.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The loss does not tell you which placements fail.** You would expect the worst loss to mean a failed pickup. Turns out placement 4 has the worst loss of all and works every time, while 2 and 9 sit under the bar and never work. The loss only grades the first move down to the cube, and these failures come later in the episode. A good first step does not mean you finish the walk."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "held-out placement",
+              "log": true,
+              "bars": [
+                {
+                  "label": "0",
+                  "value": 0.001274,
+                  "tone": "bad",
+                  "top": "0/3"
+                },
+                {
+                  "label": "1",
+                  "value": 0.000269,
+                  "tone": "good",
+                  "top": "3/3"
+                },
+                {
+                  "label": "2",
+                  "value": 0.0002965,
+                  "tone": "bad",
+                  "top": "0/3"
+                },
+                {
+                  "label": "3",
+                  "value": 0.0002772,
+                  "tone": "good",
+                  "top": "3/3"
+                },
+                {
+                  "label": "4",
+                  "value": 0.002933,
+                  "tone": "good",
+                  "top": "3/3"
+                },
+                {
+                  "label": "5",
+                  "value": 0.0003612,
+                  "tone": "good",
+                  "top": "3/3"
+                },
+                {
+                  "label": "6",
+                  "value": 0.0002197,
+                  "tone": "good",
+                  "top": "3/3"
+                },
+                {
+                  "label": "7",
+                  "value": 0.0003226,
+                  "tone": "good",
+                  "top": "3/3"
+                },
+                {
+                  "label": "8",
+                  "value": 0.0005438,
+                  "tone": "good",
+                  "top": "3/3"
+                },
+                {
+                  "label": "9",
+                  "value": 0.0002774,
+                  "tone": "warn",
+                  "top": "0/3"
+                }
+              ],
+              "marks": [
+                {
+                  "y": 0.00035,
+                  "label": "the bar"
+                }
+              ]
+            },
+            "caption": "**The full pi0.5 run: loss per placement, labelled with its rollouts.** On 0 and 2 the arm stops on a joint limit hold. On 9 it sets the cube down 2.5 to 2.8 mm outside the margin."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Placements 0 and 4 are what lift the mean above the bar. File: `pi05_ft_10k/pi05_result.json`."
+          }
+        ]
+      },
+      {
+        "name": "Why · RL",
+        "gist": "**RL helped SmolVLA a little.** The monitor number in the write-up is noise.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**RL helped SmolVLA a little, and the monitor is noise.** The write-up says the monitor went from 0.50 to 0.60. That is its first and last points and nothing in between. Each reading is twenty episodes, which is like judging a coin by twenty flips. The smoothed training curve is the one to believe, and it creeps up by a few points."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "lines",
+              "x": "RL episodes",
+              "log": false,
+              "series": [
+                {
+                  "name": "monitor, 20 episodes each",
+                  "tone": "grey",
+                  "thin": true,
+                  "points": [
+                    [
+                      0,
+                      0.5
+                    ],
+                    [
+                      480,
+                      0.35
+                    ],
+                    [
+                      960,
+                      0.5
+                    ],
+                    [
+                      1440,
+                      0.45
+                    ],
+                    [
+                      1920,
+                      0.55
+                    ],
+                    [
+                      2400,
+                      0.45
+                    ],
+                    [
+                      2880,
+                      0.35
+                    ],
+                    [
+                      3360,
+                      0.45
+                    ],
+                    [
+                      3840,
+                      0.4
+                    ],
+                    [
+                      4320,
+                      0.25
+                    ],
+                    [
+                      4800,
+                      0.25
+                    ],
+                    [
+                      5280,
+                      0.3
+                    ],
+                    [
+                      5760,
+                      0.45
+                    ],
+                    [
+                      6240,
+                      0.3
+                    ],
+                    [
+                      6720,
+                      0.55
+                    ],
+                    [
+                      7200,
+                      0.4
+                    ],
+                    [
+                      7680,
+                      0.35
+                    ],
+                    [
+                      8160,
+                      0.5
+                    ],
+                    [
+                      8640,
+                      0.35
+                    ],
+                    [
+                      9120,
+                      0.4
+                    ],
+                    [
+                      9600,
+                      0.25
+                    ],
+                    [
+                      10080,
+                      0.4
+                    ],
+                    [
+                      10560,
+                      0.4
+                    ],
+                    [
+                      11040,
+                      0.35
+                    ],
+                    [
+                      11520,
+                      0.3
+                    ],
+                    [
+                      12000,
+                      0.4
+                    ],
+                    [
+                      12480,
+                      0.35
+                    ],
+                    [
+                      12960,
+                      0.45
+                    ],
+                    [
+                      13440,
+                      0.45
+                    ],
+                    [
+                      13920,
+                      0.4
+                    ],
+                    [
+                      14400,
+                      0.35
+                    ],
+                    [
+                      14880,
+                      0.45
+                    ],
+                    [
+                      15360,
+                      0.5
+                    ],
+                    [
+                      15840,
+                      0.45
+                    ],
+                    [
+                      16320,
+                      0.5
+                    ],
+                    [
+                      16800,
+                      0.5
+                    ],
+                    [
+                      17280,
+                      0.3
+                    ],
+                    [
+                      17760,
+                      0.35
+                    ],
+                    [
+                      18240,
+                      0.25
+                    ],
+                    [
+                      18720,
+                      0.45
+                    ],
+                    [
+                      19200,
+                      0.3
+                    ],
+                    [
+                      19680,
+                      0.25
+                    ],
+                    [
+                      20000,
+                      0.6
+                    ]
+                  ]
+                },
+                {
+                  "name": "training episodes, mean of 20 updates",
+                  "tone": "blue",
+                  "points": [
+                    [
+                      630,
+                      0.137
+                    ],
+                    [
+                      1830,
+                      0.151
+                    ],
+                    [
+                      3030,
+                      0.176
+                    ],
+                    [
+                      4230,
+                      0.157
+                    ],
+                    [
+                      5430,
+                      0.159
+                    ],
+                    [
+                      6630,
+                      0.158
+                    ],
+                    [
+                      7830,
+                      0.139
+                    ],
+                    [
+                      9030,
+                      0.164
+                    ],
+                    [
+                      10230,
+                      0.159
+                    ],
+                    [
+                      11430,
+                      0.172
+                    ],
+                    [
+                      12630,
+                      0.172
+                    ],
+                    [
+                      13830,
+                      0.168
+                    ],
+                    [
+                      15030,
+                      0.161
+                    ],
+                    [
+                      16230,
+                      0.173
+                    ],
+                    [
+                      17430,
+                      0.154
+                    ],
+                    [
+                      18630,
+                      0.172
+                    ],
+                    [
+                      19647,
+                      0.169
+                    ]
+                  ],
+                  "end": "0.17"
+                }
+              ]
+            },
+            "caption": "**Success rate over 20,000 RL episodes.** Training episodes have exploration noise and randomized physics, so they sit below the held-out score. Over the run the median sideways miss at the cube went from 13.6 to 11.6 mm. Run: [SmolVLA RL](https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/hh4wrtf7)."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "334 updates of 60 episodes each, 10.3 hours. The monitor is read every 480 episodes. Files: `rl_smolvla/metrics.jsonl`, `rl_smolvla/result.json`."
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "The comparison is fair on data, scene and test placements. It is one seed, in simulation, on unequal training budgets.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "Same training data, scene and held-out placements as the tuned ACT.",
+                "ok": true
+              },
+              {
+                "text": "Every run logged held-out and training loss at each chunk start, plus where the jaws were when they closed.",
+                "ok": true
+              },
+              {
+                "text": "Both follow-up runs finished, and I checked them down to the per-rollout telemetry files.",
+                "ok": true
+              },
+              {
+                "text": "Unequal budgets. ACT saw 5.12 M samples, SmolVLA 0.96 M plus RL, and pi0.5 0.32 M at most.",
+                "ok": false
+              },
+              {
+                "text": "One seed. On ACT a second seed moves the score by three rollouts.",
+                "ok": false
+              },
+              {
+                "text": "Simulation only, on the nominal servo. Nothing here ran with soft servos, randomized physics or the real arm.",
+                "ok": false
+              },
+              {
+                "text": "The pi0.5 trainer does not log how much the policy corrects on its final approach, so that comparison with ACT is missing.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The missing log is the step-179-to-250 correction summary in `tools/pi05_finetune.py`. The same tool leaves a stale step in `progress.json` when a run ends (4,000 for the half run, 9,000 for the full one), so read the step from the result file."
+          }
+        ]
+      },
+      {
+        "name": "Takeaway",
+        "gist": "The bad pi0.5 number was measuring my schedule, not the model.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The bad pi0.5 number was measuring my schedule, not the model. Before you call a model worse, give it the same recipe and the same full training as the baseline. And count your independent tries: \"30 rollouts\" here is really ten placements, because the three tries almost always agree."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Three follow-ups: RL on the full pi0.5, both winners under soft servos, and the limit hold that kills placements 0 and 2.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Run RL on the full-length pi0.5",
+                "why": "It cleared the rollout bar, and on placement 9 it misses the target square by under 3 mm. Same setup as SmolVLA's RL: 20,000 episodes with randomized physics."
+              },
+              {
+                "title": "Test the full pi0.5 and SmolVLA + RL under soft servos and randomized physics",
+                "why": "Checks whether pi0.5 still matches ACT there. ACT seed 202 gets 17 of 30 with real-like servos and 14 of 30 with randomized physics."
+              },
+              {
+                "title": "Try clipping instead of holding on placements 0 and 2",
+                "why": "Both remaining pi0.5 safety stops come from the hold that freezes the arm when one step of the descent asks for more than the 20-unit limit."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "All seven stages finished. One import error and one GPU collision on the way.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "job   what                          result\n257   SmolVLA rehearsal             ok\n256   pi0.5 rehearsal               failed   stale .pth, import lerobot\n260   pi0.5 rehearsal, again        ok       PYTHONPATH set\n259   SmolVLA fine-tune, 30k steps  ok       14 of 30   75 to 3 samples/s for 15 min\n262   pi0.5 fine-tune, 5k steps     ok        7 of 30   cut from 6k\n263   SmolVLA RL rehearsal          ok\n264   SmolVLA RL, 20k episodes      ok       19 of 30   10.3 h\n 10   pi0.5 fine-tune, 10k steps    ok       21 of 30   13.0 h, Nov 26"
+          },
+          {
+            "kind": "text",
+            "text": "Two things went wrong, both boring. The pi0.5 environment had a stale path file, so its rehearsal could not import lerobot until I set `PYTHONPATH`. Then a second GPU job started on a side socket while SmolVLA was training, and SmolVLA slowed to a crawl for fifteen minutes. One GPU, one job."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "command",
+            "text": "bash simulation_code/queue_vla_best_sim_20261122.sh"
+          },
+          {
+            "kind": "text",
+            "text": "Re-queues jobs 256 to 264. Committed in `d97317c`, `81bec6d`, `4620124`. Missing: a research-log entry."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/vla-best-sim-20261122.md",
+                "note": "the note, with the bar written before the long run"
+              },
+              {
+                "path": "simulation_code/queue_vla_best_sim_20261122.sh",
+                "note": "the queue, jobs 256 to 264"
+              },
+              {
+                "path": "experiments/vla_best_sim_20261122/pi05_ft_10k/",
+                "note": "pi0.5 at 10,000 steps: result, loss curve, rollouts"
+              },
+              {
+                "path": "experiments/vla_best_sim_20261122/pi05_ft/",
+                "note": "pi0.5 at 5,000 steps"
+              },
+              {
+                "path": "experiments/vla_best_sim_20261122/smolvla_ft/",
+                "note": "SmolVLA fine-tune"
+              },
+              {
+                "path": "experiments/vla_best_sim_20261122/rl_smolvla/",
+                "note": "SmolVLA RL: per-update metrics and the monitor"
+              },
+              {
+                "path": "notes/journal-writeups/56_post.py",
+                "note": "builds this post from those files"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

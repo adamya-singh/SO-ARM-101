@@ -98,8 +98,8 @@ you are confounding and why that is acceptable.
 - Keep the analysis artifacts (held-out capture manifest, `heldout_fit.json`) force-added under
   `artifacts/` so the numbers are reproducible; commit.
 - **Journal write-up** (user request 2026-11-23: every experiment is written up, automatically). The
-  user reads experiments in the Agentic Journal, where each one opens to two tabs, "Understand it"
-  and "Run and watch", filled from `notes/journal-writeups/<NN>.json`. Writing that file is part of
+  user reads experiments in the Agentic Journal, where each one opens to its "Write-up" tab,
+  filled from `notes/journal-writeups/<NN>.json` (written as a post: see that folder's README). Writing that file is part of
   finishing the analysis, not an extra:
   1. `python tools/journal_writeup.py record` lists the journal's experiments. If this one has no
      record yet, create it with `add` (see "When an experiment is queued" in `AGENTS.md`).
