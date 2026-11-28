@@ -497,12 +497,32 @@ class ACTModel(ResidualModel):
             groups.append(dict(params=backbone, lr=self.config.backbone_learning_rate, base_lr=self.config.backbone_learning_rate))
         return groups
 
+    def accelerate(self, *, channels_last: bool = False, compile: bool = False) -> None:
+        """Speed switches that leave the model, the data and the optimisation unchanged (2026-11-28).
+
+        ``channels_last`` stores the ResNet's weights and its input in NHWC, the layout cuDNN's mixed-precision
+        convolutions are fastest in; ``compile`` runs the network through torch.compile (inductor, default mode).
+        Both compute the same function; the loss agrees with the plain path to floating-point rounding, not bit
+        for bit. Parameter objects and their names are untouched, so optimisers and checkpoints are unaffected.
+        """
+        torch = _torch()
+        if channels_last:
+            self.policy.model.backbone.to(memory_format=torch.channels_last)
+            self._channels_last = True
+        if compile:
+            import torch._inductor.config as inductor_config
+            inductor_config.fallback_random = True      # dropout and the latent noise keep the eager random stream
+            self._net = torch.compile(self.policy.model)
+
     def _batch(self, frames: np.ndarray, state: np.ndarray, *, shift: int = 0, generator: Any = None) -> dict[str, Any]:
         torch = _torch()
         images = frames_to_tensor(frames, self.device, shift=shift, generator=generator)
         mean = torch.tensor(IMAGENET_MEAN, device=self.device).view(1, 3, 1, 1)
         std = torch.tensor(IMAGENET_STD, device=self.device).view(1, 3, 1, 1)
-        return {"observation.state": self.norm_state_tensor(state), "observation.images": [(images - mean) / std]}
+        images = (images - mean) / std
+        if getattr(self, "_channels_last", False):
+            images = images.contiguous(memory_format=torch.channels_last)
+        return {"observation.state": self.norm_state_tensor(state), "observation.images": [images]}
 
     def loss(self, frames, state, targets, generator=None):
         torch = _torch()
@@ -514,7 +534,7 @@ class ACTModel(ResidualModel):
         batch["action"] = actions
         pad = torch.as_tensor(missing, dtype=torch.bool, device=self.device)
         batch["action_is_pad"] = pad
-        actions_hat, (mu, log_sigma_x2) = self.policy.model(batch)
+        actions_hat, (mu, log_sigma_x2) = getattr(self, "_net", self.policy.model)(batch)
         l1 = torch.nn.functional.l1_loss(actions_hat, actions, reduction="none")
         if missing.any():       # mean over the steps that exist; the model's own encoder also ignores the padded ones
             have = (~pad).unsqueeze(-1).to(l1.dtype)

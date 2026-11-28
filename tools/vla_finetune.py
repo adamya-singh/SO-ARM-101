@@ -42,6 +42,8 @@ DEFAULT_DATA = [EXPERIMENTS / "placements4800_20260912", EXPERIMENTS / "scaling_
 JOINTS = ("shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_roll", "gripper")
 PHASES = ("load", "train", "score", "rollouts", "complete")
 TRANCHE_TAG = "retry-tranche-20261004"
+# cuDNN autotune is deliberately not offered: with it two identical runs stop giving the same losses (measured 2026-11-28).
+SPEED_SWITCHES = ("channels-last", "compile", "fused-adamw")
 
 
 def closed_loop(model_xml: Path, suite, model, execute: int, directory: Path, *, num_steps=None, tag=None) -> dict:
@@ -156,6 +158,9 @@ def main(argv=None) -> int:
     p.add_argument("--rl-steps", type=int, default=None, help="flow models: also run the exec-90 rollouts at this denoising-step count (the K RL will use)")
     p.add_argument("--loader-threads", type=int, default=8)
     p.add_argument("--amp", choices=("auto", "on", "off"), default="auto", help="bf16 autocast (auto: on for SmolVLA, off for ACT)")
+    p.add_argument("--speed", nargs="*", default=[], choices=SPEED_SWITCHES, metavar="SWITCH",
+                   help="ACT speed switches that leave the model, data and optimisation unchanged (results agree to rounding, "
+                        f"not bit for bit; notes/training-speed-20261128.md): {', '.join(SPEED_SWITCHES)}")
     p.add_argument("--rollout-limit", type=int, default=None, help="rehearsal only: first N held-out scenarios, 1 repeat")
     p.add_argument("--run-name", default=None)
     p.add_argument("--tranche", default=TRANCHE_TAG, help="W&B tag and identity field naming the tranche")
@@ -225,6 +230,11 @@ def main(argv=None) -> int:
         identity["init_checkpoint"] = str(args.init_checkpoint.resolve())
     if args.cut_actions is not None:
         identity["cut_actions"] = [int(c) for c in args.cut_actions]
+    speed = sorted(set(args.speed))
+    if speed:
+        if args.model != "act":
+            raise SystemExit("--speed is for ACT")
+        identity["speed"] = speed
     if not args.probe:
         write_immutable_json(root / "identity.json", identity)
 
@@ -261,6 +271,9 @@ def main(argv=None) -> int:
         model.load_state(init["state_dict"], init.get("buffers"))     # a resume overwrites these from scratch.pt below
         print(f"VLA starts from {args.init_checkpoint}", flush=True)
         del init
+    if speed:
+        model.accelerate(channels_last="channels-last" in speed, compile="compile" in speed)
+        print(f"VLA speed switches: {' '.join(speed)}", flush=True)
     named = [(n, p) for n, p in model.policy.named_parameters() if p.requires_grad]
     autocast = (lambda: torch.autocast("cuda", dtype=torch.bfloat16)) if amp else contextlib.nullcontext
 
@@ -322,7 +335,8 @@ def main(argv=None) -> int:
             groups = model.param_groups(list(zip([n for n, _ in named], weights.master)))
         else:
             groups = [dict(params=weights.master, lr=config.learning_rate, base_lr=config.learning_rate)]
-        optimizer = torch.optim.AdamW(groups, betas=(0.9, 0.95), eps=1e-8, weight_decay=config.weight_decay)
+        optimizer = torch.optim.AdamW(groups, betas=(0.9, 0.95), eps=1e-8, weight_decay=config.weight_decay,
+                                      **({"fused": True} if "fused-adamw" in speed else {}))
         scratch = root / "scratch.pt"
         start_step = 0
         if scratch.exists() and "final" not in state:
@@ -364,7 +378,9 @@ def main(argv=None) -> int:
                 factor = lr_factor(step, config.warmup_steps, config.max_steps, config.final_lr_fraction)
                 for g in optimizer.param_groups:
                     g["lr"] = g["base_lr"] * factor
-                total, joints = 0.0, torch.zeros(6, device=device)
+                # Loss and gradient norm stay on the GPU until the 20-step log below: reading one back every step makes
+                # the CPU wait for the GPU each time. The logged values are the same floats as before.
+                micro_losses, joints = [], torch.zeros(6, device=device)
                 for _ in range(n_micro):
                     t0 = time.time()
                     frames, st, tg = batches.next()
@@ -372,16 +388,18 @@ def main(argv=None) -> int:
                     with autocast():
                         loss, per_joint = model.loss(frames, st, tg, generator=shift_gen)
                     (loss / n_micro).backward()
-                    total += float(loss.detach()) / n_micro
+                    micro_losses.append(loss.detach())
                     joints += per_joint.float() / n_micro
                 weights.pull_grads()
-                grad_norm = float(torch.nn.utils.clip_grad_norm_(weights.master, config.grad_clip))
+                grad_norm = torch.nn.utils.clip_grad_norm_(weights.master, config.grad_clip)
                 optimizer.step()
                 optimizer.zero_grad(set_to_none=True)
                 weights.push()
-                window["loss"].append(total); window["joints"].append(joints); window["grad"].append(grad_norm); window["steps"] += 1
+                window["loss"].append(micro_losses); window["joints"].append(joints); window["grad"].append(grad_norm); window["steps"] += 1
                 done = step + 1
                 if done % 20 == 0 or done == config.max_steps:
+                    window["loss"] = [sum((float(x) / n_micro for x in micro), 0.0) for micro in window["loss"]]
+                    window["grad"] = [float(g) for g in window["grad"]]
                     elapsed = time.time() - window["t"]
                     rate = window["steps"] / max(elapsed, 1e-9)
                     jl = torch.stack(window["joints"]).mean(0).tolist()

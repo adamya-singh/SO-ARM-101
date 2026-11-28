@@ -1,0 +1,102 @@
+<title>ACT Training Speed</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* layout: one column; a headline figure, the step chart, then the same steps as a ledger */
+:root {
+  --bg: #f6f7f9; --panel: #ffffff; --fg: #15202b; --muted: #5d6b7a; --rule: #dde2e8;
+  --line: #0b6e8f; --kept: #0b6e8f; --dropped: #a0463c; --pending: #8b97a5; --tip-bg: #15202b; --tip-fg: #f6f7f9;
+  --display: "Space Grotesk", "Inter", system-ui, sans-serif; --body: "Inter", system-ui, sans-serif; --mono: "JetBrains Mono", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #10161c; --panel: #172029; --fg: #e6ebf0; --muted: #93a1b0; --rule: #2a3642;
+  --line: #4fc3e6; --kept: #4fc3e6; --dropped: #e08a7e; --pending: #6f7d8c; --tip-bg: #e6ebf0; --tip-fg: #10161c; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #10161c; --panel: #172029; --fg: #e6ebf0; --muted: #93a1b0; --rule: #2a3642;
+  --line: #4fc3e6; --kept: #4fc3e6; --dropped: #e08a7e; --pending: #6f7d8c; --tip-bg: #e6ebf0; --tip-fg: #10161c; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 48px; }
+main { max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
+h1 { font-family: var(--display); font-size: 1.7rem; font-weight: 600; margin: 0; text-wrap: balance; }
+h2 { font-family: var(--display); font-size: 1.05rem; font-weight: 600; margin: 0; }
+p { margin: 0; max-width: 65ch; }
+.sub { color: var(--muted); }
+.figs { display: flex; flex-wrap: wrap; gap: 28px; }
+.fig b { display: block; font-family: var(--display); font-size: 2rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.fig span { color: var(--muted); font-size: .85rem; }
+.chart { background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 14px 10px 8px; position: relative; }
+svg { display: block; width: 100%; height: auto; }
+svg text { font-family: var(--mono); font-size: 11px; fill: var(--muted); }
+.pt { cursor: pointer; outline: none; }
+.pt:focus-visible circle { stroke: var(--fg); stroke-width: 3; }
+#tip { position: absolute; background: var(--tip-bg); color: var(--tip-fg); padding: 8px 10px; border-radius: 4px; font-size: .82rem; max-width: 260px; pointer-events: none; z-index: 2; }
+#tip b { font-family: var(--mono); font-weight: 500; display: block; }
+.ledger { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .88rem; }
+th, td { text-align: left; padding: 7px 10px 7px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; }
+td.n { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tag { font-family: var(--mono); font-size: .72rem; white-space: nowrap; }
+.tag.kept { color: var(--kept); } .tag.dropped { color: var(--dropped); } .tag.pending { color: var(--pending); }
+.note { color: var(--muted); font-size: .85rem; }
+</style>
+<main>
+  <div>
+    <h1>ACT training speed on the RTX 3090</h1>
+    <p class="sub">The trainer behind experiments 66 to 68 (<code>tools/vla_finetune.py</code>, batch 128, mixed precision). Each point is the setup after one more change. Hover or tap a point for what was done.</p>
+  </div>
+  <div class="figs" id="figs"></div>
+  <div class="chart"><svg id="svg" viewBox="0 0 820 380" role="img" aria-label="Training speed after each change"></svg><div id="tip" hidden></div></div>
+  <div class="ledger"><h2>Every change tried</h2><table id="ledger"><thead><tr><th>Change</th><th>Samples/s</th><th>40k-step run</th><th>Same results?</th><th></th></tr></thead><tbody></tbody></table></div>
+  <p class="note" id="note"></p>
+</main>
+<script>
+// One row per change, in the order applied. sps = samples per second with that change added to everything kept before it.
+// status: kept (on the line), dropped (tried, off the line), pending (not measured yet). same: how results compare with today's path.
+const DATA = [
+  {name: "Today", sps: 686, status: "kept", same: "reference", gist: "Today's trainer on experiment 58's data, on a warm GPU. Bit-for-bit repeatable run to run."},
+  {name: "Loss read every 20 steps", sps: 692, status: "kept", same: "bit-identical", gist: "Loss and gradient norm stay on the GPU until the 20-step log instead of being read back every step. About 1%, inside the noise."},
+  {name: "torch.compile", sps: 884, status: "kept", same: "same maths, different rounding and noise draws", gist: "The network runs through torch.compile, which fuses the frozen batch-norm arithmetic and removes hundreds of precision casts per step."},
+  {name: "Channels-last + fused AdamW", sps: 893, status: "kept", same: "same maths, different rounding; repeatable run to run", gist: "The ResNet runs in the memory layout cuDNN prefers and AdamW updates all weights in one GPU call. About 1% more; two runs give identical losses."},
+  {name: "cuDNN autotune", sps: 892, status: "dropped", same: "not repeatable run to run", gist: "Letting cuDNN pick its own convolution algorithms gains nothing on top, and two identical runs stop giving the same losses."}
+];
+const NOTE = "Measured with tools/train_speed_bench.py: the trainer's own step on experiment 58's data, 200 steps after warm-up. A profile shows the GPU busy about 82% of each step, so gains come from making the GPU work cheaper. 220 steps each after an 80-step warm-up; two baseline runs gave 696 and 689. The compiled network was checked against the plain one: in full precision with the same noise the loss agrees to 1.5e-5 in 62 and the evaluation output is identical. Under mixed precision the fast and plain runs drift apart like two seeds, so use the switches for a whole experiment or not at all. They are off by default: --speed channels-last compile fused-adamw. Separately, the four evaluation cells of a checkpoint finish 2.7× sooner run at once (871 s against 2,357 s); details in notes/training-speed-20261128.md.";
+const STEPS = 40000, BATCH = 128;
+const hours = s => STEPS * BATCH / s / 3600;
+const fmtH = s => { const h = hours(s); return h >= 1 ? h.toFixed(2) + " h" : Math.round(h * 60) + " min"; };
+const kept = DATA.filter(d => d.status === "kept"), base = kept[0], last = kept[kept.length - 1];
+document.getElementById("note").textContent = NOTE;
+document.getElementById("figs").innerHTML =
+  `<div class="fig"><b>${Math.round(last.sps)}</b><span>samples/s now (was ${Math.round(base.sps)})</span></div>` +
+  `<div class="fig"><b>${(last.sps / base.sps).toFixed(2)}×</b><span>faster than today</span></div>` +
+  `<div class="fig"><b>${fmtH(last.sps)}</b><span>training time of one 40,000-step run (was ${fmtH(base.sps)})</span></div>`;
+const svg = document.getElementById("svg"), tip = document.getElementById("tip");
+const W = 820, H = 380, L = 58, R = 24, T = 18, B = 70;
+const measured = DATA.filter(d => d.sps);
+const ymax = Math.ceil(Math.max(...measured.map(d => d.sps)) * 1.15 / 250) * 250;
+const x = i => measured.length === 1 ? L + (W - L - R) / 2 : L + 30 + i * (W - L - R - 60) / (measured.length - 1);
+const y = v => T + (H - T - B) * (1 - v / ymax);
+let s = "";
+for (let v = 0; v <= ymax; v += ymax / 5) s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule)" stroke-width="1" fill="none"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${Math.round(v)}</text>`;
+s += `<text x="${L - 46}" y="${T - 4}">samples/s</text>`;
+const keptPts = measured.map((d, i) => [d, i]).filter(([d]) => d.status === "kept");
+s += `<polyline fill="none" stroke="var(--line)" stroke-width="2.5" points="${keptPts.map(([d, i]) => x(i) + "," + y(d.sps)).join(" ")}"/>`;
+measured.forEach((d, i) => {
+  const c = d.status === "kept" ? "var(--kept)" : "var(--dropped)";
+  s += `<g class="pt" tabindex="0" data-i="${i}"><circle cx="${x(i)}" cy="${y(d.sps)}" r="14" fill="var(--panel)" fill-opacity="0"/><circle cx="${x(i)}" cy="${y(d.sps)}" r="6" fill="${d.status === "kept" ? c : "var(--panel)"}" stroke="${c}" stroke-width="2"/>` +
+       `<text x="${x(i)}" y="${y(d.sps) - 13}" text-anchor="middle" fill="var(--fg)">${Math.round(d.sps)}</text>` +
+       `<text x="${x(i)}" y="${H - B + 16}" text-anchor="end" transform="rotate(-28 ${x(i)} ${H - B + 16})">${d.name}</text></g>`;
+});
+svg.innerHTML = s;
+function show(g) {
+  const d = measured[+g.dataset.i], box = svg.getBoundingClientRect(), k = box.width / W;
+  tip.innerHTML = `<b>${d.name}: ${Math.round(d.sps)} samples/s (${(d.sps / base.sps).toFixed(2)}×)</b>${d.gist}`;
+  tip.hidden = false;
+  const px = x(+g.dataset.i) * k, py = y(d.sps) * k;
+  tip.style.left = Math.max(4, Math.min(px + 14, box.width - tip.offsetWidth - 4)) + "px";
+  tip.style.top = Math.max(4, py + 26) + "px";
+}
+svg.querySelectorAll(".pt").forEach(g => { ["mouseenter", "focus", "click"].forEach(e => g.addEventListener(e, () => show(g))); ["mouseleave", "blur"].forEach(e => g.addEventListener(e, () => { tip.hidden = true; })); });
+document.querySelector("#ledger tbody").innerHTML = DATA.map(d =>
+  `<tr><td><strong>${d.name}</strong><br><span class="sub">${d.gist}</span></td><td class="n">${d.sps ? Math.round(d.sps) : "—"}</td><td class="n">${d.sps ? fmtH(d.sps) : "—"}</td><td>${d.same}</td><td><span class="tag ${d.status}">${d.status}</span></td></tr>`).join("");
+</script>
