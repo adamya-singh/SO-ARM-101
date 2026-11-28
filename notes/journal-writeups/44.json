@@ -300,5 +300,536 @@
         "note": "SO-101 base and servo scene; register reader"
       }
     ]
+  },
+  "post": {
+    "title": "44. Is the real elbow's softness a setting inside the servos?",
+    "tldr": "Yes. Every servo on the real arm holds P 16, half the factory gain, and that is exactly what the LeRobot driver writes when it connects. So the softness is a driver setting, not a hardware fault, and the real arm sits at the soft end, which supports the soft-servo scenes as its stand-in.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "The real elbow sags and stops short of its target. I had measured and modelled that for a month without knowing why.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The arm has six servos (the motors in the joints). Each is a P servo: it pushes toward its target with a force proportional to how far away it is, scaled by a gain called P. With a low P and gravity pulling on the arm, a joint settles a little short. In October a probe measured this softness on the real elbow, and I fitted a servo model so the simulator could copy it. Experiment 42 then showed a policy trained around the soft servo fails on a stiff one. So it matters which end the real arm sits on."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* the October probe measured the elbow resting short of its targets, and the handoff note pointed at a likely cause: LeRobot, the robot driver library, writes P 16 (factory 32) when it connects, and the value likely persists in the servo. What I didn't know was what the registers actually say."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Term",
+              "Meaning"
+            ],
+            "rows": [
+              [
+                "Servos",
+                "Shoulder pan, shoulder lift, elbow flex, wrist flex, wrist roll, gripper"
+              ],
+              [
+                "P",
+                "Proportional gain: how hard the servo pushes per unit of position error. Lower P, softer joint. Factory value 32"
+              ],
+              [
+                "Teacher",
+                "The scripted program that solves the task in the simulator; its certification is 30 rollouts"
+              ],
+              [
+                "Scene",
+                "One version of the simulator"
+              ],
+              [
+                "Servo model",
+                "Fitted from the October probe (experiment 39)"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "Two halves: make the SO-101 the base simulator with its own soft-servo scene, then read the P, I and D registers of all six real servos without writing anything.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "First the simulator side. The measured-servo scene only existed for the old SO-100 model, and the physics randomization recipe needs one for the SO-101 (experiment 43). So I refitted the October servo recordings through the SO-101 model and certified the teacher on the new scene. Then the hardware side. I wrote a read-only tool, plugged the arm in, and read the gain registers of every servo."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if P reads 16, the softness is a setting, the real arm sits toward the soft end, and writing 32 back is an option. If it reads 32, the softness comes from somewhere else."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "New scene",
+                "bench_pick_replace_v1_so101_servo"
+              ],
+              [
+                "Fit data",
+                "Four October probe runs and live episode 10"
+              ],
+              [
+                "Fit error",
+                "rms gap between simulated and recorded joint, in joint units, on the fit recordings"
+              ],
+              [
+                "Reader",
+                "tools/read_servo_registers.py; its test asserts it never writes"
+              ],
+              [
+                "Registers",
+                "P, I and D of all six servos"
+              ],
+              [
+                "Arm state at the read",
+                "Settings locked, torque off, supply 5.4 V (5.3 V on the gripper)"
+              ],
+              [
+                "Record stamp",
+                "2026-11-13 00:38 UTC; the project notes date the read Nov 12"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "Every servo reads P 16, D 32, I 0: half the factory P, exactly what LeRobot writes on connect. Nothing was written back.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "All six servos hold the LeRobot values, not the factory ones:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 32,
+              "rows": [
+                {
+                  "label": "Factory P",
+                  "value": 32,
+                  "note": "",
+                  "tone": "grey"
+                },
+                {
+                  "label": "What LeRobot writes on connect",
+                  "value": 16,
+                  "note": "",
+                  "tone": "grey"
+                },
+                {
+                  "label": "Shoulder pan",
+                  "value": 16,
+                  "note": "",
+                  "tone": "accent"
+                },
+                {
+                  "label": "Shoulder lift",
+                  "value": 16,
+                  "note": "",
+                  "tone": "accent"
+                },
+                {
+                  "label": "Elbow flex",
+                  "value": 16,
+                  "note": "",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "Wrist flex",
+                  "value": 16,
+                  "note": "",
+                  "tone": "accent"
+                },
+                {
+                  "label": "Wrist roll",
+                  "value": 16,
+                  "note": "",
+                  "tone": "accent"
+                },
+                {
+                  "label": "Gripper",
+                  "value": 16,
+                  "note": "",
+                  "tone": "accent"
+                }
+              ]
+            },
+            "caption": "**Every real servo holds half the factory gain.** P register per servo. D reads 32 and I reads 0 everywhere, the same as the factory and LeRobot values. The tool's verdict: \"lerobot_configure (P 16, written by robot.connect())\"."
+          },
+          {
+            "kind": "text",
+            "text": "So the softness is a driver setting shared by all six joints, not a hardware fault, and the real arm sits at the soft setting. That supports using the soft-servo scenes as the real-arm stand-in. It kept the plan for experiment 45: train across soft to stiff so the policy does not care which value is in the registers. Writing P 32 back would make the real arm stiffer, but that is the owner's call, and I wrote nothing."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Servo",
+              "P",
+              "D",
+              "I"
+            ],
+            "rows": [
+              [
+                "Factory value",
+                "32",
+                "32",
+                "0"
+              ],
+              [
+                "What LeRobot writes on connect",
+                "16",
+                "32",
+                "0"
+              ],
+              [
+                "shoulder pan",
+                "16",
+                "32",
+                "0"
+              ],
+              [
+                "shoulder lift",
+                "16",
+                "32",
+                "0"
+              ],
+              [
+                "elbow flex",
+                "16",
+                "32",
+                "0"
+              ],
+              [
+                "wrist flex",
+                "16",
+                "32",
+                "0"
+              ],
+              [
+                "wrist roll",
+                "16",
+                "32",
+                "0"
+              ],
+              [
+                "gripper",
+                "16",
+                "32",
+                "0"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Why \u00b7 elbow refit",
+        "gist": "**The elbow is the one joint the stiff model gets wrong.** A much lower fitted stiffness closes most of its gap; the other joints barely change.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The elbow is the one joint the stiff model gets wrong.** I refitted the servo stiffness per joint so the simulated joint follows the recorded one. With the stiff default the elbow is far off. With its fitted stiffness, a small fraction of the default, it lands close to the other joints. Everything else moves a little."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "joint, error in joint units",
+              "log": false,
+              "bars": [
+                {
+                  "label": "pan, nominal",
+                  "value": 0.999,
+                  "tone": "grey",
+                  "top": ""
+                },
+                {
+                  "label": "pan, fitted",
+                  "value": 0.83,
+                  "tone": "accent",
+                  "top": ""
+                },
+                {
+                  "label": "lift, nominal",
+                  "value": 0.764,
+                  "tone": "grey",
+                  "top": ""
+                },
+                {
+                  "label": "lift, fitted",
+                  "value": 0.723,
+                  "tone": "accent",
+                  "top": ""
+                },
+                {
+                  "label": "elbow, nominal",
+                  "value": 3.397,
+                  "tone": "grey",
+                  "top": "kp 50"
+                },
+                {
+                  "label": "elbow, fitted",
+                  "value": 0.798,
+                  "tone": "accent",
+                  "top": "kp 6.481"
+                },
+                {
+                  "label": "wrist flex, nominal",
+                  "value": 1.277,
+                  "tone": "grey",
+                  "top": ""
+                },
+                {
+                  "label": "wrist flex, fitted",
+                  "value": 1.023,
+                  "tone": "accent",
+                  "top": ""
+                },
+                {
+                  "label": "roll, nominal",
+                  "value": 0.178,
+                  "tone": "grey",
+                  "top": ""
+                },
+                {
+                  "label": "roll, fitted",
+                  "value": 0.155,
+                  "tone": "accent",
+                  "top": ""
+                }
+              ],
+              "marks": []
+            },
+            "caption": "**Fitting the elbow's stiffness cuts its error from 3.397 to 0.798 units.** rms gap between the simulated and the recorded joint, nominal stiffness (kp 50) against fitted."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Joint",
+              "Stiffness kp, nominal",
+              "Stiffness kp, fitted",
+              "Error, nominal",
+              "Error, fitted"
+            ],
+            "rows": [
+              [
+                "shoulder pan",
+                "50",
+                "16.667",
+                "0.999",
+                "0.83"
+              ],
+              [
+                "shoulder lift",
+                "50",
+                "56.0",
+                "0.764",
+                "0.723"
+              ],
+              [
+                "elbow flex",
+                "50",
+                "6.481",
+                "3.397",
+                "0.798"
+              ],
+              [
+                "wrist flex",
+                "50",
+                "30.24",
+                "1.277",
+                "1.023"
+              ],
+              [
+                "wrist roll",
+                "50",
+                "43.2",
+                "0.178",
+                "0.155"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Files: `next_round_20261108/servo_model_fit_so101.json`, `src/so_arm101_v2/data/resources/servo_model_20261108_so101.json`."
+          }
+        ]
+      },
+      {
+        "name": "Why \u00b7 teacher on soft servo",
+        "gist": "**The teacher certifies on the SO-101 soft-servo scene once its compensation is turned up.**",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The teacher certifies on the SO-101 soft-servo scene once its compensation is turned up.** A scene is only usable for capture if the teacher solves it. On a soft servo the teacher has to command past the target to make up for the sag. With the lower direction-slew compensation setting it missed a few; the higher one got everything, so the scene uses that. The runner also gained an ACT path that refuses to run a policy on a scene other than the one it was trained on."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 30,
+              "rows": [
+                {
+                  "label": "direction_slew 0.1",
+                  "value": 27,
+                  "note": "",
+                  "tone": "grey"
+                },
+                {
+                  "label": "direction_slew 0.2",
+                  "value": 30,
+                  "note": "used",
+                  "tone": "accent",
+                  "strong": true
+                }
+              ]
+            },
+            "caption": "**Teacher certification on the SO-101 servo scene, successes out of 30.**"
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "The reader cannot write, and two later reads agree. The servo model comes from one October session, and nobody has measured how much of the sag P 16 explains.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "The reader is read-only, and its test asserts it never writes.",
+                "ok": true
+              },
+              {
+                "text": "Two later reads on Nov 15 give the same P 16 on every servo.",
+                "ok": true
+              },
+              {
+                "text": "The fit uses real recordings: four October probe runs and live episode 10.",
+                "ok": true
+              },
+              {
+                "text": "The servo model comes from one probe session in October.",
+                "ok": false
+              },
+              {
+                "text": "P 16 explains softness in general. Nobody has measured how much of the elbow's sag it accounts for; the handoff says \"part of\".",
+                "ok": false
+              },
+              {
+                "text": "The registers were read with torque off, at rest.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "Before modelling a hardware quirk, read the hardware's own settings.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Before modelling a hardware quirk, read the hardware's own settings. A two-minute read-only check explained a behaviour that had been measured and modelled for a month."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Train across soft to stiff on the new scene, and decide whether to write P 32 back.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Train across soft to stiff on the SO-101 servo scene",
+                "why": "Done as experiment 45, built on this scene."
+              },
+              {
+                "title": "Decide whether to write P 32 back",
+                "why": "Not done. It would change the real arm's response, so every servo scene would need refitting."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "All three stages finished. The only wait was for the arm to be plugged in.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage              result\nSO-101 as base     ok       servo model refitted through the SO-101 scene; servo scene built; teacher 30 of 30\nregister reader    ok       tools/read_servo_registers.py written and tested; waited for the arm\nread               ok       all six servos: P 16, D 32, I 0"
+          },
+          {
+            "kind": "text",
+            "text": "The scene and the reader were built Nov 8. The registers were read Nov 12, and the record is stamped Nov 13 00:38 UTC. Nothing went wrong."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Committed in `7a882aa` (SO-101 base, servo scene) and `a1d523d` (register reader). Missing: the register record `physical/servo_registers_20261113T003841.json` is not tracked by git, and there is no research-log entry."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/handoff-20261105.md",
+                "note": "deferred checklist: read the servo gains, LeRobot writes P 16"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/physical/servo_registers_20261113T003841.json",
+                "note": "the register read"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/physical/servo_registers_20261115T042140.json, ..._20261115T152818.json",
+                "note": "two later reads, same values"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/next_round_20261108/servo_model_fit_so101.json",
+                "note": "fitted stiffness and errors per joint"
+              },
+              {
+                "path": "src/so_arm101_v2/data/resources/servo_model_20261108_so101.json",
+                "note": "the refitted servo model"
+              },
+              {
+                "path": "notes/vision-rung-notebook.md",
+                "note": "\"Steps 1-3 ... (2026-11-07)\": why the read was ordered"
+              },
+              {
+                "path": "~/.claude/projects/-home-win10ubuntu-projects-SO-ARM-101/memory/next-round-20261108.md",
+                "note": "what was built, slew 0.1 against 0.2, the Nov 12 read"
+              },
+              {
+                "path": "commits 7a882aa, a1d523d",
+                "note": "SO-101 base and servo scene; register reader"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

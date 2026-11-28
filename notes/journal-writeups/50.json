@@ -248,5 +248,531 @@
         "note": "built and queued"
       }
     ]
+  },
+  "post": {
+    "title": "50. Is the small CNN as good as ACT once they get the same data and the same right to replan?",
+    "tldr": "On the measured-servo scene, yes: the much smaller CNN is level with ACT, so the old gap came from an unfair comparison. ACT still grasps more often under random servo physics, so the CNN has not replaced it.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "I thought ACT clearly beat the small CNN. But the two were never compared on the same data, the same lift or the same right to replan.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "We have two kinds of policy. ACT is a big transformer. The CNN is a small convolutional network, much smaller than ACT. Both read a wrist-camera frame and the joint angles and output a chunk of the next 90 joint commands. Until now ACT looked like the better policy. But the comparison had three differences baked in: different data, a different lift height, and only ACT was allowed to replan mid-chunk."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* the best CNN trained on two thirds of an older capture with the low lift, and could only run whole chunks. The high-lift ACT of experiment 48 trained on the full high-lift capture and replans every 30 commands. What I didn't know was how the CNN does once those are matched."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "ACT",
+                "transformer, 51.6 M parameters"
+              ],
+              [
+                "CNN",
+                "small convolutional network, 2.71 M parameters"
+              ],
+              [
+                "Old CNN",
+                "4800 of 7200 placements, 31 mm lift, execute 90 only"
+              ],
+              [
+                "High-lift ACT",
+                "all 7149 accepted placements of the 100 mm lift capture, execute 30"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Execute 30 means the policy runs 30 commands of its chunk and then plans again from a new frame. Execute 90 means it runs the whole chunk."
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "I gave the CNN the right to replan and retrained it on the exact high-lift data ACT used, three seeds. Then I scored both on the same placements in four servo settings.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "I added \"execute N\" to the CNN so it can replan mid-chunk. Then I retrained the CNN recipe on the full high-lift capture with three seeds, and scored them and the high-lift ACT on the same held-out placements in four servo settings, at execute 30 and execute 90."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if the CNN matches ACT, it is the candidate for a fast closed loop, because it is cheap enough to replan often. If it doesn't, ACT stays the policy to build on."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "CNN recipe",
+                "v2 encoder, 120,000 steps, shift 12, stride 30"
+              ],
+              [
+                "CNN seeds",
+                "202, 101, 303"
+              ],
+              [
+                "ACT",
+                "high-lift ACT, fine-tuned 40,000 steps, one seed"
+              ],
+              [
+                "Data",
+                "all 7149 placements of the high-lift capture"
+              ],
+              [
+                "Test",
+                "10 held-out placements x 3 repeats, so CNN counts are out of 90"
+              ],
+              [
+                "Cells",
+                "nominal, measured servo, servo + real-like, servo + physics v2"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Real-like imitates the real arm's soft servos. Physics v2 draws servo strength at random per joint. A safety frame is a command the simulator's gate rejects, and one safety frame invalidates the episode even if the cube was picked up. Lateral median is the sideways jaw-to-cube distance in mm before closing."
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "On equal terms the CNN is level with ACT on the measured-servo scene. With real-like servos it wins on successes and loses on pickups.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "On the measured-servo scene, replanning every 30 commands, the CNN seeds land around ACT:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 30,
+              "rows": [
+                {
+                  "label": "ACT",
+                  "value": 21,
+                  "note": "one seed",
+                  "tone": "grey"
+                },
+                {
+                  "label": "CNN, seed 202",
+                  "value": 17,
+                  "note": "",
+                  "tone": "accent"
+                },
+                {
+                  "label": "CNN, seed 101",
+                  "value": 23,
+                  "note": "",
+                  "tone": "accent"
+                },
+                {
+                  "label": "CNN, seed 303",
+                  "value": 24,
+                  "note": "",
+                  "tone": "accent"
+                }
+              ]
+            },
+            "caption": "**A much smaller network gets the same score.** Successes of 30, measured-servo scene, execute 30. The three CNN seeds add up to 64 of 90, which is 21 per 30. The CNN has 2.71 M parameters, ACT 51.6 M."
+          },
+          {
+            "kind": "text",
+            "text": "So the earlier \"ACT is clearly better\" came from an unequal comparison. The CNN has not replaced ACT, though: on the nominal scene it is behind, and under random servo physics ACT still grasps more often."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Cell",
+              "ACT successes",
+              "CNN successes",
+              "ACT pickups",
+              "CNN pickups",
+              "ACT lateral median",
+              "CNN lateral median"
+            ],
+            "rows": [
+              [
+                "nominal",
+                "20/30",
+                "12 / 18 / 16 = 46/90",
+                "23",
+                "12 / 18 / 17",
+                "9.0 mm",
+                "12.9 / 10.1 / 11.7 mm"
+              ],
+              [
+                "servo",
+                "21/30",
+                "17 / 23 / 24 = 64/90",
+                "24",
+                "17 / 23 / 24",
+                "7.6 mm",
+                "6.6 / 7.6 / 4.5 mm"
+              ],
+              [
+                "servo + real-like",
+                "8/30",
+                "14 / 14 / 13 = 41/90",
+                "20",
+                "14 / 15 / 14",
+                "7.8 mm",
+                "6.4 / 10.2 / 8.6 mm"
+              ],
+              [
+                "servo + physics v2",
+                "5/30",
+                "10 / 9 / 5 = 24/90",
+                "17",
+                "11 / 12 / 11",
+                "11.0 mm",
+                "11.2 / 13.0 / 13.4 mm"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Execute 30. CNN cells show seeds 202 / 101 / 303 and their sum. ACT columns are the baseline, CNN columns are the new policy."
+          }
+        ]
+      },
+      {
+        "name": "Why · successes vs pickups",
+        "gist": "**With soft servos the CNN wins on successes only.** ACT picks the cube up more often and then loses those episodes to safety frames at the gripper release.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**With soft servos the CNN wins on successes only.** ACT picks the cube up more often than any CNN seed, then loses most of those episodes to safety frames. Experiment 48 traced most of those to the gripper release, after the cube is already down. So \"the CNN holds up better on real-like servos\" is true for the final score and false for grasping. Like a runner who leads the race and trips at the finish line."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 30,
+              "rows": [
+                {
+                  "label": "ACT, pickups",
+                  "value": 20,
+                  "note": "",
+                  "tone": "grey"
+                },
+                {
+                  "label": "ACT, successes",
+                  "value": 8,
+                  "note": "",
+                  "tone": "grey",
+                  "strong": true
+                },
+                {
+                  "label": "CNN 202, pickups",
+                  "value": 14,
+                  "note": "",
+                  "tone": "accent"
+                },
+                {
+                  "label": "CNN 202, successes",
+                  "value": 14,
+                  "note": "",
+                  "tone": "accent"
+                },
+                {
+                  "label": "CNN 101, pickups",
+                  "value": 15,
+                  "note": "",
+                  "tone": "blue"
+                },
+                {
+                  "label": "CNN 101, successes",
+                  "value": 14,
+                  "note": "",
+                  "tone": "blue"
+                },
+                {
+                  "label": "CNN 303, pickups",
+                  "value": 14,
+                  "note": "",
+                  "tone": "soft"
+                },
+                {
+                  "label": "CNN 303, successes",
+                  "value": 13,
+                  "note": "",
+                  "tone": "soft"
+                }
+              ]
+            },
+            "caption": "**ACT grasps more, the CNN keeps more.** Servo scene with real-like servos, execute 30, episodes of 30. Pooled, the CNN has 41 successes and 43 pickups of 90."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Experiment 48 traced 12 of ACT's real-like failures to the gripper release. Under physics v2 the same pattern holds: ACT picks up 17 of 30 and succeeds in 5."
+          }
+        ]
+      },
+      {
+        "name": "Why · replanning",
+        "gist": "**Replanning helps the CNN where the servos are soft.** It makes no clear difference on the nominal scene or under random servo physics.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Replanning helps the CNN where the servos are soft.** On the measured-servo scene and with real-like servos, the CNN does clearly better when it plans again every 30 commands. On the nominal scene and under physics v2 there is no clear difference. The seeds also spread a lot when they run whole chunks."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 90,
+              "rows": [
+                {
+                  "label": "nominal, execute 90",
+                  "value": 48,
+                  "note": "pooled",
+                  "tone": "grey"
+                },
+                {
+                  "label": "nominal, execute 30",
+                  "value": 46,
+                  "note": "sum of seeds",
+                  "tone": "accent"
+                },
+                {
+                  "label": "servo, execute 90",
+                  "value": 49,
+                  "note": "pooled",
+                  "tone": "grey"
+                },
+                {
+                  "label": "servo, execute 30",
+                  "value": 64,
+                  "note": "sum of seeds",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "real-like, execute 90",
+                  "value": 33,
+                  "note": "pooled",
+                  "tone": "grey"
+                },
+                {
+                  "label": "real-like, execute 30",
+                  "value": 41,
+                  "note": "sum of seeds",
+                  "tone": "accent"
+                },
+                {
+                  "label": "physics v2, execute 90",
+                  "value": 27,
+                  "note": "pooled",
+                  "tone": "grey"
+                },
+                {
+                  "label": "physics v2, execute 30",
+                  "value": 24,
+                  "note": "sum of seeds",
+                  "tone": "accent"
+                }
+              ]
+            },
+            "caption": "**CNN successes of 90 (three seeds), whole chunks against replanning.** On the servo scene at execute 90 the seeds score 18, 21 and 10 of 30."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Cell",
+              "CNN execute 90 (pooled)",
+              "CNN execute 30 (sum of seeds)",
+              "ACT execute 90",
+              "ACT execute 30"
+            ],
+            "rows": [
+              [
+                "nominal",
+                "48/90",
+                "46/90",
+                "20/30",
+                "20/30"
+              ],
+              [
+                "servo",
+                "49/90",
+                "64/90",
+                "18/30",
+                "21/30"
+              ],
+              [
+                "servo + real-like",
+                "33/90",
+                "41/90",
+                "11/30",
+                "8/30"
+              ],
+              [
+                "servo + physics v2",
+                "27/90",
+                "24/90",
+                "8/30",
+                "5/30"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "Data, scene and placements are matched. Compute and seeds are not, and no note analyses the result yet.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "Both policies used the same capture (all 7149 placements), the same scene, the same 10 held-out placements and the same evaluation tool.",
+                "ok": true
+              },
+              {
+                "text": "Each policy keeps its own recipe: the CNN trains 120,000 steps and ACT fine-tunes 40,000. Data and task are matched, compute is not.",
+                "ok": false
+              },
+              {
+                "text": "ACT has one seed and the CNN three. One CNN seed moves by up to 11 of 30 in the same cell (10 to 21 on servo at execute 90).",
+                "ok": false
+              },
+              {
+                "text": "Every 30 is 10 placements run 3 times, in simulation only.",
+                "ok": false
+              },
+              {
+                "text": "No note analyses this result, and the memory note still says \"queued\". The numbers are read from matrix.json and the per-cell result files. The execute-30 sums (46, 64, 41, 24) are the three seeds added up, since the report only pools execute 90.",
+                "ok": false
+              },
+              {
+                "text": "The record's \"holds up better on real-like servos\" is true for successes (41/90 against 8/30). On pickups ACT is ahead (20/30 against 43/90).",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "Before saying one model beats another, list what else differed between them.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Before saying one model beats another, list what else differed between them. Here it was the data, the lift height and the right to replan. Once those were matched, a much smaller network reached the same score on the measured-servo scene, and the gap I believed in mostly closed."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Probe both policies mid-episode, and retrain both on the slow-release teacher so the soft-servo cells compare fairly.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Do the CNN and ACT do the same thing mid-episode?",
+                "why": "Equal scores do not show that the two policies behave the same. Experiment 52 probes whether each one follows a cube that moves."
+              },
+              {
+                "title": "Retrain both on the slow-release teacher",
+                "why": "ACT's real-like and physics v2 success counts are held down by release safety frames, which hides the true comparison in those cells."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "Everything finished on Nov 18 with nothing going wrong. Nothing analyses the result in a note yet.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "job        stage                        result\n77 to 79   CNN seeds 202, 101, 303      ok       all 7149 high-lift placements\n80 to 103  24 evaluations               ok       three seeds, execute 90 and 30, four cells\n104        report                       ok       matrix.json"
+          },
+          {
+            "kind": "text",
+            "text": "Nothing went wrong in the run. It was queued at 15:24 and the report was written at 17:01. What is missing is the write-up: no note has the result yet."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "command",
+            "text": "simulation_code/queue_fair_cnn_20261118.sh [--dry-run]"
+          },
+          {
+            "kind": "text",
+            "text": "Committed in `f6532ca` (CNN replanning and the queue script). Missing: a note with the result (only the memory note from queue time, which still says \"queued\"), matrix.json is not tracked in git, and there is no research-log entry."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/fair_cnn_20261118/matrix.json",
+                "note": "CNN successes per seed and cell; pooled execute 90"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/fair_cnn_20261118/evals/*/result.json",
+                "note": "CNN pickups and lateral medians"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/high_lift_20261112/matrix.json",
+                "note": "ACT successes per cell"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/high_lift_20261112/evals/*/result.json",
+                "note": "ACT pickups and lateral medians"
+              },
+              {
+                "path": "~/.claude/projects/-home-win10ubuntu-projects-SO-ARM-101/memory/fair-cnn-20261118.md",
+                "note": "why it was unfair, what was built, how to read it"
+              },
+              {
+                "path": "notes/pixel-reliance-ablation-20261118.md",
+                "note": "parameter counts (ACT 51.6 M, CNN 2.71 M)"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/QUEUE_LOG.txt",
+                "note": "queue line of 2026-11-18 15:24"
+              },
+              {
+                "path": "simulation_code/queue_fair_cnn_20261118.sh",
+                "note": "the queue script"
+              },
+              {
+                "path": "commit f6532ca",
+                "note": "built and queued"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

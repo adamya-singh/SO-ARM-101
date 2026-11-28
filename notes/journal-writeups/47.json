@@ -201,5 +201,396 @@
         "note": "runner changes and the first live runs"
       }
     ]
+  },
+  "post": {
+    "title": "47. Does the policy trained on randomized servo physics pick the cube up on the real arm?",
+    "tldr": "It gets as far as the grasp every time. It reaches and closes on the cube in all three live episodes, and one of them lifts it briefly. What stops the other two is a geometry offset between the real arm and the simulator that pushes the wrist past a limit during the lift, not the policy's aim.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "The physics v2 ACT was the best candidate in simulation, but it had never run on the real arm.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The physics v2 ACT is an ACT policy (Action Chunking Transformer) trained in simulation with every joint's servo strength drawn at random between the soft servo we measured on the real arm and the stiff default one. In simulation it worked with both default and real-like servos, so it became the candidate for the real arm. But it had only ever seen simulated camera frames."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* experiment 45 scored it 24 of 30 with default servos and 19 of 30 with real-like servos, all in simulation. What I didn't know was whether it finds the cube from real camera frames at all."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Term",
+              "Meaning"
+            ],
+            "rows": [
+              [
+                "Chunk",
+                "The next 90 joint commands, output at once from one wrist-camera frame and the joint angles"
+              ],
+              [
+                "Execute 30",
+                "Run 30 commands of the chunk, then plan again from a new frame"
+              ],
+              [
+                "Runner",
+                "The program that sends the policy's commands to the real servos at 30 Hz"
+              ],
+              [
+                "Gate",
+                "The runner's check on every command: one outside the simulator's joint range is held (not sent)"
+              ],
+              [
+                "Abort",
+                "15 held commands in a row end the episode"
+              ],
+              [
+                "Episode",
+                "A fixed 480 actions (16 s)"
+              ],
+              [
+                "FK",
+                "Forward kinematics: the jaw position computed from the joint readings"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "I ran three live episodes of the physics v2 ACT at execute 30 on the real arm, after rehearsing the same runner against the simulator.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "I first rehearsed the runner against the simulator. Then I ran three live episodes on the real arm, on different cube placements and surfaces. I read each one from the joint log and the wrist-camera video: did the jaws reach and close on the cube, how many commands the gate held back, and whether the run reached the end."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if it grasps, the policy transfers from simulation at least that far, and the next problem is whatever stops it after. If it misses the cube, the gap is in what it sees."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Policy",
+                "Physics v2 ACT, execute 30"
+              ],
+              [
+                "Episodes",
+                "26, 27, 28"
+              ],
+              [
+                "Runner servo assist",
+                "Off"
+              ],
+              [
+                "Servo gain",
+                "P 16"
+              ],
+              [
+                "Surfaces",
+                "Loose paper towel, flat white card"
+              ],
+              [
+                "Rehearsal",
+                "Same runner against the simulator first"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "All three episodes reach and close on the cube. One runs to the end and lifts the cube briefly. Two are aborted after the grasp because the wrist command crosses the simulator's joint limit.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "It reaches and closes on the cube every time. In episode 26 it lifted the cube briefly, seen by eye, and dragged the loose paper towel. Episodes 27 and 28 were stopped during the lift, because the wrist command went just past the simulator's limit:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "run",
+              "log": false,
+              "bars": [
+                {
+                  "label": "sim rehearsal",
+                  "value": 67.2,
+                  "tone": "grey",
+                  "top": "0 held"
+                },
+                {
+                  "label": "episode 26",
+                  "value": 73.6,
+                  "tone": "good",
+                  "top": "0 held"
+                },
+                {
+                  "label": "episode 27",
+                  "value": 77.7,
+                  "tone": "bad",
+                  "top": "abort"
+                },
+                {
+                  "label": "episode 28",
+                  "value": 78.0,
+                  "tone": "bad",
+                  "top": "abort"
+                }
+              ],
+              "marks": [
+                {
+                  "y": 76.9,
+                  "label": "sim wrist limit 76.9"
+                }
+              ]
+            },
+            "caption": "**The wrist command crosses the limit by at most 1.1 units, and the gate holds it.** Highest wrist command per run, physical units. Episode 27 aborted at step 345 on 15 wrist-flex holds in a row; episode 28 at step 475 on 21 holds plus 7 rate limits."
+          },
+          {
+            "kind": "text",
+            "text": "None of the three is a full-width grasp: the gripper reads lower when closed than it does on a cube in simulation. The decision was to redo the camera check from September on the reassembled arm and correct the joint zeros, test with the cube nearer in the meantime, and not widen the wrist gate."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Run",
+              "Wrist command at grasp",
+              "Wrist command max",
+              "Gripper when closed",
+              "Held commands"
+            ],
+            "rows": [
+              [
+                "sim rehearsal (nominal)",
+                "51",
+                "67.2",
+                "11.2",
+                "0"
+              ],
+              [
+                "episode 26",
+                "60",
+                "73.6",
+                "2.2",
+                "0"
+              ],
+              [
+                "episode 27",
+                "68",
+                "77.7",
+                "0.5",
+                "15, abort at 345"
+              ],
+              [
+                "episode 28",
+                "70",
+                "78.0",
+                "6.4",
+                "21 + 7 rate limits, abort at 475"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Episode 28 had the jaws around the cube from about 9 s to 18 s. The nearer test placement is 40 to 60 mm closer."
+          }
+        ]
+      },
+      {
+        "name": "Why · geometry offset",
+        "gist": "**The real arm ends more flexed and higher than the simulator at the grasp.** The arm follows its commands, so this is what the policy asks for, not servo lag.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The real arm ends more flexed and higher than the simulator at the grasp.** The lift raises the wrist command a bit more, so starting from a higher wrist command it crosses the limit. The arm tracks its commands closely on every joint, so this is what the policy asks for, not servo lag. For a comparable placement the real arm ends more flexed at the wrist than the simulator, with the jaw tip higher. That is a real-versus-simulator geometry offset, like a ruler with its zero mark shifted. Which joint or camera angle causes it is not measured."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "run",
+              "log": false,
+              "bars": [
+                {
+                  "label": "sim rehearsal",
+                  "value": 36,
+                  "tone": "grey",
+                  "top": ""
+                },
+                {
+                  "label": "episode 26",
+                  "value": 52,
+                  "tone": "accent",
+                  "top": ""
+                },
+                {
+                  "label": "episode 27",
+                  "value": 56,
+                  "tone": "accent",
+                  "top": ""
+                },
+                {
+                  "label": "episode 28",
+                  "value": 63,
+                  "tone": "accent",
+                  "top": ""
+                }
+              ],
+              "marks": []
+            },
+            "caption": "**FK jaw-tip height at the grasp, in mm.** The real arm sits 15 to 27 mm higher and 10 to 17 wrist units more flexed than the simulator for a comparable placement. The lift raises the wrist command by 8 to 10 units."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Run",
+              "FK tip y at grasp (mm)",
+              "FK tip z at grasp (mm)"
+            ],
+            "rows": [
+              [
+                "sim rehearsal (nominal)",
+                "290",
+                "36"
+              ],
+              [
+                "episode 26",
+                "322",
+                "52"
+              ],
+              [
+                "episode 27",
+                "338",
+                "56"
+              ],
+              [
+                "episode 28",
+                "333",
+                "63"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Tracking error is under 1.1 units on every arm joint at step 295."
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "The runner was rehearsed in simulation first. It is three episodes on different placements and surfaces, and the lift was judged by eye.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "The same runner was rehearsed against the simulator first and held no commands.",
+                "ok": true
+              },
+              {
+                "text": "Only three episodes, each with a different placement and a different surface (loose towel, flat white card).",
+                "ok": false
+              },
+              {
+                "text": "Whether the cube was lifted is judged by eye and from the wrist video. In episode 28 it is not visible from the wrist camera, and lift height was not measured.",
+                "ok": false
+              },
+              {
+                "text": "The memory note also records episode 29 the same night, with the cube moved about 5 cm nearer: all 480 actions, no holds, wrist command max 67.2, cube carried and set back. The record's one-line answer does not mention it.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "When a live run stops, check whether the arm followed its commands before blaming the servos.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "When a live run stops, check whether the arm followed its commands before blaming the servos. Here it did, so the command itself was the thing to explain. The policy transfers as far as the grasp, and what stops it is the geometry offset, not its aim."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Redo the hand-eye check on the reassembled arm, and retrain with a much higher lift.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Redo the board-pose hand-eye check on the reassembled arm",
+                "why": "The real arm reads 10 to 17 wrist units more flexed than the simulator at the grasp. The number to watch is the wrist command at the grasp for a placement near y = 280 mm (simulator: 51)."
+              },
+              {
+                "title": "Retrain with a much higher lift",
+                "why": "Experiment 48. On the real arm the 31 mm teacher lift shows up as a wrist curl: the jaws rise 12 to 16 mm and pull back 15 to 17 mm."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "All three episodes ran on Nov 12. Two were aborted by the wrist gate after the grasp.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                              result\nsim rehearsal through the runner   ok       0 held commands\nepisode 26                         ok       480 actions, 0 holds; closed on the cube, lifted it briefly\nepisode 27                         trouble  closed on the cube; aborted at step 345 on 15 wrist-flex holds in a row\nepisode 28                         trouble  jaws around the cube ~9 s to 18 s; aborted at step 475: 21 wrist-flex holds + 7 rate limits"
+          },
+          {
+            "kind": "text",
+            "text": "Episodes 26, 27 and 28 ran on Nov 12, and episode 29 later the same night. Both aborts came from the wrist gate: the wrist command went just past the simulator's limit during the lift."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Committed in `e24a463` (first live physics v2 ACT runs, approach from below the floor, inward range masks on every joint). Analysed in the notebook entry of 2026-11-12. Missing: a research-log entry."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/vision-rung-notebook.md",
+                "note": "entry \"Live physics v2 ACT, episodes 26-28\": the table and the analysis"
+              },
+              {
+                "path": "~/.claude/projects/-home-win10ubuntu-projects-SO-ARM-101/memory/live-physv2-act-20261112.md",
+                "note": "per-episode account, runner changes, episode 29"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/physical/episode_2{6,7,8,9}_20261112_physv2_act",
+                "note": "live evidence (existence checked, not re-read)"
+              },
+              {
+                "path": "commit e24a463",
+                "note": "runner changes and the first live runs"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

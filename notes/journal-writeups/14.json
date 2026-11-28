@@ -256,5 +256,420 @@
         "note": "code, tests and notes"
       }
     ]
+  },
+  "post": {
+    "title": "14. Does clipping the gripper command at run time make the policies pass?",
+    "tldr": "For two of three seeds, yes. Clipping the gripper command to its limits, with no retraining, gave the project's first 15/15 with zero safety frames. The clip became part of every policy after this.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "The policies from entry 13 overshoot the gripper past its closed limit while squeezing the cube. Retraining had not removed it.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The policies (networks that drive the arm by copying a hand-written teacher script) overshot the gripper past its closed limit in entry 13. They ask for a gripper value below the floor while squeezing the cube during set-down. That overshoot was larger than any margin the training targets could hold, so retraining was not going to remove it."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* for two of the seeds, every single violation was the gripper going below its floor. Seed 303 also had three frames of the gripper opening too fast during release. I didn't know if fixing just the range would be enough."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Before the clamp (entry 13)",
+              ""
+            ],
+            "rows": [
+              [
+                "Scores",
+                "9, 9 and 12 of 15 for seeds 101, 202, 303"
+              ],
+              [
+                "Gripper closed limit",
+                "0.000472"
+              ],
+              [
+                "Overshoot below it",
+                "0.002 to 0.02, while squeezing during set-down"
+              ],
+              [
+                "Seed 303 extra",
+                "three limit frames, steps 413 to 415, gripper opening faster than the per-step cap"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "A safety frame is one step where the policy asks a joint to leave its allowed range (a clip) or to move faster than the per-step cap (a limit). A rollout (one full attempt) with any safety frame does not count."
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "I re-ran the same three trained policies with the gripper output clipped to its exact limits before it is sent. No training at all.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Re-run the same three trained policies, but clip the gripper output to its exact limits before sending it. Only the gripper: clipping the other joints to their raw bounds trips the clip check on shoulder lift and elbow flex through float32 rounding. This is an evaluation-only change, so the weights are the same files, checked by hash."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* whether this one narrow failure is the whole story. Written down beforehand: seeds 101 and 202 should pass, and 303 might not, because its bad frames were the gripper opening too fast, not going past a limit."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Policies",
+                "the three checkpoints of entry 13 (seeds 101, 202, 303), unchanged"
+              ],
+              [
+                "Change",
+                "gripper channel clipped to its exact allowed range at the policy output"
+              ],
+              [
+                "Test (Stage A)",
+                "5 scenarios (nominal cube and four positions shifted by 1.5 mm) x 3 repeats = 15 rollouts"
+              ],
+              [
+                "Pass",
+                "15 of 15 with zero safety frames"
+              ],
+              [
+                "Run time",
+                "about 14 minutes"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Predictions",
+        "gist": "Three predictions, written before the run. Seeds 101 and 202 passing held, all three passing failed, and the seed 303 risk held exactly.",
+        "story": [
+          {
+            "kind": "predictions",
+            "items": [
+              {
+                "text": "Seeds 101 and 202 pass, because all their violations are gripper clips, which the clamp removes by construction.",
+                "result": "held"
+              },
+              {
+                "text": "Primary prediction: all three seeds pass.",
+                "result": "failed"
+              },
+              {
+                "text": "Registered risk: if seed 303 fails, it fails on exactly its three limit frames at steps 413 to 415.",
+                "result": "held"
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Outcome",
+        "gist": "Seeds 101 and 202 passed, the first policies in the repository to do so. Seed 303 stayed where it was, on the frames named as a risk.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Two of three seeds passed:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 15,
+              "rows": [
+                {
+                  "label": "seed 101, no clamp",
+                  "value": 9,
+                  "note": "24 frames",
+                  "tone": "grey"
+                },
+                {
+                  "label": "seed 202, no clamp",
+                  "value": 9,
+                  "note": "48 frames",
+                  "tone": "grey"
+                },
+                {
+                  "label": "seed 303, no clamp",
+                  "value": 12,
+                  "note": "33 frames",
+                  "tone": "grey"
+                },
+                {
+                  "label": "seed 101, clamp",
+                  "value": 15,
+                  "note": "0 frames",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "seed 202, clamp",
+                  "value": 15,
+                  "note": "0 frames",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "seed 303, clamp",
+                  "value": 12,
+                  "note": "9 frames",
+                  "tone": "accent"
+                }
+              ]
+            },
+            "caption": "**The clamp removed every clip violation at zero training cost.** Clean successes out of 15; the note is safety frames."
+          },
+          {
+            "kind": "text",
+            "text": "Under the strict rule (all three seeds must pass) the gate status is clamp_not_resolved. The plan written before the run said tuning of the state policy (one that reads the cube position from the simulator) stops here regardless. So the project moves to the vision rung, replacing the cube position with the wrist camera, and carries the clamp."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Seed",
+              "Clamp",
+              "Stage A",
+              "Clean successes",
+              "Safety frames"
+            ],
+            "rows": [
+              [
+                "101",
+                "off",
+                "fail",
+                "9/15",
+                "24"
+              ],
+              [
+                "202",
+                "off",
+                "fail",
+                "9/15",
+                "48"
+              ],
+              [
+                "303",
+                "off",
+                "fail",
+                "12/15",
+                "33"
+              ],
+              [
+                "101",
+                "on",
+                "PASS",
+                "15/15",
+                "0"
+              ],
+              [
+                "202",
+                "on",
+                "PASS",
+                "15/15",
+                "0"
+              ],
+              [
+                "303",
+                "on",
+                "fail",
+                "12/15",
+                "9"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Why · range not speed",
+        "gist": "**The clip fixes range, not speed.** Seed 303 keeps its three frames of the gripper opening too fast, with the same excess as before.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The clip fixes range, not speed.** It removes any out-of-range command by construction, so the over-squeeze just disappears. It does nothing about speed, though. Like a fence: it stops you leaving the yard, not running too fast inside it. Seed 303's last violations are the gripper opening faster than the per-step cap during release, in one scenario, repeated identically in its three repeats. The changed trajectory under the clamp did not make them go away."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "step, seed 303, cube_y_minus",
+              "log": false,
+              "bars": [
+                {
+                  "label": "413",
+                  "value": 0.020644,
+                  "tone": "bad",
+                  "top": "limit"
+                },
+                {
+                  "label": "414",
+                  "value": 0.034808,
+                  "tone": "bad",
+                  "top": "limit"
+                },
+                {
+                  "label": "415",
+                  "value": 0.018062,
+                  "tone": "bad",
+                  "top": "limit"
+                }
+              ]
+            },
+            "caption": "**The three frames the clamp cannot touch.** How far past the per-step gripper cap each frame is, in the release stage. Same excess values as before the clamp."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Three frames in each of three repeats is the 9 safety frames and 3 lost rollouts. The proposal said in advance that the clamp cannot remove limit frames directly; they could only vanish if the slightly different trajectory happened to avoid them. File: `notes/clamp-seed303-failure-analysis.md`."
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "Same checkpoints, same test, predictions written first. But the clamp is legal only on the gripper, and it is three seeds on five nearby positions in sim.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "Same three checkpoints as the baseline rows, validated by hash against the earlier gate report; nothing was retrained.",
+                "ok": true
+              },
+              {
+                "text": "Same Stage A test and pass rule as every earlier gate.",
+                "ok": true
+              },
+              {
+                "text": "I wrote down the prediction, the seed 303 risk and the statuses before the run.",
+                "ok": true
+              },
+              {
+                "text": "I checked before the run that a command exactly on the gripper bound does not count as a clip, because the test uses a strict inequality.",
+                "ok": true
+              },
+              {
+                "text": "The clamp is legal only on the gripper channel; a general clamp would need an inward margin and was not tested.",
+                "ok": false
+              },
+              {
+                "text": "Three seeds, five scenarios within 1.5 mm, simulation only, cube position read from the simulator.",
+                "ok": false
+              },
+              {
+                "text": "The gate's formal status is clamp_not_resolved because one seed fails; calling it worked reflects the two of three seeds.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "Once a failure is narrow and pinned down, the cheapest fix at run time can beat any amount of retraining.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Once a failure is narrow and pinned down, the cheapest fix at run time can beat any amount of retraining. And writing the partial outcome down first means you know it's real when it shows up. Seed 303 was a confirmation, not a surprise."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Start the vision rung with the clamp, and later add a speed limit on the gripper output for seed 303's leftover frames.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Can a policy that sees through the wrist camera do the task, with the clamp carried over?",
+                "why": "Registered before the run: the vision rung starts whatever the clamp result is. This was run next."
+              },
+              {
+                "title": "Does a per-step speed limit on the gripper output fix seed 303?",
+                "why": "Seed 303's three remaining frames are speed, not range. Recorded as an open item for a later exploratory pass."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "It finished on Aug 6 in about 14 minutes, evaluation only. Nothing went wrong.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                              result\nclamp gate: seeds 101, 202, 303    ok   clamp_not_resolved, 2 of 3 pass\nframe analysis, seed 303           ok   three limit frames, steps 413 to 415, release"
+          }
+        ],
+        "detail": [
+          {
+            "kind": "command",
+            "text": "bash simulation_code/queue_clamp_gate_20260806.sh"
+          },
+          {
+            "kind": "text",
+            "text": "Gate report `clamp_gates/f63104b1f82cadfc` (Stage A, margins and handoffs per seed). Committed in `b1e2056`. Result section written into the proposal note, and research-log entry 14 exists. Nothing missing."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/research-log/14-gripper-clamp.md",
+                "note": "the log entry"
+              },
+              {
+                "path": "notes/gripper-clamp-proposal.md",
+                "note": "proposal, predictions, risk and the result table"
+              },
+              {
+                "path": "notes/clamp-seed303-failure-analysis.md",
+                "note": "the three remaining bad frames"
+              },
+              {
+                "path": "notes/horizon-alignment-proposal.md",
+                "note": "baseline rows: the same checkpoints without the clamp"
+              },
+              {
+                "path": "notes/horizon-seed303-failure-analysis.md",
+                "note": "seed 303 frames before the clamp, for comparison"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/oracle_distillation/clamp_gates/f63104b1f82cadfc/report.json",
+                "note": "gate report: status and safety frames per seed"
+              },
+              {
+                "path": "simulation_code/queue_clamp_gate_20260806.sh",
+                "note": "the queue script"
+              },
+              {
+                "path": "memory/gripper-clamp-gate.md",
+                "note": "project memory note for this gate"
+              },
+              {
+                "path": "commit b1e2056",
+                "note": "code, tests and notes"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

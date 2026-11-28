@@ -278,5 +278,429 @@
         "note": "episode 4 · analysis · placement gate · attempt 9 · gate fix"
       }
     ]
+  },
+  "post": {
+    "title": "26. Why does the randomized-look policy close its jaws beside the cube on the real arm?",
+    "tldr": "The plan ran fine, but the cube sat well off from where the task assumed, and a strict safety rule kept freezing the arm whenever the servo lagged. Neither was the network. Both got fixed, no grasp yet.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "The randomized-look policy passes every check and succeeds in sim. On the real arm it ran the whole plan and closed its jaws on nothing.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The randomized-look policy from experiment 25 ran on the real arm and missed. It passes every check and succeeds in the simulator. It only ever trained with the cube within a small window around one spot: the centre of a square a fixed distance in front of the arm's base."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* attempt 4 ran the whole plan at 30 Hz with no timing misses, and the gripper closed on nothing. The same checkpoint in sim succeeds. What I didn't know was whether the miss was the cube's placement, the camera, or the joint map (the conversion from servo readings to joint angles)."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Training window",
+                "cube within plus or minus 10 mm of one spot"
+              ],
+              [
+                "That spot",
+                "the centre of a square 8.5 inches from the front edge of the arm's base"
+              ],
+              [
+                "Relative limit",
+                "refuses a command more than 20 units ahead of the servo"
+              ],
+              [
+                "Hold rule (before this experiment)",
+                "a refused command holds the arm for that step; 15 in a row abort"
+              ],
+              [
+                "Gripper closed on nothing",
+                "about 0.5 units"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "I measured where the cube really was by mapping the real start frame onto the table through the calibrated lens. Then I made the runner refuse to run unless the cube is close enough, and tried again.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Measure the world before blaming the model. I mapped the real start frame onto the table through the calibrated lens (back-projection: work out which point on the table a pixel shows) to measure where the cube actually was. As a check I ran the same back-projection on the sim frame. Then I added a cube-placement gate that refuses to run unless the cube is close enough and prints how to move it, and tried again as the owner re-placed the cube."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* whether the miss is the cube's placement, the camera, or the joint map. If the sim frame back-projects correctly and the real cube is off, it's placement."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Policy",
+                "randomized-look checkpoint from experiment 25"
+              ],
+              [
+                "Mode",
+                "auto-confirm under the owner's standing authorization"
+              ],
+              [
+                "Placement gate",
+                "refuses beyond 15 mm, prints a move instruction; a watch tool polls the camera"
+              ],
+              [
+                "Real-frame gate v2 (after attempt 3)",
+                "up to 3 holds, 0.5 units of floor margin; the known failure sits at 23 holds"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "It was placement. The towel's near edge sat where the square's centre should be, so the cube was well beyond the training window. A safety rule that can't work on real servos was the second problem.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Placement, not the camera or the joint map. The towel's near edge, not its centre, was at the mark, so the cube sat about 40 mm farther than intended and a bit to the side. The policy trained on a much smaller window than that. The placement gate then refused several attempts until the cube was close enough:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "attempt",
+              "log": false,
+              "bars": [
+                {
+                  "label": "4",
+                  "value": 40,
+                  "tone": "bad",
+                  "top": "missed"
+                },
+                {
+                  "label": "6",
+                  "value": 46,
+                  "tone": "warn",
+                  "top": "refused"
+                },
+                {
+                  "label": "7",
+                  "value": 18,
+                  "tone": "warn",
+                  "top": "refused"
+                },
+                {
+                  "label": "8",
+                  "value": 25,
+                  "tone": "warn",
+                  "top": "refused"
+                },
+                {
+                  "label": "9",
+                  "value": 19,
+                  "tone": "bad",
+                  "top": "aborted"
+                }
+              ],
+              "marks": [
+                {
+                  "y": 15,
+                  "label": "gate, 15 mm"
+                },
+                {
+                  "y": 35,
+                  "label": "widened, 35 mm"
+                }
+              ]
+            },
+            "caption": "**The cube was outside the training window on every attempt.** How far beyond the task pose the camera read the cube, in mm. Attempt 4 is the back-projection; later readings are the placement gate's. The policy trained on plus or minus 10 mm."
+          },
+          {
+            "kind": "text",
+            "text": "After widening the tolerance, attempt 9 ran but froze in the lift. Both fixes went in: re-place the cube, and change the safety rule. No grasp yet. A later finding weakens the exact distance: the camera's reading of the cube shifts with the arm's pose."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Quantity",
+              "Task assumes",
+              "Measured on the bench"
+            ],
+            "rows": [
+              [
+                "cube near edge, forward (y)",
+                "270.5 mm",
+                "305 mm"
+              ],
+              [
+                "cube top face, forward (y)",
+                "",
+                "about 319 mm"
+              ],
+              [
+                "cube sideways (x)",
+                "0",
+                "about +11 mm"
+              ],
+              [
+                "what sits at y = 280 mm",
+                "the centre of the square",
+                "the towel's near edge"
+              ],
+              [
+                "check: sim frame, square near edge (baseline)",
+                "",
+                "reproduced to 0.2 mm"
+              ]
+            ]
+          },
+          {
+            "kind": "table",
+            "head": [
+              "Attempt",
+              "What happened",
+              "Why"
+            ],
+            "rows": [
+              [
+                "3",
+                "refused before the episode",
+                "first chunk grazed the floor: shoulder moved 1.2 units, touched -92.12, one hold"
+              ],
+              [
+                "4",
+                "427 actions at 30 Hz, 0 overruns, then abort",
+                "gripper closed to 0.55 units (on nothing); release jump gave 15 holds"
+              ],
+              [
+                "same checkpoint in sim (baseline)",
+                "success, 431 actions",
+                "ends its descent with the square between the jaws"
+              ],
+              [
+                "5",
+                "refused by the real-frame gate",
+                "shoulder 3.07 units; towel bunched, cube off it after attempt 4"
+              ],
+              [
+                "6",
+                "refused by the placement gate",
+                "cube read 46 mm beyond the task pose"
+              ],
+              [
+                "7, 8",
+                "refused by the placement gate",
+                "18 and 25 mm beyond"
+              ],
+              [
+                "9",
+                "ran, abort at step 129",
+                "tolerance widened to 35 mm (cube 19 mm beyond); 16 holds in the lift"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Why · cube off target",
+        "gist": "**The bench was set up with the towel's near edge where its centre should be.** The sim frame back-projects correctly, so this is placement, not a camera or joint-map error.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The bench was set up with the towel's near edge where its centre should be.** Attempt 4 ran look up, descend, open, close, release, all fine. It just closed on the towel beside the cube, because the cube was not where the policy learned to reach. The same back-projection reproduces the sim square almost exactly, so the camera math is not the problem. It's like following directions to a house whose number got painted on the neighbour's door."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Files: `physical/episode_04_20260910/analysis` (video sheet, joints, `cube_placement_vs_nominal.png`). The sim rehearsal of the same checkpoint is `rehearsal/appearance_policy_nominal_20260910`."
+          }
+        ]
+      },
+      {
+        "name": "Why · safety vs servo lag",
+        "gist": "**The hold rule could never work with real motor lag.** It froze the arm when a command ran too far ahead of the servo, while the plan kept moving on. The fix: send the speed-limited command and keep going.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The hold rule could never work with real motor lag.** In attempt 9 the lift chunk climbed fast and the servo lagged behind. Once the gap passed the relative limit, the rule froze the arm while the chunk's targets kept moving on, so the abort was certain. Like a driver who brakes every time the car lags the pedal. Fix: on a relative-limit-only violation, send the rate-limited command and continue. Range and floor limits still stop it. The sim never triggers this limit, so scored rollouts do not change."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Lift chunk speed (attempt 9)",
+                "about 4 units per step"
+              ],
+              [
+                "Relative limit",
+                "20 units"
+              ],
+              [
+                "Holds in the lift",
+                "16, abort at step 129"
+              ],
+              [
+                "Fix",
+                "bench_clip_decision: rate-limit and continue on the relative limit"
+              ],
+              [
+                "Release jump (attempt 4)",
+                "50-unit gripper jump against the 20-unit relative limit"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "The runner, the plan and the camera math check out. The exact distance is not reliable, and nothing here was a controlled test.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "The same checkpoint succeeds through the same runner in sim (431 actions), so the plan and the runner are not the fault.",
+                "ok": true
+              },
+              {
+                "text": "The back-projection reproduces the sim square's near edge to 0.2 mm.",
+                "ok": true
+              },
+              {
+                "text": "run.json agrees with the notes: attempt 4 aborted at 427 actions, attempt 9 at 129.",
+                "ok": true
+              },
+              {
+                "text": "The 40 mm figure is not exact: episodes 11 to 13 showed the camera reading of the cube shifts by about 25 mm between two arm poses (experiment 28).",
+                "ok": false
+              },
+              {
+                "text": "No controlled test: the cube was moved by hand between attempts and each condition was tried once.",
+                "ok": false
+              },
+              {
+                "text": "The record says 20 to 40 mm off; the sources give 40 mm for attempt 4 and readings of 46, 18, 25 and 19 mm on later attempts.",
+                "ok": true
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "When a real run fails, measure the world before blaming the model, and test your safety rules against real motor lag.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Two things stood between the policy and a real grasp, and neither was the network. When a real run fails, measure the world before blaming the model. And test your safety rules against real motor lag: a rule that never fires in the simulator can make a real run impossible."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Run again with both fixes, settle the camera's placement reading with a ruler, and deal with the gripper's release jump.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Does it grasp with both fixes in?",
+                "why": "Cube inside the widened tolerance, gate rate-limits and continues. This became experiment 27, which succeeded."
+              },
+              {
+                "title": "Settle the camera's placement reading with a ruler",
+                "why": "The reading may carry a few degrees of pitch bias; it later proved pose-dependent by about 25 mm."
+              },
+              {
+                "title": "Fix the gripper's release jump",
+                "why": "After a missed grasp the gripper goes 0 to 50 in one step and trips the 20-unit limiter. In the simulator the jaws never reach 0."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "Finished on Sep 10 over live attempts 3 to 9. No grasp, but two fixes made: a placement gate and a rate-limit-and-continue safety rule.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                       result  note\nAttempt 3                   trouble refused on a floor graze; gate became real_frame_gate_v2\nAttempt 4                   trouble full plan, 427 actions, closed on nothing, abort at the release\nBack-projection analysis    ok      cube about 40 mm beyond and 11 mm beside the task pose\nCube-placement gate         ok      refuses beyond 15 mm with a move instruction\nAttempts 5 to 8             trouble refused: bunched towel, then 46, 18 and 25 mm\nAttempt 9                   trouble lift outran the servo; hold cascade; abort at step 129\nGate fix                    ok      bench_clip_decision: rate-limit and continue"
+          },
+          {
+            "kind": "text",
+            "text": "Most of the failures were the new checks doing their job. Attempt 4 knocked the cube off a bunched towel, so the real-frame gate refused attempt 5. Then the placement gate refused three tries while the cube got moved by hand. Attempt 9 was the one real surprise: a safety rule that could not survive real servo lag."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Committed in `65f0fd0` (episode 4), `5d02633` (analysis), `e4b77f5` (placement gate), `2345ef1`, `9a7b24a`, `872baca` (attempts 5 to 8), `8e2d467` (attempt 9), `fb2efa3` (gate fix). Written up in the notebook and in research-log entry 26. Nothing missing."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/research-log/26-live-misses.md",
+                "note": "the research-log entry"
+              },
+              {
+                "path": "notes/vision-rung-notebook.md",
+                "note": "sections 'Live attempts 3 and 4' and the first paragraph of 'First successful live episode' (2026-09-10)"
+              },
+              {
+                "path": "memory/appearance-randomization-20260910.md",
+                "note": "project memory note: attempts 3 to 9 in brief"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/physical/episode_04_20260910/run.json",
+                "note": "status aborted, actions 427"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/physical/episode_04_20260910/analysis",
+                "note": "video sheet, joints, cube_placement_vs_nominal.png"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/physical/episode_09_20260910/run.json",
+                "note": "status aborted, actions 129"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/rehearsal/appearance_policy_nominal_20260910",
+                "note": "the same checkpoint in the runner's simulator backend"
+              },
+              {
+                "path": "commits 65f0fd0 · 5d02633 · e4b77f5 · 8e2d467 · fb2efa3",
+                "note": "episode 4 · analysis · placement gate · attempt 9 · gate fix"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

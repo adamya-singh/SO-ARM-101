@@ -305,5 +305,502 @@
         "note": "built and queued · results and analysis"
       }
     ]
+  },
+  "post": {
+    "title": "48. Does a policy that lifts the cube 100 mm still work, and does it carry the cube on the real arm?",
+    "tldr": "Yes when the grasp lands: the real arm carried the cube about 100 mm. The misses come from the real arm and the simulator disagreeing about where the cube is, so the next fix is geometry, not more training.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "On the real arm the old 31 mm lift looks like a wrist curl, not a lift. I wanted a policy that lifts the cube high enough to see.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The policy is the network that drives the arm. Ours is ACT, which reads a wrist-camera frame and the joint angles and outputs the next 90 joint commands (a chunk). It learns by imitating the teacher, a scripted controller in the simulator that knows exactly where the cube is. The old teacher lifted the cube about 31 mm. On the real arm that barely shows, so I retrained for a much higher lift."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* experiment 47 showed that on the real arm the shoulder moves about half of what is commanded. So the jaws rise only 12 to 16 mm and pull back, which looks like curling the wrist. What I didn't know was whether a 100 mm lift would keep the simulation scores and actually carry the cube on the real arm."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Held-out placements are cube positions the policy never trained on. A safety frame is a command the simulator's gate rejects, and any safety frame invalidates the episode. \"Real-like\" is a servo setting that imitates the measured soft servos of the real arm. The owner asked for this retrain."
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "I made a teacher that lifts 100 mm, captured a new dataset with it and fine-tuned ACT. Then I scored it in simulation against the previous best policy and ran it live on the arm.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "I changed the teacher to lift 100 mm and captured a fresh dataset with it under physics v2 (servo strength drawn at random per joint, soft to stiff). Then I fine-tuned ACT on it. In simulation I scored it on the held-out placements in four servo settings, against the physics v2 ACT, the policy to beat. On the real arm I ran it at execute 30 (run 30 commands, then plan again) and moved the cube between runs."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if it keeps its simulation scores and carries the cube live, the high lift is ready. If it misses live, I need to know whether that is the policy or the arm."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Teacher lift",
+                "100 mm (old teacher about 31 mm)"
+              ],
+              [
+                "Data",
+                "7200 placements, physics v2, measured-servo scene"
+              ],
+              [
+                "Training",
+                "ACT fine-tune, 40,000 steps, held-out loss 2.9e-4"
+              ],
+              [
+                "Simulation test",
+                "10 held-out placements x 3 repeats, execute 30 and 90, four cells"
+              ],
+              [
+                "Cells",
+                "nominal, measured servo, servo + real-like, servo + physics v2"
+              ],
+              [
+                "Baseline",
+                "physics v2 ACT"
+              ],
+              [
+                "Live test",
+                "execute 30, Nov 14 and 15, episodes 36 to 56"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Real-arm outcome is read from the gripper reading while closed: carried through the lift, or missed. Distances are from the base to the cube."
+          }
+        ]
+      },
+      {
+        "name": "Predictions",
+        "gist": "I wrote down one bar when I queued the run: match the physics v2 ACT at execute 30. It failed.",
+        "story": [
+          {
+            "kind": "predictions",
+            "items": [
+              {
+                "text": "At execute 30 the high-lift ACT matches the physics v2 ACT: 24 of 30 on the nominal scene and 19 of 30 with real-like servos.",
+                "result": "failed"
+              }
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The bar was written when the run was queued. It failed on the real-like cell, 8 against 19."
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "In simulation it holds up with default servos but drops with real-like ones. Live, it carried the cube about 100 mm in 7 of 17 runs.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The high lift works on the real arm when the grasp lands:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 17,
+              "rows": [
+                {
+                  "label": "carried through the lift",
+                  "value": 7,
+                  "note": "7 runs",
+                  "tone": "good",
+                  "strong": true
+                },
+                {
+                  "label": "missed, closed on nothing",
+                  "value": 6,
+                  "note": "6 runs",
+                  "tone": "bad"
+                },
+                {
+                  "label": "lifted, then stopped by a guard",
+                  "value": 2,
+                  "note": "36, 51",
+                  "tone": "warn"
+                },
+                {
+                  "label": "left the survey pose early",
+                  "value": 2,
+                  "note": "39, 46",
+                  "tone": "warn"
+                }
+              ]
+            },
+            "caption": "**Seven of seventeen live runs carried the cube.** Episodes 36 to 56, Nov 14 and 15, execute 30. Episode 40 was the first real high lift, the jaws rose about 105 mm."
+          },
+          {
+            "kind": "text",
+            "text": "The simulation drop with real-like servos is mostly a gripper release problem after the cube is already down. The live misses are not a training problem. Decision of Nov 17: fix the geometry between the real arm and the simulator first, then retrain with a slower gripper release, and spend no more data or training steps on this."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Cell (successes of 30)",
+              "Physics v2 ACT, exec 30",
+              "High-lift ACT, exec 30",
+              "Physics v2 ACT, exec 90",
+              "High-lift ACT, exec 90"
+            ],
+            "rows": [
+              [
+                "nominal",
+                "24",
+                "20",
+                "21",
+                "20"
+              ],
+              [
+                "servo",
+                "18",
+                "21",
+                "21",
+                "18"
+              ],
+              [
+                "servo + real-like",
+                "19",
+                "8",
+                "19",
+                "11"
+              ],
+              [
+                "servo + physics v2",
+                "11",
+                "5",
+                "8",
+                "8"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Physics v2 columns are the baseline, high-lift columns are the new policy."
+          },
+          {
+            "kind": "table",
+            "head": [
+              "Live outcome",
+              "Runs",
+              "Episodes"
+            ],
+            "rows": [
+              [
+                "carried through the lift",
+                "7",
+                "40, 42, 47, 50, 52, 54, 55"
+              ],
+              [
+                "missed (gripper closed on nothing)",
+                "6",
+                "43, 44, 45, 48, 53, 56"
+              ],
+              [
+                "grasped and lifted, then stopped by a guard",
+                "2",
+                "36 (wrist limit, 327 mm), 51 (height guard)"
+              ],
+              [
+                "left the survey pose early, stopped by a guard",
+                "2",
+                "39, 46 (cube at 321 mm or farther)"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Two more confirmed carries came on Nov 18 (episodes 57 and 58)."
+          }
+        ]
+      },
+      {
+        "name": "Why · gripper release",
+        "gist": "**The 8 of 30 is a gripper release problem, not a broken policy.** It picks the cube up as often as the old policy and loses the episode after the cube is down.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The 8 of 30 is a gripper release problem, not a broken policy.** With real-like servos it picks the cube up about as often as the physics v2 ACT. Most of the invalid episodes are safety frames at the gripper release. The new schedule opens the gripper faster than the old one, so the command gets ahead of the slow gripper. Think pressing the elevator button faster than the doors can move. The cube is already set down by then."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 30,
+              "rows": [
+                {
+                  "label": "physics v2 ACT, successes",
+                  "value": 19,
+                  "note": "",
+                  "tone": "grey"
+                },
+                {
+                  "label": "physics v2 ACT, pickups",
+                  "value": 21,
+                  "note": "",
+                  "tone": "grey"
+                },
+                {
+                  "label": "high-lift ACT, successes",
+                  "value": 8,
+                  "note": "",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "high-lift ACT, pickups",
+                  "value": 20,
+                  "note": "",
+                  "tone": "accent"
+                },
+                {
+                  "label": "high-lift ACT, without release frames",
+                  "value": 20,
+                  "note": "",
+                  "tone": "soft"
+                }
+              ]
+            },
+            "caption": "**Same pickups, fewer successes.** Servo scene with real-like servos, execute 30, episodes of 30. Without the release safety frames the high-lift ACT would score 20 of 30 against 19."
+          },
+          {
+            "kind": "text",
+            "text": "Live, the release frames did not abort any run. The real runner slows the command and continues."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Of the 22 invalid episodes in the real-like cell, 12 are safety frames at the gripper release (rows 407 to 419). The high-lift schedule opens the gripper in about 14 rows, the old one took about 18. Live runs had 1 to 6 rate-limited gripper frames each. Pickups per cell are in `high_lift_20261112/evals/*/result.json`."
+          }
+        ]
+      },
+      {
+        "name": "Why · near and far",
+        "gist": "**Near placements work, far ones do not.** At 320 mm or more from the base the run hits the wrist limit or leaves the survey pose early.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Near placements work, far ones do not.** When the cube sits 320 mm or more from the base, the run either hits the wrist limit or leaves the survey pose (the high viewing pose where it takes its first look) too early, and a guard stops it. When the grasp does land, the lift is real. In episode 40 the shoulder moved most of what was commanded and the jaws rose about 105 mm by FK (forward kinematics, the jaw position computed from the joint readings)."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Episode 40: the shoulder moved 16 of 18 commanded units. Episode 36 hit the wrist limit with the cube at 327 mm. Episodes 39 and 46 had the cube at 321 mm or farther."
+          }
+        ]
+      },
+      {
+        "name": "Why · the misses",
+        "gist": "**In the misses the policy commands a short stop.** The arm follows its commands. The real arm and the simulator disagree about where the cube is.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**In the misses the policy commands a short stop.** The jaws stop short of the cube and higher than in the grasps. The arm is within a few degrees of its command in both groups, so it is not the servos lagging. In simulation every episode that descends picks the cube up. And the cube's position estimated from the survey pose and from the reset pose disagree along the reach, in the same direction as the miss. Like a ruler with the zero mark in the wrong place: the measurement is precise and still lands short."
+          },
+          {
+            "kind": "table",
+            "head": [
+              "Measurement",
+              "Sim, descended",
+              "Live, grasped (9)",
+              "Live, missed (6)"
+            ],
+            "rows": [
+              [
+                "picked up",
+                "21 / 21 (real-like), 24 / 24 (servo)",
+                "9",
+                "0"
+              ],
+              [
+                "jaw height at row 240 by FK, mm (relative)",
+                "-",
+                "mean 6.5 (range -22..19)",
+                "mean 18.4 (12..25)"
+              ],
+              [
+                "commanded vs measured at row 240, worst joint, deg",
+                "-",
+                "<= 2.7",
+                "<= 1.9"
+              ],
+              [
+                "lift starts at the row-270 replan",
+                "0 of 45 (earliest row 293)",
+                "2 of 9",
+                "4 of 6"
+              ]
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The two cube estimates disagree by a median 22 mm along the reach, and the survey says nearer. The simulation column is the baseline. The grasped group is the 7 carries plus the 2 runs stopped after the lift. Frames at rows 90, 240 and 270 are in `notes/high_lift_live_grasp_frames_20261115.png`."
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "The simulation comparison is fair. The live sample is small, partly inferred, and the sources disagree on the tally.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "In simulation both policies ran on the same 10 held-out placements, with the same tool and the same four cells.",
+                "ok": true
+              },
+              {
+                "text": "Every count out of 30 is 10 placements run 3 times, so the real sample is 10. There is one training seed.",
+                "ok": false
+              },
+              {
+                "text": "Only episode 42 of the 7 carries was confirmed by eye. Episodes 50 and 52 are inferred from a gripper reading of 5.1 to 5.2.",
+                "ok": false
+              },
+              {
+                "text": "Fifteen grasp attempts is a small sample: 6 misses of 15 has an interval of about 16 to 68 %.",
+                "ok": false
+              },
+              {
+                "text": "The sources disagree on the live tally. The memory note counts 15 runs on Nov 15, the later Nov 17 notebook entry (used here) counts 17, and on Nov 18 the memory note says \"9 carries in 17 policy runs\" after adding episodes 57 and 58, which does not add up.",
+                "ok": false
+              },
+              {
+                "text": "The fine-tune crashed twice with a CUDA error, at step 2520 and about step 5000. The third run finished, and the cause was never found.",
+                "ok": false
+              },
+              {
+                "text": "The 22 mm disagreement between the two cube estimates was not checked in simulation.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "Count pickups as well as successes: the 8 of 30 hid a policy that grasps fine.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Count pickups as well as successes. The 8 of 30 looked like a broken policy. It was 12 episodes thrown out by a gripper release that ran faster than the old one, after the cube was already down. And the live misses point at the arm's geometry, not at the policy, so more data or more steps would not have fixed them."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Fix the geometry between the real arm and the simulator, retrain with a slower gripper release, and check that the policies use the camera at all.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Fix the real-versus-simulator geometry",
+                "why": "The two cube estimates disagree by a median 22 mm, in the direction of the misses. The plan is a board-pose camera check at the survey pose, with the disagreement under 5 mm."
+              },
+              {
+                "title": "Retrain with a slower gripper release",
+                "why": "The release frames cost 12 of 30 episodes in the real-like cell. The plan is a release over at least 20 rows. Experiment 51 builds its baseline this way, over 30 actions."
+              },
+              {
+                "title": "Do the policies use the camera at all?",
+                "why": "A policy that ignores the image would also stop short. Experiment 49 checks it."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "Everything finished. The fine-tune crashed twice on a CUDA error before a clean third run.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                          result\nhigh-lift teacher              ok       lift 100 mm, 9/10 clean, 27/30 real-like, 25/30 physics v2\ncapture 7200 placements        ok       physics v2, measured-servo scene\nACT fine-tune, 40,000 steps    trouble  two CUDA crashes, clean third run, held-out loss 2.9e-4\n8 simulation cells + report    ok       execute 30 and 90, four cells\nlive runs, episodes 36 to 56   ok       Nov 14 and 15, parked with torque off after each\nmiss analysis                  ok       Nov 17, decision: geometry first"
+          },
+          {
+            "kind": "text",
+            "text": "The only trouble was the fine-tune. It crashed twice with a CUDA error, and I re-queued it until a third run finished. I never found the cause."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Teacher checks on the 10 held-out poses: the old teacher scored 10/10 clean, 27/30 real-like and 25/30 physics v2."
+          },
+          {
+            "kind": "text",
+            "text": "Committed in `6694ebc` (high-lift teacher, queue) and `a9a76f5` (sim matrix, live runs 36 to 56, miss analysis). Analysed in the notebook entry of 2026-11-17. Missing: the simulation matrix file is not tracked in git, and there is no research-log entry."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/vision-rung-notebook.md",
+                "note": "entry \"High-lift ACT ... why half the grasps miss\": sim table, live tally, miss table"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/high_lift_20261112/matrix.json",
+                "note": "high-lift successes per cell"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/high_lift_20261112/evals/*/result.json",
+                "note": "pickups per cell (20 in real-like, execute 30)"
+              },
+              {
+                "path": "~/.claude/projects/-home-win10ubuntu-projects-SO-ARM-101/memory/high-lift-20261112.md",
+                "note": "why, teacher scores, release diagnosis, per-episode live log, episodes 57 and 58"
+              },
+              {
+                "path": "notes/high_lift_live_grasp_frames_20261115.png",
+                "note": "frames at rows 90 / 240 / 270"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/QUEUE_LOG.txt",
+                "note": "queue and the re-queue after the CUDA crashes"
+              },
+              {
+                "path": "simulation_code/queue_high_lift_20261112.sh",
+                "note": "the queue script"
+              },
+              {
+                "path": "commits 6694ebc · a9a76f5",
+                "note": "built and queued · results and analysis"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

@@ -294,5 +294,516 @@
         "note": "testbed · rounds 2 to 4 · results · two levels up"
       }
     ]
+  },
+  "post": {
+    "title": "54. Can RL learn pick-and-place from scratch in stages, and does the top stage inherit where the low ones work?",
+    "tldr": "A ladder of stages only chains under four conditions, and even then one good hand-shaped reward is cheaper. But the top stage inherits: with the low stages trained everywhere, the full task works in a half of the box it never trained in.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "I want RL to learn the task with no teacher to copy. A ladder of easier stages is the usual trick, but I didn't know what a ladder needs, or whether the top of it works wherever the bottom does.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "I want a policy (the network that chooses the actions) to learn pick-and-place by RL, reinforcement learning: trial and error from a reward, with no teacher to copy. From scratch, so the network starts random. The usual trick is a curriculum, or ladder: train easier stages first and build the full task on top. Experiment 53 found that skills stack and combine, but there the two skills did not need each other. Here each stage needs the one below it."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* a flat run with a success-only reward (1 when the task is done, nothing before) never learned the task in any seed, and stages trained in any order or mix barely moved it. What I didn't know was what a ladder needs before it chains, and whether a skill built on lower skills works wherever the lower ones work."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "A seed is one repeat of training with different random numbers. A shaped reward adds hand-written hints along the way."
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "In a toy world with no arm and no camera, I ran eight rounds of ladders, changing one thing per round. Then I trained the low stages on the whole box and the high stages on the left half only, and tested the full task on the right half.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "I used a toy world: a point gripper in a unit box moves a cube onto a target. No arm, no camera. The policy sees absolute positions, so going somewhere it never visited is something it must have learned. I ran eight rounds, and each round changed one thing after reading why the last one failed. I also traced one failing seed over its training episodes. Then the inheritance test: train the low stages (over, lift) on the whole box or on the left half only, train the high stages on the left half only, and test the full task on the right half."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if the stages chain, there is a ladder to test anything on. If the full task then works on the right half when only the low stages saw it, cheap low stages can be trained widely and the expensive top stage narrowly."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "World",
+                "tools/rg_toy.py: a point gripper in a unit box moves a cube onto a target"
+              ],
+              [
+                "Policy",
+                "2-layer network, sees absolute positions, starts random"
+              ],
+              [
+                "RL method",
+                "PPO"
+              ],
+              [
+                "Length",
+                "6 to 7 million steps per run"
+              ],
+              [
+                "Stages",
+                "over, lift, carry, place, full"
+              ],
+              [
+                "Seeds",
+                "5 per recipe, 10 in round 8"
+              ],
+              [
+                "Scoring",
+                "success rate on the full task (0 to 1), 1000 test episodes per cell with the mean action, averaged over seeds"
+              ],
+              [
+                "Also counted",
+                "how many seeds learned the task at all"
+              ],
+              [
+                "Inheritance",
+                "round 8 recipe, 10 seeds; low stages (over, lift) on the whole box or on L; carry, place, full on L in both"
+              ],
+              [
+                "Comparison",
+                "flat shaped RL trained on L only, 5 seeds"
+              ],
+              [
+                "Traced seed",
+                "one failing seed, followed over 2000 episodes"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "The stages: over is hovering low over the cube; lift; carry is holding the cube over the target; place starts holding the cube, puts it on the target and lets go; full is everything with a success-only reward. The policy is not told which stage it is in. Replay means old stages keep being practised while a new one is learned. L is the left half of the box and R the right half."
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "The ladder only chains under four conditions and still loses to one shaped reward. But the full task picks up in a half of the box it never trained in, as long as the low stages were trained there.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The ladder is not the win. Inheritance is:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 1,
+              "rows": [
+                {
+                  "label": "low stages everywhere",
+                  "value": 0.96,
+                  "note": "10 seeds",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "only 'over' everywhere",
+                  "value": 0.84,
+                  "note": "two levels up",
+                  "tone": "blue"
+                },
+                {
+                  "label": "flat shaped RL on L only",
+                  "value": 0.41,
+                  "note": "5 seeds",
+                  "tone": "grey"
+                },
+                {
+                  "label": "low stages on L only",
+                  "value": 0.35,
+                  "note": "10 seeds",
+                  "tone": "grey"
+                }
+              ]
+            },
+            "caption": "**The full task picks up in R, where it never trained, when the low stages were trained there.** Success rate picking in R and placing in L. The high stages trained on L in every row."
+          },
+          {
+            "kind": "text",
+            "text": "So in this toy a ladder is not the way to make from-scratch RL work: one good shaped reward is cheaper and more reliable. A ladder is worth it for one thing only. The expensive top stage can be trained narrowly if the cheap stages below it were trained widely. For the arm that means reach, descend and grasp over the whole workspace, the costly high stages narrowly, then test whether they inherit. Whether it holds in the arm simulator is still unknown, and experiment 55 is the first try."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Full task tested on",
+              "Low stages everywhere",
+              "Only 'over' everywhere",
+              "Low stages on L only",
+              "Flat shaped RL on L only"
+            ],
+            "rows": [
+              [
+                "L (trained)",
+                "1.00",
+                "",
+                "0.97",
+                "1.00"
+              ],
+              [
+                "pick in R, place in L",
+                "0.96",
+                "0.84",
+                "0.35",
+                "0.41"
+              ],
+              [
+                "pick in L, place in R",
+                "0.82",
+                "0.71",
+                "0.25",
+                "0.44"
+              ],
+              [
+                "both in R",
+                "0.78",
+                "0.75",
+                "0.48",
+                "0.52"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Means over the seeds that learned the full task on L. The flat shaped column is the comparison."
+          }
+        ]
+      },
+      {
+        "name": "Why · four conditions",
+        "gist": "**A ladder needs four things before it chains.** Stages that are prefixes of the task, a stage for every new step, outputs that stay adjustable, and success-only replay. Even then flat shaped RL is better.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**A ladder needs four things before it chains.** First, every stage must be a prefix of the final task, the same task cut off early, or the stages contradict each other. Second, every new step needs its own stage, started where the last one ends. Think stairs: each step has to start where the one below stops. Third, a finished skill must stay adjustable. Fourth, old stages are replayed with the success-only reward, not the shaped one. Even with all four, flat shaped RL learns more reliably and in fewer steps."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 1,
+              "rows": [
+                {
+                  "label": "flat, shaped, bounded mean",
+                  "value": 1.0,
+                  "note": "round 4, 5 of 5 seeds",
+                  "tone": "grey"
+                },
+                {
+                  "label": "flat, hand-shaped reward",
+                  "value": 0.84,
+                  "note": "round 1, 3 of 5 seeds",
+                  "tone": "grey"
+                },
+                {
+                  "label": "flat, success-only reward",
+                  "value": 0.0,
+                  "note": "round 1, 0 of 5 seeds",
+                  "tone": "grey"
+                },
+                {
+                  "label": "prefix stages, then success-only",
+                  "value": 0.0,
+                  "note": "round 2, 0 of 5 seeds",
+                  "tone": "soft"
+                },
+                {
+                  "label": "ladder with all four conditions",
+                  "value": 0.59,
+                  "note": "round 8, 5 of 10 seeds",
+                  "tone": "accent",
+                  "strong": true
+                }
+              ]
+            },
+            "caption": "**The best ladder still loses to one shaped reward.** Success rate on the full task over the whole box. Flat shaped RL gets 5 of 5 seeds in about 3 M steps; the best ladder gets 5 of 10 in 5 to 7 M."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Round",
+              "Recipe",
+              "Full task, whole box",
+              "Seeds that learned it"
+            ],
+            "rows": [
+              [
+                "1",
+                "flat, success-only reward",
+                "0.00",
+                "0 of 5"
+              ],
+              [
+                "1",
+                "flat, hand-shaped reward",
+                "0.84",
+                "3 of 5"
+              ],
+              [
+                "1",
+                "stages reach / lift / place, any order or mix",
+                "0.00 to 0.17",
+                ""
+              ],
+              [
+                "2",
+                "prefix stages (over, lift, carry), then success-only",
+                "0.00",
+                "0 of 5"
+              ],
+              [
+                "3",
+                "prefix stages, then the shaped full task",
+                "0.00",
+                ""
+              ],
+              [
+                "4",
+                "flat shaped, bounded action mean (tanh)",
+                "1.00",
+                "5 of 5"
+              ],
+              [
+                "4",
+                "staged, bounded action mean",
+                "",
+                "1 of 5"
+              ],
+              [
+                "5",
+                "+ place as its own stage",
+                "",
+                "replay 0 of 5, no replay 2 of 5"
+              ],
+              [
+                "6",
+                "+ advantages normalised per task",
+                "",
+                "1 of 5"
+              ],
+              [
+                "7",
+                "+ L2 0.01 on the value before the tanh",
+                "",
+                "no replay 4 of 5, replay 0 of 5"
+              ],
+              [
+                "8",
+                "+ old stages replayed success-only",
+                "0.59",
+                "5 of 10"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Flat and bounded rows are the baselines. In rounds 2 and 3 the stages themselves learned (1.00 / 1.00 / 1.00 when mixed) but never chained into the full task."
+          }
+        ]
+      },
+      {
+        "name": "Why · the stuck gripper",
+        "gist": "**One failing seed did everything except let go.** Its gripper output was stuck at fully closed, because closed had been right in every earlier stage.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**One failing seed did everything except let go.** I traced it and it carried the cube to the target in every episode, then never opened. Its gripper output was stuck at 1.00, fully closed. Closed had been the right answer in every earlier stage, so that output saturated: pushed so far to one end that the policy could no longer move it. Like a dial turned past its stop. A bounded output plus a small penalty fixed it, and this one trace explained five rounds of failures."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Bounded output means the action mean goes through a tanh, so it cannot grow without limit. The small penalty is an L2 of 0.01 on the value before the tanh. The trace covers 2000 episodes."
+          }
+        ]
+      },
+      {
+        "name": "Why · inheritance",
+        "gist": "**The top stage inherits the reach of the stages below it, even two levels up.** Placing into R was never trained at all and still works far more often when the low stages saw R.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The top stage inherits the reach of the stages below it.** The full task never saw a cube in R, and it still picks there nearly every time when the low stages trained there. It goes further than picking: placing into R was never trained at all and still rises a lot. And it carries two levels up. With only the lowest stage trained everywhere the full task still picks in R, and lift alone works in R without being trained there. Each level in between costs a little."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 1,
+              "rows": [
+                {
+                  "label": "low stages everywhere",
+                  "value": 0.82,
+                  "note": "",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "only 'over' everywhere",
+                  "value": 0.71,
+                  "note": "",
+                  "tone": "blue"
+                },
+                {
+                  "label": "flat shaped RL on L only",
+                  "value": 0.44,
+                  "note": "",
+                  "tone": "grey"
+                },
+                {
+                  "label": "low stages on L only",
+                  "value": 0.25,
+                  "note": "",
+                  "tone": "grey"
+                }
+              ]
+            },
+            "caption": "**Placing into R, which no stage ever trained, goes from 0.25 to 0.82.** Success rate picking in L and placing in R. Lift alone works in R at 0.93 with only 'over' trained there."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The flat shaped policy on L is as good on L (1.00) as the ladders, so the gap in R is not a weaker policy. Two levels up means only 'over' was trained on the whole box; lift, carry, place and full were all trained on L."
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "Every cell is a thousand test episodes, and the comparison policy is as good where it trained. But only the seeds that learned are averaged, the toy has no arm, and nothing was registered before the runs.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "Every cell is 1000 test episodes with the mean action, and round 8 has 10 seeds per column.",
+                "ok": true
+              },
+              {
+                "text": "The flat shaped policy on L scores as well on L (1.00) as the ladders, so the gap in R is not a weaker policy.",
+                "ok": true
+              },
+              {
+                "text": "The inheritance table only averages the seeds that learned the full task on L (9 of 10 per staged column). The one seed per column that never learned it (0.01 to 0.17 on L) is left out, and the all-seed means in report_all.txt are lower (for example 0.86 for pick in R, place in L).",
+                "ok": false
+              },
+              {
+                "text": "Staged recipes are bimodal: a seed learns the task fully or not at all, and most rows have only 5 seeds.",
+                "ok": false
+              },
+              {
+                "text": "I found the four conditions one after another on the same toy. Each fix was tested, not each combination.",
+                "ok": false
+              },
+              {
+                "text": "The toy is a point mass with exact positions, with no arm and no camera. Inheritance has not been shown in the arm simulator.",
+                "ok": false
+              },
+              {
+                "text": "I didn't write down a prediction or a pass bar before these runs.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "Trace one failing seed before you change the recipe again.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Trace one failing seed before you change the recipe again. Here one trace explained five rounds of failures: the policy did everything except let go, because \"gripper closed\" had been right in every earlier stage and that output had saturated."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Run the inheritance test in the arm simulator, and build arm ladders with the four conditions.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Run the inheritance test in the arm simulator",
+                "why": "The toy result has not been reproduced there. The first arm attempt, experiment 55, was not readable."
+              },
+              {
+                "title": "Build arm ladders as prefixes, with unsaturated outputs and success-only replay",
+                "why": "These are the four conditions, carried over as a recipe."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "All eight rounds finished overnight on Nov 22. Nothing broke.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage           result   note\nround 1         ok       flat and staged baselines; stages contradicted each other\nrounds 2 to 3   ok       prefix stages; stages learned but never chained\nround 4         ok       bounded action mean; flat shaped RL reliable (5 of 5)\nrounds 5 to 7   ok       place as its own stage, per-task advantages, L2 on pre-tanh value\nround 8         ok       success-only replay, 10 seeds; inheritance tables, two levels up"
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Committed in `d9e5a0e` (testbed), `8e03fd3` (rounds 2 to 4), `fe57aa4` (results), `5f0bbe8` (two levels up). Written up in `notes/rg-toy-20261122.md`. Missing: a research-log entry."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/rg-toy-20261122.md",
+                "note": "the write-up; every number here comes from it"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/rg_toy_20261122/report_all.txt",
+                "note": "all-seed means per recipe (checked against the note)"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/rg_toy_20261122/results.json",
+                "note": "per-seed results"
+              },
+              {
+                "path": "tools/rg_toy.py",
+                "note": "the toy world and the experiments e1 to e10"
+              },
+              {
+                "path": "memory/overnight-rg-vla-20261122.md",
+                "note": "project memory note for the night"
+              },
+              {
+                "path": "commits d9e5a0e · 8e03fd3 · fe57aa4 · 5f0bbe8",
+                "note": "testbed · rounds 2 to 4 · results · two levels up"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

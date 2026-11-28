@@ -304,5 +304,437 @@
         "note": "the Problem paragraph describes this period"
       }
     ]
+  },
+  "post": {
+    "title": "0. Can real hand-guided demos plus RL in sim teach the arm to pick up the cube?",
+    "tldr": "No. Nothing I trained before the August rebuild picked up the cube, on the real arm or in sim. The reason only showed up in experiment 01: the sim made the grasp impossible.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "I had 100 real demonstrations and a simulator, and no policy that could pick up the cube.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Before the August rebuild the plan was simple. Record demonstrations on the real arm, copy them with ACT (Action Chunking with Transformers, a policy that predicts a chunk of future motor commands in one go), then use RL in the simulator to finish the job. A policy is just the network that turns what the robot senses into motor commands. I recorded the demos in January by moving the arm by hand with its motors off. This entry sums up the months before the research log starts, from the notes I kept at the time."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* the first ACT policy barely moved on the real arm and drifted downward. What I didn't know was whether the demos, the training or the sim was at fault."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Demonstrations",
+                "100 episodes, 41,631 frames, 30 frames per second, one wrist camera"
+              ],
+              [
+                "Recorded",
+                "January 2026, arm moved by hand with torque off, gripper from the keyboard"
+              ],
+              [
+                "Action label",
+                "the recorded action equals the measured joint position in the same frame"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "I trained ACT on the real demos and watched it drive, then ran PPO on top of it in MuJoCo and compared checkpoints.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Two steps. First imitation learning: train ACT to copy the recorded demos, then watch it on the real arm and in the MuJoCo viewer. I changed the chunk length and added an action lead, which basically makes the first target a pose a few frames ahead, since the same-frame target is just the current pose. Second, RL: PPO (the RL method used) on top of ACT in MuJoCo, rewarding contact, grasp and lift."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if copying the demos works, no simulator is needed. If the copy gets near the cube, RL might teach the rest."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Training script",
+                "simulation_code/train_act_on_data.py"
+              ],
+              [
+                "Chunk length",
+                "100 commands for the first finished run, then 30"
+              ],
+              [
+                "Action lead",
+                "1, 3 (the default) and 5 frames, July 9"
+              ],
+              [
+                "RL",
+                "PPO on top of ACT in MuJoCo, from June 22"
+              ],
+              [
+                "RL sweep",
+                "41 runs in the June 26 overnight note, varying learning rate, reward weights and lift thresholds"
+              ],
+              [
+                "How it was judged",
+                "by eye on the real arm and in the viewer; RL checkpoints over 5 or 20 evaluation episodes"
+              ],
+              [
+                "Strict grasp",
+                "both jaw pads flat on opposite faces of the cube"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "Nothing passed. ACT never touched the cube, and RL gave rare lifts of about a centimetre in training that evaluation could not repeat.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "No policy picked up the cube. ACT barely moved on the real arm, and in sim every version pushed into the ground near the cube without touching it. RL on top gave rare small lifts in training and no policy that passed an evaluation. That is what pushed me to rebuild from a small trusted skeleton and first prove the task can be solved at all, which is experiment 01. The 100 real episodes have not been used since."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Run (date)",
+              "Chunk",
+              "Steps",
+              "Final loss",
+              "What it did"
+            ],
+            "rows": [
+              [
+                "act_so101_physical (Jun 20), the earlier run",
+                "100",
+                "6505",
+                "not given",
+                "Real arm: barely moved and drifted downward"
+              ],
+              [
+                "corrected, batch 32 (Jun 21)",
+                "30",
+                "26020",
+                "about 0.048",
+                "Better approach and gripper timing, by eye"
+              ],
+              [
+                "lead-1 (Jul 9)",
+                "30",
+                "26020",
+                "about 0.048",
+                "Sim: pushes into the ground near the cube, slowly"
+              ],
+              [
+                "lead-3 (Jul 9), the default",
+                "30",
+                "26020",
+                "about 0.048",
+                "Sim: same ground push, more stutter"
+              ],
+              [
+                "lead-5 (Jul 9)",
+                "30",
+                "26020",
+                "about 0.050",
+                "Sim: same ground push, faster"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "The first row is the earlier run the others are compared against. There is no outside baseline."
+          }
+        ]
+      },
+      {
+        "name": "Why · same loss, same miss",
+        "gist": "**Every ACT setting reached the same loss and made the same mistake.** The gripper pushed into the ground just before and to the right of the cube.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Every ACT setting reached the same loss and made the same mistake.** Chunk length and action lead changed how it moved: slower, more stutter, faster. They never changed where it went. The gripper pushed into the ground a little before and to the right of the cube without touching it. So the loss could not tell a better policy from a worse one. Three report cards with the same grade, three different kids."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Loss is about 0.048 for the corrected run and leads 1 and 3, about 0.050 for lead 5. Files: `notes/train-act-on-data-history.md`."
+          }
+        ]
+      },
+      {
+        "name": "Why · coordinate bug",
+        "gist": "**A coordinate bug was clipping almost every command, but fixing it did not help.** The policy still picked up nothing.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**A coordinate bug was clipping almost every command, but fixing it did not help.** On July 10 I found that ACT's motor-range numbers were being fed to the simulator as if they were joint angles in radians, so the commands got clipped at the joint limits. I added an explicit adapter between the two coordinate systems and compared the lead-3 policy with and without it on the same three fixed-cube episodes. The clipping went away. The pickups did not show up."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 450,
+              "rows": [
+                {
+                  "label": "before the adapter",
+                  "value": 435,
+                  "note": "3 episodes",
+                  "tone": "grey"
+                },
+                {
+                  "label": "with the adapter",
+                  "value": 0,
+                  "note": "0/3 pickups",
+                  "tone": "accent",
+                  "strong": true
+                }
+              ]
+            },
+            "caption": "**The fix removed the clipping.** Steps with a clipped joint, out of 450, for the lead-3 ACT in sim."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Lead-3 ACT in the sim",
+              "Steps with a clipped joint",
+              "Mean return",
+              "Mean final distance to cube",
+              "Pickups"
+            ],
+            "rows": [
+              [
+                "before the adapter",
+                "435/450",
+                "-54.909",
+                "0.1823 m",
+                "not given"
+              ],
+              [
+                "with the adapter",
+                "0/450",
+                "-24.906",
+                "0.1452 m",
+                "0/3"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "File: `notes/act-training.md`."
+          }
+        ]
+      },
+      {
+        "name": "Why · RL lifts vanish",
+        "gist": "**RL lifts showed up in training and vanished in evaluation.** More PPO erased them even at a tiny learning rate.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**RL lifts showed up in training and vanished in evaluation.** A few training updates lifted the cube about a centimetre. When I evaluated those checkpoints, the lift was gone or close to it. Continuing PPO erased the behaviour even at an actor learning rate of 1e-8. Like a lucky free throw you can't repeat when someone is watching. The August preflight later showed why: 12,000-episode runs had zero strict grasps."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Checkpoint",
+              "Evaluation",
+              "Successes",
+              "Mean height gain",
+              "Note"
+            ],
+            "rows": [
+              [
+                "R28 ep0279 (best by eye)",
+                "5 episodes",
+                "success_rate=0",
+                "0.0050m",
+                "mean_grasp_count=23.4"
+              ],
+              [
+                "R28 ep0274",
+                "5 episodes",
+                "none reported",
+                "0.0049m",
+                "one episode reached 0.0095m"
+              ],
+              [
+                "R39 ep0298",
+                "20 episodes",
+                "lifted in 1/20",
+                "not given",
+                "poor contact and grasp quality"
+              ],
+              [
+                "R35 ep0369",
+                "5 episodes",
+                "lift not reproduced",
+                "0.0020m",
+                "had a training lift of 0.00967m"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "The biggest training lift in the notes is 0.01227m at update 276 of run R28. There is no baseline row: these are RL checkpoints compared with each other. Files: `notes/6-26-overnight-autoresearch.md`, `notes/privileged-controller-preflight-findings.md`."
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "The dataset facts and the coordinate comparison are solid. Most of the rest is what I saw by eye, on a simulator later found broken.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "The dataset facts (100 episodes, 41,631 frames, 30 FPS, action equals state) are a recorded preflight check in the training history note.",
+                "ok": true
+              },
+              {
+                "text": "The coordinate comparison used the same policy and the same three fixed-cube episodes before and after the fix.",
+                "ok": true
+              },
+              {
+                "text": "Most of the evidence is what I saw in a viewer or on the arm. The real-arm result is one sentence in a table, with no logged numbers.",
+                "ok": false
+              },
+              {
+                "text": "The RL grasp counts came from the old, looser grasp detector. Under the strict detector no grasp ever fired (experiment 01).",
+                "ok": false
+              },
+              {
+                "text": "The record says \"7 months of RL\", from the rebuild plan and log entry 01. The RL notes in the repo start on June 22 and the data was recorded in January, so the seven months likely covers the whole pre-rebuild period, not RL alone.",
+                "ok": false
+              },
+              {
+                "text": "The recording dates disagree: the memory note says January 23 to 24, the system paper says 2026-01-23 to 01-25.",
+                "ok": false
+              },
+              {
+                "text": "Every sim result here ran on a simulator that made the grasp physically impossible (experiment 01), and on a joint map later found to be wrong (September).",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "Judge a policy by controlled rollouts, and prove the task is solvable before reading anything into a learning result.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "By the end of July I had lots of policies, reward versions and coordinate paths, and no way to tell whether learning or the simulator was at fault. The same loss came with three different behaviours, and RL training rows showed lifts that evaluation could not repeat. Judge a policy by controlled rollouts, and prove the task is solvable before reading anything into a learning result."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "First prove the task with a script that cheats. Later, maybe revisit the real data with proper action labels.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Can a script that cheats pick up the cube? (experiment 01)",
+                "why": "If a controller that reads the cube's true position cannot pick it up, no policy could have."
+              },
+              {
+                "title": "Does real-data ACT work with proper action labels?",
+                "why": "The memory note suggests re-recording with a leader arm or relabelling actions, since the recorded action is the measured pose. This is an untested idea."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "All five stages ran between January and July. One ACT run ran out of GPU memory, and nothing passed an evaluation.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                          result\nrecord 100 real episodes       ok       Jan 2026, by hand, torque off\nACT on the real data           trouble  Jun 19-21, batch 64 out of memory, batch 32 ok\nPPO on ACT in the simulator    ok       from Jun 22, 41 runs, no eval success\naction-lead sweep              ok       Jul 9, leads 1, 3, 5, same ground push\ncoordinate fix                 ok       Jul 10, clipping 435/450 to 0/450, 0/3"
+          },
+          {
+            "kind": "text",
+            "text": "One ACT run failed at once with CUDA out of memory at batch 64, and the batch 32 run completed. Everything else ran. It just never worked."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "command",
+            "text": "python3 train_act_on_data.py --profile corrected-act --num-workers 0"
+          },
+          {
+            "kind": "text",
+            "text": "Runs: [ACT, first finished run (100/100 chunks)](https://wandb.ai/7adamyasingh-rutgers-university/lerobot/runs/76pa7tet), [ACT lead-3, the default pretrain](https://wandb.ai/7adamyasingh-rutgers-university/lerobot/runs/sl2zf3jl), [overnight PPO, run 1](https://wandb.ai/7adamyasingh-rutgers-university/act-so101-sim-ppo/runs/d2ej7q0a)."
+          },
+          {
+            "kind": "text",
+            "text": "Notes committed at the time: `537b600` (Jun 22), `c4df029` (Jun 26), `6ab43d8` and `a0c9dc6` (Jul 9), `2be8c62` (Aug 1). Missing: a research-log entry, since the log starts at experiment 01."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/train-act-on-data-history.md",
+                "note": "ACT run table, dataset facts, lessons"
+              },
+              {
+                "path": "notes/act-training.md",
+                "note": "coordinate fix numbers, PPO sweep summary, physical inference script"
+              },
+              {
+                "path": "notes/6-26-overnight-autoresearch.md",
+                "note": "41 PPO runs, best-snapshot comparison, handoff status"
+              },
+              {
+                "path": "notes/karpathy-style-rebuild-plan.md",
+                "note": "why a rebuild; \"seven months of RL\""
+              },
+              {
+                "path": "notes/privileged-controller-preflight-findings.md",
+                "note": "12,000-episode runs with zero strict grasps"
+              },
+              {
+                "path": "notes/system-paper.html",
+                "note": "the 100 real episodes: dates, format, not used since August"
+              },
+              {
+                "path": "~/.claude/projects/-home-win10ubuntu-projects-SO-ARM-101/memory/real-teleop-dataset.md",
+                "note": "memory note on the real dataset"
+              },
+              {
+                "path": "notes/research-log/01-privileged-preflight.md",
+                "note": "the Problem paragraph describes this period"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

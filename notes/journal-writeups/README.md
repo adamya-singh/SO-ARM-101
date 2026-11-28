@@ -79,7 +79,7 @@ A block is one of:
 | `kind` | Fields |
 |---|---|
 | `text` | `text` (1200), markdown: bold, italic, code, links |
-| `listing` | `text` (2400), fixed-width lines such as the queue's jobs; the words `ok` and `failed` are coloured |
+| `listing` | `text` (2400), fixed-width lines such as the queue's jobs, one per stage: name, result, note. The result words are coloured: `ok`, `failed` (it did not finish), `trouble` (it finished after something went wrong), `running`, `waiting` |
 | `table` | `head` (up to 8 cells; empty strings for no heading), `rows` (up to 24, each as wide as `head`) |
 | `figure` | `figure`, `caption` (500, markdown; start with the claim in bold) |
 | `command` | `text` (600), shown with a copy button |

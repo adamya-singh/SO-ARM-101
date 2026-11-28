@@ -357,5 +357,623 @@
         "note": "built · sweep · notes"
       }
     ]
+  },
+  "post": {
+    "title": "51. Do joint-zero errors in training, or the last three commands as input, make the policy more robust?",
+    "tldr": "No. Neither change beat a tuned baseline in the cell chosen to test it, and two seeds could not separate them anyway. What came out of it is a much better baseline: with a slower gripper release, successes with real-like servos went from 8 to 17 and 18 of 30.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "Two worries from the real arm: its joint zeros are set by eye, and its servos are softer than the policy can tell from one frame. I had a training fix for each.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The policy here is ACT. It reads a wrist-camera frame and the joint angles (the state) and outputs the next 90 joint commands, replanning every 30. Two things on the real arm worried me. First, the joint zeros (the reading each joint reports at its reference angle) were set by eye, so every reading is off by a few degrees. Second, a policy trained on servos of random strength cannot tell a soft servo from a stiff one from a single frame."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* with the zeros off, the modelled jaw height is 10 to 35 mm wrong at some poses. And nothing in the state says how strong the servos are. What I didn't know was whether a change to training would fix either one."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The two fixes. Offsets: give each training episode a random zero error, so the policy learns to take the cube's position from the image and not from the joint readings. Previous commands: add the last 3 commands to the state. Compared with where the joints are now, they show how far the servos lag. Physics v2 is the training data where each servo's strength is drawn at random."
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "I tuned a baseline first, then trained the two changes alone and together, two seeds each, and read them with rules I wrote down beforehand.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "A gain over a badly set baseline means nothing, so the baseline came first. I took the high-lift recipe of experiment 48, fixed its known defect (the gripper now opens more slowly), and ran a two-stage hyperparameter sweep. Then I trained a 2 x 2: base, previous commands, offsets, and both, two seeds each. Every arm (one variant of the recipe) uses the same placements and physics draws. I scored them in four servo settings and fixed in advance which cell answers which question."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if offsets help, the offset arm beats the baseline with joint-zero errors in the test. If previous commands help, that arm beats the baseline under random servo physics. If neither wins, the changes do not earn their place."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Base recipe",
+                "high-lift ACT (experiment 48), gripper opens over 30 actions instead of 18"
+              ],
+              [
+                "Offsets",
+                "random zero error per episode, plus or minus 3 degrees on each of the five arm joints"
+              ],
+              [
+                "Previous commands",
+                "last 3 commands added to the state"
+              ],
+              [
+                "Sweep stage 1",
+                "8 settings of learning rate, backbone learning rate, KL weight; 15,000 steps, seed 202"
+              ],
+              [
+                "Sweep stage 2",
+                "stage-1 winner and current settings, 40,000 steps; lower held-out loss wins"
+              ],
+              [
+                "2 x 2",
+                "base, prev, off, offprev; seeds 202 and 101; 40,000 steps"
+              ],
+              [
+                "Test",
+                "10 held-out placements x 3 repeats per seed, execute 30"
+              ],
+              [
+                "Cells",
+                "servo, real-like, real-like + offsets, physics v2"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Held-out loss is the prediction error on placements the policy never trained on, measured at chunk start 90. Real-like imitates the real arm's soft servos. Real-like + offsets adds the joint-zero errors."
+          }
+        ]
+      },
+      {
+        "name": "Predictions",
+        "gist": "I wrote three reading rules before any ablation ran. Neither change passed its test. The baseline passed its sanity check.",
+        "story": [
+          {
+            "kind": "predictions",
+            "items": [
+              {
+                "text": "Offsets help if the offset arm beats the baseline with real-like servos and joint-zero errors, without losing with real-like servos alone.",
+                "result": "failed"
+              },
+              {
+                "text": "Previous commands help if that arm beats the baseline under physics v2, the cell where knowing the servo matters.",
+                "result": "failed"
+              },
+              {
+                "text": "The baseline is sound if its successes with real-like servos are close to its pickups, which means the gripper release defect is gone.",
+                "result": "held"
+              }
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The three rules are written in `notes/offset-prevcmd-20261118.md`. The verdicts apply them to matrix.json and the per-cell result files."
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "Neither change beat the baseline in the cell chosen to test it. Both together are level with it. The real win is the tuned baseline itself.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Summed over both seeds, the two changes lose to the baseline in their own test cells:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 60,
+              "rows": [
+                {
+                  "label": "base, real-like + offsets",
+                  "value": 34,
+                  "note": "2 seeds",
+                  "tone": "grey"
+                },
+                {
+                  "label": "off, real-like + offsets",
+                  "value": 30,
+                  "note": "2 seeds",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "offprev, real-like + offsets",
+                  "value": 34,
+                  "note": "2 seeds",
+                  "tone": "soft"
+                },
+                {
+                  "label": "base, physics v2",
+                  "value": 30,
+                  "note": "2 seeds",
+                  "tone": "grey"
+                },
+                {
+                  "label": "prev, physics v2",
+                  "value": 27,
+                  "note": "2 seeds",
+                  "tone": "blue",
+                  "strong": true
+                },
+                {
+                  "label": "offprev, physics v2",
+                  "value": 32,
+                  "note": "2 seeds",
+                  "tone": "soft"
+                }
+              ]
+            },
+            "caption": "**Neither change wins its own test.** Successes of 60 (two seeds of 30). Offsets are tested with real-like servos plus joint-zero errors, previous commands under physics v2."
+          },
+          {
+            "kind": "text",
+            "text": "The sweep kept the current settings. What the experiment did deliver is the baseline: with the slower gripper release, successes with real-like servos went from 8 of 30 to 17 and 18 of 30. Its data and scene were reused for the VLA fine-tunes of Nov 22."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Arm",
+              "Held-out loss",
+              "servo",
+              "real-like",
+              "real-like + offsets",
+              "physics v2"
+            ],
+            "rows": [
+              [
+                "base",
+                "3.39e-4 / 3.24e-4",
+                "21 / 24 (24 / 27)",
+                "17 / 18 (18 / 18)",
+                "15 / 19 (17 / 20)",
+                "14 / 16 (18 / 18)"
+              ],
+              [
+                "prev",
+                "2.61e-4 / 2.45e-4",
+                "24 / 21 (24 / 24)",
+                "13 / 17 (19 / 22)",
+                "14 / 19 (19 / 23)",
+                "14 / 13 (16 / 16)"
+              ],
+              [
+                "off",
+                "3.59e-4 / 2.84e-4",
+                "16 / 21 (22 / 27)",
+                "15 / 19 (17 / 21)",
+                "14 / 16 (17 / 18)",
+                "13 / 10 (14 / 15)"
+              ],
+              [
+                "offprev",
+                "2.60e-4 / 2.35e-4",
+                "21 / 18 (21 / 21)",
+                "15 / 13 (20 / 18)",
+                "18 / 16 (21 / 20)",
+                "15 / 17 (17 / 19)"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Each cell is successes for seed 202 / seed 101, pickups in brackets, out of 30. Base is the baseline. Previous commands lower the held-out loss on both seeds, and that did not turn into more successes."
+          }
+        ]
+      },
+      {
+        "name": "Why · little headroom",
+        "gist": "**The offsets had little to win back.** A policy that never saw joint-zero errors lost about one pickup in 30 to them.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The offsets had little to win back.** Before the 2 x 2, I ran the old high-lift ACT, which never trained with offsets, with and without joint-zero errors. It lost about one pickup and its sideways miss grew a little. The scripted teacher did not notice them at all. You can't win back much from a handicap that barely hurts."
+          },
+          {
+            "kind": "table",
+            "head": [
+              "High-lift ACT, execute 30",
+              "Successes",
+              "Pickups",
+              "Lateral median"
+            ],
+            "rows": [
+              [
+                "real-like",
+                "8/30",
+                "20",
+                "7.8 mm"
+              ],
+              [
+                "real-like + offsets",
+                "7/30",
+                "19",
+                "9.4 mm"
+              ]
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The teacher scores 27/30 with and without the offsets. Lateral median is the sideways jaw-to-cube distance in mm before closing. This reference evaluation is the only part used from the withdrawn first queue."
+          }
+        ]
+      },
+      {
+        "name": "Why · tuned baseline",
+        "gist": "**The sweep's winner looked best early and fell apart when trained longer.** So the current settings stayed.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The sweep's winner looked best early and fell apart when trained longer.** At 15,000 steps it had the lowest held-out loss. At 40,000 steps its loss blew up and it scored zero. The current settings at 40,000 steps had the lower loss, so they became the baseline. Like a sprinter who leads the first lap of a marathon."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "sweep run (lr, backbone lr, KL)",
+              "log": true,
+              "bars": [
+                {
+                  "label": "winner, 15k",
+                  "value": 0.00038,
+                  "tone": "accent",
+                  "top": "24/30"
+                },
+                {
+                  "label": "current, 15k",
+                  "value": 0.00051,
+                  "tone": "grey",
+                  "top": "21/30"
+                },
+                {
+                  "label": "current, 40k",
+                  "value": 0.00034,
+                  "tone": "grey",
+                  "top": "21/30"
+                },
+                {
+                  "label": "winner, 40k",
+                  "value": 0.17,
+                  "tone": "bad",
+                  "top": "0/30"
+                }
+              ],
+              "marks": []
+            },
+            "caption": "**Held-out loss at chunk start 90, log scale, with successes above each bar.** Winner is (3e-4, 1e-4, 10), current is (1e-4, 1e-5, 10). The current settings at 40,000 steps are the baseline for seed 202."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Run (lr, backbone lr, KL)",
+              "Steps",
+              "Held-out loss, start 90",
+              "Successes",
+              "Pickups",
+              "Lateral median"
+            ],
+            "rows": [
+              [
+                "stage 1 winner (3e-4, 1e-4, 10)",
+                "15,000",
+                "3.8e-4",
+                "24/30",
+                "27",
+                "4.6 mm"
+              ],
+              [
+                "stage 1, current (1e-4, 1e-5, 10)",
+                "15,000",
+                "5.1e-4",
+                "21/30",
+                "21",
+                "7.2 mm"
+              ],
+              [
+                "stage 2, current (1e-4, 1e-5, 10)",
+                "40,000",
+                "3.4e-4",
+                "21/30",
+                "24",
+                "5.6 mm"
+              ],
+              [
+                "stage 2, winner (3e-4, 1e-4, 10)",
+                "40,000",
+                "0.17",
+                "0/30",
+                "0",
+                "136 mm"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Two stage-1 settings scored 27 of 30 at 15,000 steps. The selection rule was held-out loss, not successes. The owner asked for the baseline to be tuned before the two changes were compared with it."
+          }
+        ]
+      },
+      {
+        "name": "Why · two seeds",
+        "gist": "**Two seeds cannot separate these arms.** The baseline's own seeds differ by about as much as the gaps between arms.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Two seeds cannot separate these arms.** The baseline's two seeds differ by a few successes depending on the cell. The gaps in the two test cells are about that size. On top of that, the same checkpoint scored differently in two evaluations of the same cell, by as much as the gaps. It is like weighing two apples on a scale that jumps by more than their difference."
+          },
+          {
+            "kind": "table",
+            "head": [
+              "Run (same cell both times)",
+              "First evaluation",
+              "Second evaluation"
+            ],
+            "rows": [
+              [
+                "base seed 101",
+                "21/30",
+                "24/30"
+              ],
+              [
+                "prev seed 101",
+                "24/30",
+                "21/30"
+              ],
+              [
+                "off seed 202",
+                "15/30",
+                "16/30"
+              ]
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The baseline's seeds differ by 1 to 4 successes of 30 depending on the cell. The gaps in the two test cells are 4 and 3 of 60. The cause of the repeat-evaluation differences is not known."
+          }
+        ]
+      },
+      {
+        "name": "Why · sideways miss",
+        "gist": "**The offset arms close nearer the cube, even where they don't win more.** That may matter on the real arm, where the zeros really are wrong.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The offset arms close nearer the cube, even where they don't win more.** With joint-zero errors in the test, the offset arm's sideways miss is lower than the baseline's on both seeds. Both changes together give the lowest sideways miss under physics v2. The offset arms close nearer in three of four cells. That could matter on the real arm, where the zeros are wrong, but nothing here tests it."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "arm and seed, real-like + offsets",
+              "log": false,
+              "bars": [
+                {
+                  "label": "base 202",
+                  "value": 7.6,
+                  "tone": "grey",
+                  "top": ""
+                },
+                {
+                  "label": "base 101",
+                  "value": 6.6,
+                  "tone": "grey",
+                  "top": ""
+                },
+                {
+                  "label": "off 202",
+                  "value": 5.4,
+                  "tone": "accent",
+                  "top": ""
+                },
+                {
+                  "label": "off 101",
+                  "value": 4.2,
+                  "tone": "accent",
+                  "top": ""
+                }
+              ],
+              "marks": []
+            },
+            "caption": "**Lateral median in mm with real-like servos and joint-zero errors.** Sideways jaw-to-cube distance just before the jaws close."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Under physics v2, offprev closes at 6.2 and 6.4 mm against the baseline's 9.9 and 8.7 mm."
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "The arms share placements, physics draws and pre-written rules. Two seeds, noisy re-evaluations and a few source mismatches limit it.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "All four arms use the same placements and the same physics draws, and the offset capture only adds the offsets. Every arm ran on the same 10 held-out placements and scene, at execute 30.",
+                "ok": true
+              },
+              {
+                "text": "I wrote the three reading rules in the note before any ablation ran.",
+                "ok": true
+              },
+              {
+                "text": "There are two seeds per arm. The baseline's seeds differ by 1 to 4 successes of 30 depending on the cell, and the gaps in the two test cells are 4 and 3 of 60. Every 30 is 10 placements run 3 times, in simulation only.",
+                "ok": false
+              },
+              {
+                "text": "The verdicts are the pre-written rules applied to matrix.json and the per-cell result files. The two-seed sums are added by hand because the report's pooled section is empty.",
+                "ok": false
+              },
+              {
+                "text": "Two sources give the baseline's seed-202 lateral median differently: 5.6 mm in sweep/tuned.json (rollouts during training) and 5.2 mm in the later evaluation and the Nov 22 VLA note. The record uses 5.6 mm.",
+                "ok": false
+              },
+              {
+                "text": "A first queue (jobs 105 to 149) was withdrawn after its rehearsal failed on a loader buffer fixed at 7 state columns, and the sweep was added. Only its reference evaluation is used.",
+                "ok": false
+              },
+              {
+                "text": "The physical runner does not pass the command history yet, so a previous-command policy cannot run on the real arm.",
+                "ok": false
+              },
+              {
+                "text": "Three checkpoints scored differently in two evaluations of the same cell, by as much as the gaps between arms, and the cause is not known.",
+                "ok": false
+              },
+              {
+                "text": "The offset arms' held-out loss is measured on a different held-out set (capture B) from the baseline and previous-command arms (capture A).",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "Run a second seed of the baseline before reading any arm.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Run a second seed of the baseline before reading any arm. Here the baseline's own seeds differ by up to 4 of 30, and the gaps I was trying to read are 4 and 3 of 60. Without that second seed I would have called noise a result."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Close the record, probe the previous-command policies with a servo swap, and teach the real-arm runner to pass the command history.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Write the analysis note and close the record",
+                "why": "The run finished on Nov 22 02:00. Nothing in notes/ reports the 2 x 2, and the record still says running."
+              },
+              {
+                "title": "Can the previous-command policies tell when a servo changes?",
+                "why": "The feature-probe note says identifying a changed servo needs these policies probed with the elbow swap. That has not been run."
+              },
+              {
+                "title": "Pass the command history in the physical runner",
+                "why": "Without it no previous-command checkpoint can be tried on the real arm."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "Everything finished by Nov 22. A first queue was withdrawn after its rehearsal failed, and one capture was paused twice for live arm runs.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "jobs        stage                      result\n105         reference evaluation       ok       high-lift ACT, real-like + offsets: 7/30\n105 to 149  first queue                trouble  withdrawn: rehearsal 106 hit a fixed 7-column state buffer\n150         rehearsal gate             ok       exit 0\n151, 152    captures A and B           ok       physics v2, and plus offsets; 151 paused twice\n153 to 161  sweep stage 1              ok       eight settings at 15,000 steps\n162 to 164  sweep stage 2              ok       current kept, winner diverged\n            ablation trainings         ok       seven more runs, queued Nov 19 21:03, done Nov 22\n214 to 253  32 evaluations + report    ok       all exit 0, matrix.json Nov 22 02:00"
+          },
+          {
+            "kind": "text",
+            "text": "The first queue's rehearsal failed because the loader's state buffer was fixed at 7 columns, which the previous-command state does not fit. I fixed it, added the sweep, and queued again. Capture A was paused twice so the arm could be used live, and resumed."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "command",
+            "text": "simulation_code/queue_offset_prevcmd_20261118.sh (then the same script with --ablations, which it queues itself)"
+          },
+          {
+            "kind": "text",
+            "text": "Committed in `fc6503b` (offsets, previous commands, slow-release baseline), `881d017` (two-stage sweep) and `bb50ea3` (notes). All queue jobs 150 to 165 and 214 to 253 finished with exit 0. Results section written into the note on 2026-11-25; matrix.json, the sweep files and the 33 evaluation result files are kept in git; the journal record says finished. Missing: a research-log entry."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/offset-prevcmd-20261118.md",
+                "note": "why, what was built, the design, the three reading rules, the reference result"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/offset_prevcmd_20261118/matrix.json",
+                "note": "successes for all 8 runs in 4 cells, and the reference"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/offset_prevcmd_20261118/evals/*/result.json",
+                "note": "pickups and lateral medians per cell"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/offset_prevcmd_20261118/sweep/winner_stage1.json",
+                "note": "stage 1 ranking of the eight settings"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/offset_prevcmd_20261118/sweep/tuned.json",
+                "note": "stage 2: current kept, winner diverged"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/offset_prevcmd_20261118/{base,prev,off,offprev}_s*/result.json",
+                "note": "held-out loss at chunk start 90 per run"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/QUEUE_LOG.txt",
+                "note": "queue lines of Nov 18 15:47, 16:44 and Nov 19 21:03; the pauses"
+              },
+              {
+                "path": "tsp -l (task spooler list)",
+                "note": "exit codes of jobs 150 to 165 and 214 to 253"
+              },
+              {
+                "path": "notes/vla-best-sim-20261122.md",
+                "note": "reuses the tuned baseline; gives 21 / 24 of 30, 24 / 27 pickups, 5.2 mm"
+              },
+              {
+                "path": "~/.claude/projects/-home-win10ubuntu-projects-SO-ARM-101/memory/offset-prevcmd-20261118.md",
+                "note": "queue history and the withdrawn first queue"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/high_lift_20261112/evals/lift_act_ft_exec30__servo_real_like_v1/result.json",
+                "note": "reference without offsets: 8/30, 20 pickups, 7.8 mm"
+              },
+              {
+                "path": "commits fc6503b · 881d017 · bb50ea3",
+                "note": "built · sweep · notes"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

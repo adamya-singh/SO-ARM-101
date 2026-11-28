@@ -285,5 +285,601 @@
         "note": "tool · disk fix · result"
       }
     ]
+  },
+  "post": {
+    "title": "31. Does more data, a bigger network or longer training stop the vision policy from memorizing?",
+    "tldr": "None of them did, and a dumb nearest-neighbour lookup beat every network. The data was dense enough; the network just couldn't read the cube's position from the image, so the problem is perception, not scale.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "Once the cube could be anywhere on the table, the vision policy memorized its training placements instead of learning where the cube is.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "A policy is the network that drives the arm. Ours watches the wrist camera and outputs the next 90 joint commands at once, a chunk. The chunk that matters starts at step 90: the arm is in a survey pose looking down at the whole table, and the network must read where the cube is and plan the descent. Once the cube could be anywhere on the table, the policy fell apart. It memorized its training placements (one position and angle of the square and cube) instead of learning where the cube is."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* on held-out placements (ten it never trained on), its step-90 loss was 136x its training loss with 400 placements and 417x with 1200, and closed loop was 3 of 30 both times (experiments 29 and 30). I didn't know which knob to turn."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The task is to pick a 20 mm cube off a square target, lift it and put it back, in simulation. We train by imitation: a scripted teacher that knows the cube's exact position solves the task, and the network learns to copy it from images alone. The loss is the mean squared difference between the network's chunk and the teacher's. Closed loop means the network drives the simulated arm: ten held-out placements, three tries each, a score out of 30. A new chunk is made at steps 0, 90, 180, 270 and so on."
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "A scaling ladder: 15 small models from one capture, sweeping placements, encoder size and training steps, all scored on the same held-out placements.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "A scaling ladder, Chinchilla-style: train many small models along each axis you could spend compute on, and look for the curve that bends down. I captured 2400 placements once and used the first 300, 600, 1200 and 2400. Each got three encoder sizes (the encoder is the part of the network that reads the image). Then a steps sweep at 1200 placements. Last, a lookup baseline that shows what the data alone is worth."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if one curve bends down, that's where to spend GPU. If they're all flat, scale isn't the problem."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Data sizes",
+                "first 300, 600, 1200, 2400 of one 2400-placement capture (seed 12)"
+              ],
+              [
+                "Held-out capture",
+                "10 placements (seed 8)"
+              ],
+              [
+                "Encoders",
+                "v1 0.83M, v2 2.7M, v3 5.0M parameters"
+              ],
+              [
+                "Grid",
+                "4 data sizes x 3 encoders at 120k steps"
+              ],
+              [
+                "Steps sweep",
+                "60k, 120k, 240k, 480k at 1200 placements, v2"
+              ],
+              [
+                "Frame stride",
+                "18"
+              ],
+              [
+                "Main reading",
+                "held-out loss on the step-90 chunk, and its ratio to training loss"
+              ],
+              [
+                "Closed loop",
+                "30 rollouts each on the frontier models"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "A ratio in the thousands means the network stored its training images."
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "All flat. Held-out loss barely moved on any axis while training loss went to almost nothing, and the best model got 9 of 30.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Every curve is flat, and closed loop stayed low:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 30,
+              "rows": [
+                {
+                  "label": "400 placements (exp. 29)",
+                  "value": 3,
+                  "note": "earlier run",
+                  "tone": "grey"
+                },
+                {
+                  "label": "1200 placements (exp. 30)",
+                  "value": 3,
+                  "note": "earlier run",
+                  "tone": "grey"
+                },
+                {
+                  "label": "1200, v2, 480k steps",
+                  "value": 9,
+                  "note": "best",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "2400, v2",
+                  "value": 6,
+                  "note": "120k",
+                  "tone": "accent"
+                },
+                {
+                  "label": "2400, v3",
+                  "value": 3,
+                  "note": "120k",
+                  "tone": "accent"
+                },
+                {
+                  "label": "2400, v1",
+                  "value": 0,
+                  "note": "120k",
+                  "tone": "accent"
+                },
+                {
+                  "label": "1200, v2, 60k steps",
+                  "value": 0,
+                  "note": "",
+                  "tone": "accent"
+                },
+                {
+                  "label": "1200, v2, 120k steps",
+                  "value": 0,
+                  "note": "",
+                  "tone": "accent"
+                },
+                {
+                  "label": "1200, v2, 240k steps",
+                  "value": 0,
+                  "note": "",
+                  "tone": "accent"
+                }
+              ]
+            },
+            "caption": "**No ladder model gets far off the floor.** Closed-loop successes out of 30 on the frontier models. The 120k point was rolled out later, in experiment 32."
+          },
+          {
+            "kind": "text",
+            "text": "The decision: don't spend more GPU on placements, encoder width or steps for this network as it stands. The ordered next steps: random-shift augmentation of the training images so memorizing is impossible, then a separate network that locates the square if that is not enough, then more data only where that needs it. The number to move is the per-placement held-out loss at step 90, with its median under the level where rollouts succeed."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Placements",
+              "v1 (0.83M)",
+              "v2 (2.7M)",
+              "v3 (5.0M)"
+            ],
+            "rows": [
+              [
+                "300",
+                "7.5e-3 (3.6e-7) 21000x",
+                "5.1e-3 (1.5e-7) 34000x",
+                "6.2e-3 (1.3e-7) 50000x"
+              ],
+              [
+                "600",
+                "5.1e-3 (8.4e-7) 6000x",
+                "5.6e-3 (3.9e-7) 14000x",
+                "3.9e-3 (3.0e-7) 13000x"
+              ],
+              [
+                "1200",
+                "2.9e-3 (1.9e-6) 1550x",
+                "4.2e-3 (8.0e-7) 5250x",
+                "4.6e-3 (6.8e-7) 6800x"
+              ],
+              [
+                "2400",
+                "2.3e-3 (5.4e-6) 418x, 0/30",
+                "3.2e-3 (1.9e-6) 1745x, 6/30",
+                "2.3e-3 (1.4e-6) 1580x, 3/30"
+              ],
+              [
+                "working fixed-square policy",
+                "2.5e-6",
+                "",
+                ""
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Each cell is held-out loss on the step-90 chunk, training loss in brackets, then the ratio. Held-out loss stays between 2.3e-3 and 7.5e-3 while training loss falls to about 1e-7. The level where rollouts succeed is about 2.5e-4 per placement."
+          }
+        ]
+      },
+      {
+        "name": "Why · data and size",
+        "gist": "**More data helps barely and bigger encoders memorize harder.** On the fitted curve, a usable loss would take about 250 times the placements.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**More data helps barely, and bigger encoders memorize harder.** Like handing a student who memorizes answers a bigger notebook. Every cell in the grid is a memorizer. A power law fitted to the grid gives a weak data exponent and no dependence on parameters at all. Reaching the level where rollouts succeed would take about 250 times the placements."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "lines",
+              "x": "training placements",
+              "log": true,
+              "series": [
+                {
+                  "name": "v1, 0.83M",
+                  "tone": "accent",
+                  "points": [
+                    [
+                      300,
+                      0.0075
+                    ],
+                    [
+                      600,
+                      0.0051
+                    ],
+                    [
+                      1200,
+                      0.0029
+                    ],
+                    [
+                      2400,
+                      0.0023
+                    ]
+                  ],
+                  "end": "v1"
+                },
+                {
+                  "name": "v2, 2.7M",
+                  "tone": "blue",
+                  "points": [
+                    [
+                      300,
+                      0.0051
+                    ],
+                    [
+                      600,
+                      0.0056
+                    ],
+                    [
+                      1200,
+                      0.0042
+                    ],
+                    [
+                      2400,
+                      0.0032
+                    ]
+                  ],
+                  "end": "v2"
+                },
+                {
+                  "name": "v3, 5.0M",
+                  "tone": "soft",
+                  "points": [
+                    [
+                      300,
+                      0.0062
+                    ],
+                    [
+                      600,
+                      0.0039
+                    ],
+                    [
+                      1200,
+                      0.0046
+                    ],
+                    [
+                      2400,
+                      0.0023
+                    ]
+                  ],
+                  "end": "v3"
+                }
+              ],
+              "marks": [
+                {
+                  "y": 0.00025,
+                  "label": "where rollouts succeed, about 2.5e-4"
+                }
+              ]
+            },
+            "caption": "**Held-out loss on the step-90 chunk, log scale, 120k steps each.** The fit: data exponent 0.40, floor 5.3e-5, parameter exponent 0.05 (the lower bound of the fit). Halving the loss by data alone needs 5.7x the placements. The working fixed-square policy sits far below the chart at 2.5e-6."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Training loss in the same grid falls as low as 1.3e-7 (v3, 300 placements), so the ratios run from 418x to 50000x. File: `scaling_ladder_20260910/ladder.json` (the ladder's results, not re-read cell by cell)."
+          }
+        ]
+      },
+      {
+        "name": "Why · training steps",
+        "gist": "**Longer training only fits the training images deeper.** Held-out loss is flat across the steps sweep, and the best closed-loop model has the worst mean loss.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Longer training only fits the training images deeper.** If the network simply had not finished learning, more steps would show it. They don't: held-out loss stays flat while training loss keeps falling. The odd part is the longest run. It has the best closed-loop score and the worst mean loss, so the mean is a poor judge. Watch the per-placement median and how many placements are under the success level, because every closed-loop success happened at a placement at or below it."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "training steps, 1200 placements, v2",
+              "log": false,
+              "bars": [
+                {
+                  "label": "60k",
+                  "value": 0.0036,
+                  "tone": "grey",
+                  "top": "0/30"
+                },
+                {
+                  "label": "120k",
+                  "value": 0.0042,
+                  "tone": "grey",
+                  "top": "0/30"
+                },
+                {
+                  "label": "240k",
+                  "value": 0.0036,
+                  "tone": "grey",
+                  "top": "0/30"
+                },
+                {
+                  "label": "480k",
+                  "value": 0.0056,
+                  "tone": "accent",
+                  "top": "9/30"
+                }
+              ]
+            },
+            "caption": "**Mean held-out loss on the step-90 chunk, labelled with closed-loop successes.** Training loss fell from 1.9e-6 to 3.3e-7 over the same range."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Steps",
+              "Held-out loss, step 90",
+              "Closed loop"
+            ],
+            "rows": [
+              [
+                "60k",
+                "3.6e-3",
+                "0/30"
+              ],
+              [
+                "120k",
+                "4.2e-3",
+                "0/30 (rolled out later, in experiment 32)"
+              ],
+              [
+                "240k",
+                "3.6e-3",
+                "0/30"
+              ],
+              [
+                "480k",
+                "5.6e-3",
+                "9/30"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Every closed-loop success happened at a placement with error at or below 2.5e-4."
+          }
+        ]
+      },
+      {
+        "name": "Why · lookup baseline",
+        "gist": "**A lookup table beat every network.** Reusing the nearest training placement's answer did 5x better on average and 300x better at the worst placement.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**A lookup table beat every network.** If the training set didn't cover the table, no learner could do well. So for each held-out placement I just reused the recorded teacher chunk from its nearest training placement, a few millimetres away. That lookup beat every network, even at the worst placement, where a training placement sits right next to it. The data is dense enough. The network can't read the square's position out of the survey image."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "mean held-out loss, step-90 chunk",
+              "log": true,
+              "bars": [
+                {
+                  "label": "lookup, 2400",
+                  "value": 0.0004,
+                  "tone": "grey",
+                  "top": "4.0e-4"
+                },
+                {
+                  "label": "lookup, 1200",
+                  "value": 0.000595,
+                  "tone": "grey",
+                  "top": "5.95e-4"
+                },
+                {
+                  "label": "best network",
+                  "value": 0.0023,
+                  "tone": "accent",
+                  "top": "2.3e-3"
+                },
+                {
+                  "label": "worst network",
+                  "value": 0.0075,
+                  "tone": "accent",
+                  "top": "7.5e-3"
+                }
+              ]
+            },
+            "caption": "**The lookup beats the networks 5x on average.** Log scale. At the ladder's worst placement (pose_000) the lookup scores 2.6e-5 and the networks 7e-3 to 3.8e-2, about 300x worse."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Predictor",
+              "Mean held-out loss",
+              "Worst ladder placement (pose_000)"
+            ],
+            "rows": [
+              [
+                "nearest-neighbour lookup, 2400 placements",
+                "4.0e-4",
+                "2.6e-5"
+              ],
+              [
+                "nearest-neighbour lookup, 1200 placements",
+                "5.95e-4",
+                "2.6e-5"
+              ],
+              [
+                "the networks",
+                "2.3e-3 to 7.5e-3",
+                "7e-3 to 3.8e-2"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "The nearest training placement is 2 to 9 mm away with 2400 placements, and 2 mm away for pose_000. Between 36 and 54 training placements lie within 20 mm of every held-out placement. File: `scaling_ladder_20260910/analysis_lookup_baseline.txt`."
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "All 15 models share one capture and one test. But it is one seed per point, closed loop only on the frontier, and it only describes networks that memorize.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "All 15 models come from one capture, one run and one frame stride (18), and are scored on the same ten held-out placements.",
+                "ok": true
+              },
+              {
+                "text": "Stride 18 keeps every chunk start the policy uses at run time, since those are multiples of 90.",
+                "ok": true
+              },
+              {
+                "text": "One training seed per point, closed loop only on the frontier models, and each score out of 30 is ten placements times three identical tries.",
+                "ok": false
+              },
+              {
+                "text": "The held-out scenes also carry their own appearance draws, so a memorized image-to-chunk map breaks under both placement and appearance.",
+                "ok": false
+              },
+              {
+                "text": "This ladder only describes networks that memorize; experiment 33 re-asks the question after memorizing is blocked and gets a different answer for placements.",
+                "ok": false
+              },
+              {
+                "text": "Simulation only.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "Before scaling anything, check a dumb baseline. If a lookup table beats your model, more data won't save it.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Before scaling anything, check a dumb baseline. If a lookup table beats your model, the model isn't extracting what's already in the input, and more data won't save it."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Random-shift augmentation first, then a separate square localiser if that is not enough.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Does random-shift augmentation stop the memorizing? (experiment 32)",
+                "why": "It removes the fixed pixel identity the network memorizes. About 20 minutes of GPU at 1200 placements."
+              },
+              {
+                "title": "Does a separate square localiser fix the descent?",
+                "why": "Recorded as the second lever. It was later moved behind the perturbed-teacher capture (experiment 36)."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "Finished on Sep 11. The first attempt died on a full disk after its capture and was re-queued.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                      result\nfirst attempt (stride 9)   trouble  full disk after the 3.5 h capture; frames file 226 GB\ncapture                    ok       2400 screened placements + 10 held-out\ngrid                       ok       4 data sizes x 3 encoders at 120k steps\nsteps sweep                ok       60k, 240k, 480k at 1200 placements, v2\nclosed-loop rollouts       ok       30 each on the frontier models\nanalysis                   ok       power-law fit, per-placement, lookup baseline"
+          },
+          {
+            "kind": "text",
+            "text": "One thing went wrong. The first attempt captured its 2400 placements, then failed on a full disk: the frames file was huge and was copied into place, which filled the disk. I fixed that and re-queued the whole thing."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Sep 11, 2026, 15 models from one run. W&B scaling-ladder-92f07142, run id xygyhacp. Committed in `ba26ec4` (ladder tool), `796e352` (disk fix), `f0214fa` (result). Notebook entry and research-log entry 31 written. Nothing missing."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/research-log/31-scaling-ladder.md",
+                "note": "the log entry"
+              },
+              {
+                "path": "notes/vision-rung-notebook.md",
+                "note": "entry 'Scaling ladder (2026-09-11)': the grid, the fit, the decision"
+              },
+              {
+                "path": "notes/placement-generalisation-explained.md",
+                "note": "intern explanation of the whole tranche"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/scaling_ladder_20260910/analysis_lookup_baseline.txt",
+                "note": "lookup baseline numbers"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/scaling_ladder_20260910/ladder.json",
+                "note": "the ladder's results (not re-read cell by cell)"
+              },
+              {
+                "path": "~/.claude/projects/-home-win10ubuntu-projects-SO-ARM-101/memory/scaling-ladder-result-20260911.md",
+                "note": "memory note: result and levers"
+              },
+              {
+                "path": "~/.claude/projects/-home-win10ubuntu-projects-SO-ARM-101/memory/scaling-ladder-20260910.md",
+                "note": "memory note: design, the failed first attempt"
+              },
+              {
+                "path": "tools/scaling_ladder.py",
+                "note": "the tool that ran it"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

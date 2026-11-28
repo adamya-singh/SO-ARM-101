@@ -189,5 +189,333 @@
         "note": "rehearsal and mismatch measurement"
       }
     ]
+  },
+  "post": {
+    "title": "19. Does the sim wrist camera show the same picture as the real one?",
+    "tldr": "No. At the same pose the sim showed the white square about four times smaller and much lower than the real camera did. Training was blocked until the camera was calibrated.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "The vision policy trains on sim camera images and then has to work from the real camera. Nobody had ever checked that the two show the same picture.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The vision policy (the network that drives the arm from the wrist camera image and the joint readings) is trained on images the simulator renders, then has to work from the real camera. If the sim renders a view the real camera never produces, the policy learns the wrong view. The sim camera came with the arm model (the MuJoCo Menagerie model) with a 72 degree vertical field of view, which is how wide an angle the lens sees. A narrower lens makes things look bigger."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* I didn't, and that was the problem. No image from the real camera had ever been checked against the sim."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Sim camera",
+                "from the Menagerie model: vertical field of view 72 deg, mounted 68 mm above the gripper body"
+              ],
+              [
+                "White square",
+                "50.8 mm wide (a folded paper napkin on the real bench)"
+              ],
+              [
+                "Reset pose",
+                "the recorded starting pose of the arm above the square"
+              ],
+              [
+                "Gate 1",
+                "the project's first check before any training data is captured: a matched real and sim wrist view"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "I put the real arm and the sim arm in the same recorded pose, rendered the sim view at the real camera's resolution, and drew the sim square over the real photo.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Same pose, same resolution, one overlay. I rendered the sim wrist view at the recorded reset pose, detected the white square in the real frame, and projected the sim square through the sim camera on top of the real photo."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if they match, a quick image review clears training. If not, the camera needs calibrating first."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Pose",
+                "the recorded reset pose, the same for both"
+              ],
+              [
+                "Resolution",
+                "1920x1080 for both"
+              ],
+              [
+                "Sim scene",
+                "512f897d, with the June joint map"
+              ],
+              [
+                "Overlay",
+                "red real square, green sim projection"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "Way off. The sim square was about four times smaller than the real one and sat much lower in the frame. Only the left-right centring agreed. I blocked training.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Way off. Only the horizontal centring agreed, so the line from the base to the square was right:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "view at the reset pose",
+              "log": false,
+              "bars": [
+                {
+                  "label": "real camera",
+                  "value": 574,
+                  "tone": "grey",
+                  "top": "real"
+                },
+                {
+                  "label": "sim, Sep 6",
+                  "value": 139,
+                  "tone": "accent",
+                  "top": "4.1x small"
+                },
+                {
+                  "label": "sim, Sep 7",
+                  "value": 218,
+                  "tone": "blue",
+                  "top": "2.6x small"
+                }
+              ]
+            },
+            "caption": "**The sim square is far smaller than the real one.** Width of the white square in pixels of a 1920x1080 frame. The real square's top edge is cropped. Sep 7 is the redo after the joint-map fix (experiment 20)."
+          },
+          {
+            "kind": "text",
+            "text": "I blocked training and changed gate 1 from \"look at a pair of images\" to \"calibrate the sim camera to real frames\": get the real field of view, record real frames at known poses, fit the camera, regenerate the scene, and only then write the review record. The bench pipeline had been rehearsed end to end at toy scale the same evening and was otherwise ready."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "View at the reset pose",
+              "Square width",
+              "Square centre (x, y)",
+              "Size ratio to real"
+            ],
+            "rows": [
+              [
+                "real camera",
+                "574 px, top edge cropped",
+                "(952, 184)",
+                ""
+              ],
+              [
+                "sim camera, Sep 6 (scene 512f897d)",
+                "139 px",
+                "(955, 482)",
+                "4.1x smaller"
+              ],
+              [
+                "sim camera, Sep 7, after the joint-map fix",
+                "218 px",
+                "(1019, 1126), below the frame",
+                "2.6x smaller"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Why · pose and lens",
+        "gist": "**Part of the gap was the arm pose and the rest was the camera.** Fixing the joint map the next day shrank the size gap and flipped the height error, but did not close it.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Part of the gap was the arm pose and the rest was the camera.** On Sep 6 the sim arm used the June joint map (the conversion from motor counts to model joint angles), which was itself wrong. After that map was fixed the next day (experiment 20), I redid the overlay. The size gap shrank and the square went from too high to below the bottom of the frame. So the arm pose explained some of it, and the camera model the rest."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Sep 6: the sim square is about 300 px lower than the real one, at (955, 482) against (952, 184). Sep 7: the sim square is centred at (1019, 1126), below the frame."
+          }
+        ]
+      },
+      {
+        "name": "Why · the guesses",
+        "gist": "**My explanations that night were guesses, and both were wrong.** The measurement of the mismatch stood. The explanation did not.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**My explanations that night were guesses, and both were wrong.** I wrote down that the real lens had a much narrower field of view and that the real camera sat on a different 3D-printed mount, closer and pitched further down. Neither was measured. The calibration on Sep 8 (experiment 21) measured both: the lens is wider than I guessed, and the mount is the official part the model already had."
+          },
+          {
+            "kind": "table",
+            "head": [
+              "Quantity",
+              "Sim on Sep 6",
+              "Guess on Sep 6",
+              "Measured on Sep 8"
+            ],
+            "rows": [
+              [
+                "vertical field of view",
+                "72 deg",
+                "about 36 deg",
+                "44.0 deg"
+              ],
+              [
+                "camera mount",
+                "Menagerie mount",
+                "a different 3D-printed mount",
+                "the official mount, same as the Menagerie one"
+              ]
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "Both views use the same pose and resolution, and the overlay is saved. It is one pose and one frame, and it mixes a camera error with an arm-pose error.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "Both views use the same recorded reset pose and the same 1920x1080 resolution.",
+                "ok": true
+              },
+              {
+                "text": "The overlay image and a manifest with file hashes are saved, so the comparison can be re-read.",
+                "ok": true
+              },
+              {
+                "text": "It is one pose and one real frame.",
+                "ok": false
+              },
+              {
+                "text": "The real square is a folded paper napkin with its top edge cut off by the frame, so its measured width is approximate.",
+                "ok": false
+              },
+              {
+                "text": "The Sep 6 sim pose used the June joint map, which was itself wrong (experiment 20), so the comparison mixes a camera error with an arm-pose error.",
+                "ok": false
+              },
+              {
+                "text": "The record's one-line answer says 4x; the sources say 4.1x.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "Compare sim and real images side by side, at the same pose, before training on anything.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Compare sim and real images side by side, at the same pose, before you train on anything. And don't write a guess down as if it were the explanation."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Two follow-ups: measure the joint map, then calibrate the lens and the camera pose.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Does a joint angle in the sim mean the same angle on the real arm?",
+                "why": "The sim gripper also looked rotated against the real one in the live viewer. That is experiment 20."
+              },
+              {
+                "title": "What lens does the real camera have, and where does it sit?",
+                "why": "The field of view and the mount pose were unmeasured guesses. That is experiment 21."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "All three stages finished, the last one the next day after the joint-map fix. Nothing broke; the trouble was the explanation, not the run.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                                  result   note\npipeline rehearsal                     ok       end to end, camera gate skipped and recorded as skipped\nrender and overlay at the reset pose   ok       sim 139 px at (955, 482), real 574 px at (952, 184)\nredo after the joint-map fix (Sep 7)   ok       sim 218 px, below the frame, 2.6x"
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Committed in `ab6fc86` (rehearse the bench pipeline and measure the wrist-camera mismatch). Research-log entry 19 exists, and the overlay image is saved at `inspection/compare_reset_sim_projection_over_physical_512f897d.png`. Nothing is missing."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/research-log/19-camera-mismatch.md",
+                "note": "research-log entry"
+              },
+              {
+                "path": "notes/bench-pick-replace-v1.md",
+                "note": "runbook: 'Corrected-distance renders and the measured camera mismatch'"
+              },
+              {
+                "path": "notes/vision-rung-notebook.md",
+                "note": "September 6 (evening) entry"
+              },
+              {
+                "path": "memory/bench-camera-model-mismatch.md",
+                "note": "project memory note with the pixel numbers"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/inspection/compare_reset_sim_projection_over_physical_512f897d.png",
+                "note": "overlay: red real square, green sim projection (listed, not opened)"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/inspection/camera_comparison_f198fce2.json",
+                "note": "the Sep 7 redo (listed; numbers taken from the runbook)"
+              },
+              {
+                "path": "commit ab6fc86",
+                "note": "rehearsal and mismatch measurement"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

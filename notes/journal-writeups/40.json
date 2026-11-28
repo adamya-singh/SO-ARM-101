@@ -469,5 +469,692 @@
         "note": "code · note and status page · queues · settings · second half"
       }
     ]
+  },
+  "post": {
+    "title": "40. Now that the simulator is fixed, which model family is worth going on with?",
+    "tldr": "ACT. The smallest model is the best imitator, and with RL on top it scored best of everything. But RL's gains only hold at the replanning schedule it trained on, which is not the one the real arm needs.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "From January to July I tried pi0.5, SmolVLA and ACT, with RL on top, on a simulator where a proper grasp was impossible. Every one of those results measured a task no policy could solve.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Earlier in the year I tried three model families (pi0.5, SmolVLA, ACT) and RL on top of them. But from January to July the simulator's jaws couldn't grasp the cube properly. The collision shapes filled the jaw mouth, the jaw-tip markers were off, and the jaws closed like scissors. Now that the simulator is fixed, the old verdicts mean nothing, and I needed to know which family is worth going on with."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* the best old RL result was a 2.6% grasp rate after 21,650 episodes. What I didn't know was whether the June and July ACT failures were the model or the simulator, and whether RL helps once the task is solvable."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The old jaw-tip markers were 15 to 27 mm off. A policy is the network that drives the arm from the wrist camera and the joint angles; it outputs a chunk, the next 90 commands. A teacher is a scripted controller that solves the task in simulation; a fine-tune trains a pretrained network to copy the teacher's recorded episodes. RL (reinforcement learning) then lets the policy try the task itself in the simulator and nudges it toward what earned reward."
+          },
+          {
+            "kind": "table",
+            "head": [
+              "Family",
+              "What it is"
+            ],
+            "rows": [
+              [
+                "pi0.5",
+                "a 3.38 billion parameter VLA (vision-language-action model), already fine-tuned in experiment 37"
+              ],
+              [
+                "SmolVLA",
+                "a smaller VLA, 450M parameters"
+              ],
+              [
+                "ACT",
+                "a small transformer on an image network, 51.6M parameters, no pretraining on robot data"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "I fine-tuned ACT and SmolVLA on the same data as pi0.5, ran RL on top of each, and scored everything on the same 30 held-out rollouts. I also re-ran five old research-log entries under the right MuJoCo version.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Everything got equal conditions. Same data for every fine-tune, the same RL budget and reward for every RL run, and the same final test. For pi0.5 the RL method is ReinFlow, basically PPO for models that build their actions by step-by-step denoising. PPO is a standard RL algorithm that changes the policy in small steps. I scored each policy at execute 90 (it runs all 90 commands before looking at the camera again) and execute 30 (it looks again every 30 steps)."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if a small model matches pi0.5, we don't need a 3 billion parameter model. If RL lifts the scores, trying the task itself fixes what copying left."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Fine-tune data",
+                "the pi0.5 recipe on the same two teacher captures, 141,600 frames"
+              ],
+              [
+                "ACT fine-tune",
+                "40,000 steps, batch 128"
+              ],
+              [
+                "SmolVLA fine-tune",
+                "30,000 steps, batch 32, language-vision part frozen, 99.9M parameters trained"
+              ],
+              [
+                "RL budget",
+                "40,000 episodes per run at execute 90, from each fine-tune"
+              ],
+              [
+                "RL placements",
+                "the same 1600 training placements in the same order, separate from held-out"
+              ],
+              [
+                "Reward",
+                "+1 success, -1 safety stop, small bonuses for grasp, pickup and carry"
+              ],
+              [
+                "ReinFlow on pi0.5",
+                "trains only the last action layer and a noise head"
+              ],
+              [
+                "PPO on ACT",
+                "trains the decoder and action head"
+              ],
+              [
+                "Test",
+                "30 held-out rollouts (10 placements, 3 repeats), noise off"
+              ],
+              [
+                "Re-run",
+                "all 24 steps of research-log entries 03 to 07 under MuJoCo 3.9"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "KL is PPO's measure of how far one update moved the policy, and a run aborts if KL blows up. ReinFlow adds a small learned noise to each denoising step so the method can score its own actions."
+          }
+        ]
+      },
+      {
+        "name": "Predictions",
+        "gist": "I wrote six bars in the tranche note before anything was queued. Two held, one failed, two held halfway, and one never got tested.",
+        "story": [
+          {
+            "kind": "predictions",
+            "items": [
+              {
+                "text": "The ACT fine-tune matches or beats the CNN's 6 of 30.",
+                "result": "held"
+              },
+              {
+                "text": "The SmolVLA fine-tune reaches pi0.5's held-out error and 12 of 30.",
+                "result": "failed"
+              },
+              {
+                "text": "pi0.5 with ReinFlow beats 12 of 30 at execute 90 (and 15 of 30 at execute 30), with smaller closure error.",
+                "result": "half"
+              },
+              {
+                "text": "ACT with PPO beats the ACT fine-tune on held-out placements.",
+                "result": "half"
+              },
+              {
+                "text": "SmolVLA with ReinFlow beats the SmolVLA fine-tune on held-out placements.",
+                "result": "open"
+              },
+              {
+                "text": "The verdicts of research-log entries 03 to 07 stay the same under MuJoCo 3.9.",
+                "result": "held"
+              }
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "pi0.5 ReinFlow gained at execute 90 but not at execute 30, and its closure error did not shrink. ACT PPO gained at execute 90 and dropped at execute 30. SmolVLA ReinFlow never ran to the end."
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "ACT fine-tuned and then tuned with PPO scored best at execute 90. pi0.5 with ReinFlow came next, plain ACT just behind, and SmolVLA barely learned the task.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "At the schedule RL trained on, ACT with PPO wins:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 30,
+              "rows": [
+                {
+                  "label": "CNN, 4800 placements",
+                  "value": 6,
+                  "note": "",
+                  "tone": "grey"
+                },
+                {
+                  "label": "pi0.5 fine-tune",
+                  "value": 12,
+                  "note": "exp 37",
+                  "tone": "grey"
+                },
+                {
+                  "label": "ACT + PPO, lr 2e-7",
+                  "value": 24,
+                  "note": "",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "ACT + PPO, lr 1e-5",
+                  "value": 18,
+                  "note": "aborted",
+                  "tone": "accent"
+                },
+                {
+                  "label": "ACT fine-tune",
+                  "value": 20,
+                  "note": "",
+                  "tone": "accent"
+                },
+                {
+                  "label": "pi0.5 + ReinFlow",
+                  "value": 21,
+                  "note": "",
+                  "tone": "blue"
+                },
+                {
+                  "label": "SmolVLA fine-tune",
+                  "value": 2,
+                  "note": "",
+                  "tone": "soft"
+                }
+              ]
+            },
+            "caption": "**ACT is the family to go on with.** Held-out successes out of 30 at execute 90, one seed each. SmolVLA with ReinFlow never ran to the end."
+          },
+          {
+            "kind": "text",
+            "text": "So the November work (the teacher that corrects its own mistakes, randomized motor physics, the SO-101 scenes) was built on ACT. What is still unknown: whether 24, 21 and 20 hold up across seeds, and why RL makes ACT worse when it replans every 30 steps."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Policy",
+              "Execute 90",
+              "Execute 30",
+              "Sideways error (exec 90)",
+              "Never descended (exec 90)"
+            ],
+            "rows": [
+              [
+                "pi0.5 fine-tune (baseline)",
+                "12/30",
+                "15/30",
+                "4.0 mm",
+                "3"
+              ],
+              [
+                "pi0.5 + ReinFlow",
+                "21/30",
+                "15/30",
+                "4.4 mm",
+                "0"
+              ],
+              [
+                "ACT fine-tune (baseline)",
+                "20/30",
+                "20/30",
+                "2.7 mm",
+                "3"
+              ],
+              [
+                "ACT + PPO, lr 1e-5 (aborted at 780 episodes)",
+                "18/30",
+                "8/30",
+                "3.7 mm",
+                "6"
+              ],
+              [
+                "ACT + PPO, lr 2e-7",
+                "24/30",
+                "7/30",
+                "3.5 mm",
+                "0"
+              ],
+              [
+                "SmolVLA + ReinFlow",
+                "not run",
+                "not run",
+                "",
+                ""
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Why · ACT imitates best",
+        "gist": "**The smallest model is the best imitator.** ACT has the lowest held-out loss and the smallest aim error, so the old ACT failures were the simulator.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The smallest model is the best imitator.** ACT has a fraction of pi0.5's parameters and no robot pretraining, yet it has the lowest held-out loss (the error of its predicted actions on unseen placements) and lands closest to the cube. Almost all its closures land inside the grasp tolerance. So the old ACT failures were the simulator, not the model. SmolVLA did not learn the task with this recipe."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "fine-tuned policy",
+              "log": false,
+              "bars": [
+                {
+                  "label": "CNN, 4800",
+                  "value": 0.00036,
+                  "tone": "grey",
+                  "top": "6/30"
+                },
+                {
+                  "label": "pi0.5",
+                  "value": 0.00025,
+                  "tone": "grey",
+                  "top": "12/30"
+                },
+                {
+                  "label": "ACT",
+                  "value": 7.5e-05,
+                  "tone": "accent",
+                  "top": "20/30"
+                },
+                {
+                  "label": "SmolVLA",
+                  "value": 0.0017,
+                  "tone": "soft",
+                  "top": "2/30"
+                }
+              ]
+            },
+            "caption": "**Held-out loss at chunk start 90, lower is better**, labelled with successes out of 30 at execute 90. Sideways jaw error at closure: CNN 5.1 mm, pi0.5 4.0, ACT 2.7, SmolVLA 13.4."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Policy",
+              "Held-out loss at start 90",
+              "Execute 90",
+              "Execute 30",
+              "Sideways error at closure (exec 90)"
+            ],
+            "rows": [
+              [
+                "CNN, 4800 placements (baseline)",
+                "3.6e-4",
+                "6/30",
+                "",
+                "5.1 mm"
+              ],
+              [
+                "pi0.5 fine-tune, experiment 37 (baseline)",
+                "2.5e-4",
+                "12/30",
+                "15/30",
+                "4.0 mm"
+              ],
+              [
+                "ACT fine-tune",
+                "7.5e-5",
+                "20/30",
+                "20/30",
+                "2.7 mm"
+              ],
+              [
+                "SmolVLA fine-tune",
+                "1.7e-3",
+                "2/30",
+                "0/30",
+                "13.4 mm"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "ACT: 27 of 30 closures inside the tolerance. That SmolVLA score is about this recipe: a tuned recipe on Nov 22 took it to 14/30."
+          }
+        ]
+      },
+      {
+        "name": "Why · RL and the schedule",
+        "gist": "**RL helped the count, not the aim, and only at the schedule it trained on.** When the policy replans every 30 steps, ACT with PPO falls far below plain ACT.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**RL helped the count, not the aim, and only at the schedule it trained on.** At execute 90 both RL runs gain, and both now descend on every rollout. But the sideways error didn't shrink. And the gain doesn't carry to execute 30: pi0.5 stays where it was and ACT collapses. It's like practising a penalty kick from one spot only. Execute 30 is the schedule a real arm needs to correct itself, so RL as run here is not a fix for the real-arm problem from experiments 38 and 39."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 30,
+              "rows": [
+                {
+                  "label": "pi0.5 fine-tune, exec 90",
+                  "value": 12,
+                  "note": "",
+                  "tone": "grey"
+                },
+                {
+                  "label": "pi0.5 fine-tune, exec 30",
+                  "value": 15,
+                  "note": "",
+                  "tone": "grey"
+                },
+                {
+                  "label": "pi0.5 + ReinFlow, exec 90",
+                  "value": 21,
+                  "note": "",
+                  "tone": "blue"
+                },
+                {
+                  "label": "pi0.5 + ReinFlow, exec 30",
+                  "value": 15,
+                  "note": "",
+                  "tone": "blue"
+                },
+                {
+                  "label": "ACT fine-tune, exec 90",
+                  "value": 20,
+                  "note": "",
+                  "tone": "grey"
+                },
+                {
+                  "label": "ACT fine-tune, exec 30",
+                  "value": 20,
+                  "note": "",
+                  "tone": "grey"
+                },
+                {
+                  "label": "ACT + PPO, exec 90",
+                  "value": 24,
+                  "note": "lr 2e-7",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "ACT + PPO, exec 30",
+                  "value": 7,
+                  "note": "lr 2e-7",
+                  "tone": "bad"
+                }
+              ]
+            },
+            "caption": "**The RL gains vanish when the policy replans every 30 steps.** Held-out successes out of 30. RL trained only at execute 90."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The first ACT PPO run (lr 1e-5) aborted at 780 episodes because its first policy update moved the policy far too much (KL 17). It still scored 18/30 at execute 90 and 8/30 at execute 30. The rerun used a learning rate of 2e-7. SmolVLA ReinFlow started on Oct 5 but its record shows 0 episodes done."
+          }
+        ]
+      },
+      {
+        "name": "Why · old lessons stand",
+        "gist": "**The old research-log lessons survive the MuJoCo version fix.** Many numbers moved, but every success count is the same zero.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The old research-log lessons survive the MuJoCo version fix.** Entries 03 to 07 ran under MuJoCo 3.11 by accident, while the project is pinned to 3.9. I re-ran them all. Many individual numbers moved, but every success count is the same zero under both versions. The \"held\" mark is my reading of those counts; the comparison file lists numbers and does not state a verdict per entry."
+          },
+          {
+            "kind": "table",
+            "head": [
+              "Entry",
+              "Reported numbers that differ",
+              "Successes, 3.11",
+              "Successes, 3.9"
+            ],
+            "rows": [
+              [
+                "03: recovery anchors",
+                "10 of 17",
+                "0/15",
+                "0/15"
+              ],
+              [
+                "04: recovery weights",
+                "30 of 41",
+                "0/3 (weight 0.50)",
+                "0/3 (weight 0.50)"
+              ],
+              [
+                "05: more inputs",
+                "13 of 33",
+                "0/3 in all three",
+                "0/3 in all three"
+              ],
+              [
+                "06: DAgger",
+                "8 of 18",
+                "0/3",
+                "0/3"
+              ],
+              [
+                "07: action chunks",
+                "4 of 28",
+                "0/3 at H10, H30, H90",
+                "0/3 at H10, H30, H90"
+              ]
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "File: `retry_tranche_20261004/rerun_03_07/comparison.md`. Finished Oct 4 15:48, 24 of 24 steps."
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "Every row has the same placements, scene, budget and reward, and the bars were written first. But it is one seed per run, effectively 10 test placements, and the training monitor doesn't show the gain.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "Every row, baselines included, uses the same held-out placements, the same simulator scene (92f07142) and the same evaluation.",
+                "ok": true
+              },
+              {
+                "text": "Every RL run had the same 40,000 episode budget, the same 1600 training placements in the same order, and the same reward, and the training placements are separate from the held-out ones.",
+                "ok": true
+              },
+              {
+                "text": "The pass bars in the predictions were written in the tranche note before anything was queued.",
+                "ok": true
+              },
+              {
+                "text": "One seed per run (202). Earlier work showed one configuration can swing by about 9 of 30 across seeds, so 24 against 21 against 20 is not a ranking you can lean on.",
+                "ok": false
+              },
+              {
+                "text": "It is effectively 10 test placements. SmolVLA's 2/30 and the ACT PPO execute-30 counts (7, 8) are not multiples of 3, so the repeats were not identical there; the cause is not verified.",
+                "ok": false
+              },
+              {
+                "text": "The RL monitoring curve (20 separate placements, checked every 480 episodes) does not show the gain: for ACT PPO lr 2e-7 it starts at 0.65 and ends at 0.6, and for pi0.5 it swings between 0.2 and 0.75. The held-out gain could partly be luck on 10 placements.",
+                "ok": false
+              },
+              {
+                "text": "Sources disagree on SmolVLA. The Oct 5 memory note says the fine-tune was killed for lack of memory, while the later result file (and the Nov 5 correction) shows it completed at 2/30. I used the later one.",
+                "ok": false
+              },
+              {
+                "text": "The tranche note says ReinFlow trained the in and out projections and time layers, but the run's identity file records scope out_head only. I used the identity file.",
+                "ok": false
+              },
+              {
+                "text": "Simulation only. None of these policies ran on the real arm in this experiment.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "A policy improved by RL at one replanning schedule can get worse at another. Test at the schedule you intend to deploy.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "A policy improved by RL at one replanning schedule can get worse at another. Test at the schedule you intend to deploy, not only the one you trained on. And ACT is the family to go on with: the smallest model, the best imitator, and the best score with PPO."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Explain why ACT with PPO drops at execute 30, repeat the top three on more seeds, fix SmolVLA's recipe, and train ACT on its own mistakes and on randomized physics.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Why does ACT + PPO fall from 20/30 to 7/30 at execute 30?",
+                "why": "The RL runs trained only at execute 90. No source explains the drop."
+              },
+              {
+                "title": "Seed repeats of the top three",
+                "why": "24, 21 and 20 of 30 are within the seed spread seen earlier. Not found in the sources as run."
+              },
+              {
+                "title": "SmolVLA with a tuned recipe",
+                "why": "Done Nov 22 (commit ddb1d73): SmolVLA 14/30, was 2/30."
+              },
+              {
+                "title": "SmolVLA ReinFlow",
+                "why": "Never completed in this tranche. RL on the SmolVLA fine-tune was queued again on Nov 22."
+              },
+              {
+                "title": "Train ACT on its own mistakes and on randomized physics",
+                "why": "The outside review on Nov 5 chose these as the next steps (experiments 41 and 42)."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "Finished Oct 4 to 5, except SmolVLA ReinFlow, which started and recorded 0 episodes. Two machine restarts wiped the queue, so it ran in two halves.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                     result   note\nreadiness probes          trouble  set 40k episodes; queue lost to a restart, re-queued\nentries 03-07, MuJoCo 3.9 ok       24 of 24 steps, Oct 4 15:48\npi0.5 ReinFlow            ok       21/30 exec 90, 15/30 exec 30\nACT fine-tune             ok       loss 7.5e-5, 20/30 both schedules\nACT PPO, lr 1e-5          trouble  KL abort at 780 episodes; still 18/30\nSmolVLA fine-tune         trouble  first try out of memory; re-run alone: 2/30\nACT PPO, lr 2e-7          ok       24/30 exec 90, 7/30 exec 30\nSmolVLA ReinFlow          trouble  started Oct 5 20:14, 0 episodes, no result\nvideos                    ok       pi0.5 ReinFlow, ACT fine-tune, aborted ACT PPO"
+          },
+          {
+            "kind": "text",
+            "text": "A lot went wrong around the runs. A restart at 11:18 on Oct 4 lost the first queue, and a second restart forced the rest into a second half. The first ACT PPO run moved the policy too far on its first update and aborted. The first SmolVLA fine-tune ran out of memory next to ACT PPO's 20 workers. And SmolVLA ReinFlow is still stuck in warm-up in its progress file."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Committed in `059105e` (models, fine-tune tool, RL), `622b139` (note, manifest, status page), `71ddfbb` (queue scripts), `3888d81` (probe-based settings), `7981599` (queue for the second half). Missing: the governing note's \"Probes and the episode budget\" and \"Queue\" sections were never filled in and it has no results section; result files are on disk only (`artifacts/` is in `.gitignore`, no commit for them); no research-log entry; the results table is in `notes/system-paper.html` (Table 5), which is not committed."
+          },
+          {
+            "kind": "text",
+            "text": "Runs: [pi0.5 ReinFlow](https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/meq8b42k), [ACT fine-tune](https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/j6kb6b9j), [ACT PPO lr 2e-7](https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/5p0l4myo), [ACT PPO lr 1e-5, aborted](https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/g70vi94p), [SmolVLA fine-tune](https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/6yamgpja), [entries 03-07 re-run](https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/57m6uu0r), [tranche status page](https://claude.ai/artifact/Dt7rfwHp88iE4d1e8VPZQi)."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/retry-tranche-20261004.md",
+                "note": "why, the user's decisions, the pass bars, the design"
+              },
+              {
+                "path": "notes/system-paper.html",
+                "note": "Table 5 (all held-out results) and notes on source disagreements"
+              },
+              {
+                "path": "notes/retry-tranche-status.html",
+                "note": "the status page source"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/retry_tranche_20261004/act_ft/result.json",
+                "note": "ACT fine-tune numbers"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/retry_tranche_20261004/smolvla_ft/result.json",
+                "note": "SmolVLA fine-tune numbers"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/retry_tranche_20261004/rl_pi05/result.json",
+                "note": "pi0.5 ReinFlow numbers and monitoring history"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/retry_tranche_20261004/rl_act/result.json",
+                "note": "aborted ACT PPO (lr 1e-5) numbers"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/retry_tranche_20261004/rl_act_lr2e-7/result.json",
+                "note": "ACT PPO lr 2e-7 numbers and monitoring history"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/retry_tranche_20261004/rl_smolvla/progress.json",
+                "note": "SmolVLA ReinFlow: warm-up, 0 episodes"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/retry_tranche_20261004/budget.json",
+                "note": "episode budget and per-run arguments"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/retry_tranche_20261004/rerun_03_07/comparison.md",
+                "note": "entries 03-07, MuJoCo 3.11 against 3.9"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/retry_tranche_20261004/status_docs/",
+                "note": "per-run status rows, counts of changed numbers per entry"
+              },
+              {
+                "path": "simulation_code/queue_retry_tranche_20261004.sh, queue_retry_probes_20261004.sh, queue_retry_remaining_20261005.sh",
+                "note": "the queues; the last one records why runs were repeated"
+              },
+              {
+                "path": "memory: retry-tranche-20261004.md",
+                "note": "decisions, restarts, and the Nov 5 correction of the results"
+              },
+              {
+                "path": "notes/reinflow-inference-sampler-fix.md, notes/smolvla-coordinate-fix.md, notes/smolvla-processor-contract-fix.md",
+                "note": "January-April fixes from the old stack; background only, no numbers used"
+              },
+              {
+                "path": "commits 059105e · 622b139 · 71ddfbb · 3888d81 · 7981599",
+                "note": "code · note and status page · queues · settings · second half"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

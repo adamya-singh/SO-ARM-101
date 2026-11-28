@@ -351,5 +351,683 @@
         "note": "built, fixes, analysis"
       }
     ]
+  },
+  "post": {
+    "title": "42. If every training episode gets its own servo physics, does the policy cope with the real-arm stand-in?",
+    "tldr": "Only with the soft servo it was trained around. There it wins clearly where stiff-trained policies collapse, but it falls apart on the stiff default simulator. It learned one servo, not servos in general, because the ranges never contained a stiff one.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "Every policy so far was trained on stiff simulated servos, and the real elbow is soft. On a soft servo those policies collapse.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The default simulator has stiff servos (the motors in the joints): a joint goes almost exactly where it is told. A probe in October showed the real elbow is soft. It sags and stops short of its target. So I want a policy that copes with a soft servo like the real one without losing the normal simulator. The idea from the outside review is physics randomization: every training episode draws its own servo stiffness, friction, delay and so on."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* the stiff-trained policies score almost nothing on the soft servo and on the real-arm stand-in, even though they do fine on the stiff default. What I didn't know was whether randomizing around the measured servo fixes that, and what it costs on the stiff one."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The real-arm stand-in (servo + real_like) is the soft servo plus a 50 ms delay, sensor noise and an 8 g cube. This was step 2 of the outside review's three steps. The arm model is still the SO-100."
+          },
+          {
+            "kind": "table",
+            "head": [
+              "Term",
+              "Meaning"
+            ],
+            "rows": [
+              [
+                "Policy",
+                "The network that drives the arm from the wrist camera image and the joint angles"
+              ],
+              [
+                "Teacher",
+                "A scripted program that knows where the cube is and solves the task; the policy learns to copy it"
+              ],
+              [
+                "Chunk",
+                "The next 90 joint commands, output at once"
+              ],
+              [
+                "Execute 90 / execute 30",
+                "Run the whole chunk before looking again / look again after 30 commands and replace the rest"
+              ],
+              [
+                "CNN",
+                "A small image network trained from scratch, always execute 90"
+              ],
+              [
+                "ACT",
+                "A transformer policy, fine-tuned"
+              ],
+              [
+                "PPO",
+                "A reinforcement-learning method, run on top of the ACT fine-tune"
+              ],
+              [
+                "Held-out",
+                "10 cube placements the policy never trained on, 3 tries each, so scores are out of 30"
+              ],
+              [
+                "Servo",
+                "The motor in a joint. Nominal servos are stiff: kp 50, friction 0.1 on every joint"
+              ],
+              [
+                "Measured-servo scene",
+                "A copy of the simulator with the soft servo measured on the real elbow in October"
+              ],
+              [
+                "Compensated teacher",
+                "On that scene it commands a little past the target so the soft joint lands in the right place"
+              ],
+              [
+                "Relative limit",
+                "A safety rule that holds a command too far from where the joint is"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "I captured demos under random physics around the measured soft servo, trained CNN and ACT policies on them, and scored them in four versions of the simulator.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "First I checked the teacher can still solve the task under random physics. Then I captured demos with a new physics draw for every placement, trained three CNN seeds, fine-tuned ACT, and ran PPO on top. Every policy was scored at execute 90 in four cells (a cell is one version of the simulator): the stiff default, the soft servo, the real-arm stand-in, and a fresh random draw on every try."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if the new policies beat the stiff-trained ones on the soft servo and the stand-in, and lose at most a little on the stiff default, randomization is the way to the real arm. If they lose the stiff default, the randomization is too narrow."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Regime",
+                "bench_physics_v1, centred on the October servo model"
+              ],
+              [
+                "What is randomized",
+                "Servo stiffness, damping, friction, arm mass, command delay, sensor noise, cube mass and friction"
+              ],
+              [
+                "Inference pause",
+                "0 to 1000 ms, physics keeps running"
+              ],
+              [
+                "Scene",
+                "Measured-servo scene (SO-100 arm), compensated teacher"
+              ],
+              [
+                "Capture",
+                "7200 placements, each under its own random draw"
+              ],
+              [
+                "CNN",
+                "Seeds 202, 101, 303, on the first 4800 placements"
+              ],
+              [
+                "ACT",
+                "Fine-tuned on all 7200; PPO on top with every training episode under its own draw"
+              ],
+              [
+                "Evaluation",
+                "tools/eval_policy.py, execute 90, cells nominal, servo, servo + real_like, servo + random"
+              ],
+              [
+                "Bar",
+                "Beat the matching baseline on servo and servo + real_like, lose at most 3 of 30 on nominal"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Predictions",
+        "gist": "I wrote down one bar per policy family before the run. Each held halfway: the soft-servo half passed and the stiff-default half failed.",
+        "story": [
+          {
+            "kind": "predictions",
+            "items": [
+              {
+                "text": "The CNN, pooled over three seeds, beats the stiff-trained CNN on the soft servo and the real-arm stand-in, and loses at most 3 of 30 on the stiff default.",
+                "result": "half"
+              },
+              {
+                "text": "The ACT fine-tune beats the stiff-trained ACT fine-tune on the soft servo and the real-arm stand-in, and loses at most 3 of 30 on the stiff default.",
+                "result": "half"
+              },
+              {
+                "text": "ACT + PPO beats the stiff-trained ACT + PPO on the soft servo and the real-arm stand-in, and loses at most 3 of 30 on the stiff default.",
+                "result": "half"
+              }
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Half, because every new policy wins the two soft-servo cells and loses far more than 3 on the nominal scene. The bars are written in `tools/tranche_20261105b.json`."
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "On the real-arm stand-in the new policies win clearly. On the stiff default they collapse. It learned that one servo.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "On the real-arm stand-in every stiff-trained policy collapses and the new ones win:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 30,
+              "rows": [
+                {
+                  "label": "Stiff-trained ACT fine-tune",
+                  "value": 0,
+                  "note": "baseline",
+                  "tone": "grey"
+                },
+                {
+                  "label": "Stiff-trained ACT + PPO",
+                  "value": 0,
+                  "note": "baseline",
+                  "tone": "grey"
+                },
+                {
+                  "label": "Stiff-trained CNN",
+                  "value": 1,
+                  "note": "4800 placements",
+                  "tone": "grey"
+                },
+                {
+                  "label": "Perturbed-teacher ACT (exp. 41)",
+                  "value": 0,
+                  "note": "baseline",
+                  "tone": "grey"
+                },
+                {
+                  "label": "Physics ACT fine-tune",
+                  "value": 15,
+                  "note": "execute 90",
+                  "tone": "accent"
+                },
+                {
+                  "label": "Physics ACT + PPO",
+                  "value": 17,
+                  "note": "execute 90",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "Physics ACT + PPO, execute 30",
+                  "value": 20,
+                  "note": "replanning",
+                  "tone": "accent"
+                }
+              ]
+            },
+            "caption": "**On the soft servo with delay and noise, only the physics policies work.** Held-out successes out of 30 in the servo + real_like cell."
+          },
+          {
+            "kind": "text",
+            "text": "On the stiff default it is the other way round:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 30,
+              "rows": [
+                {
+                  "label": "Stiff-trained ACT fine-tune",
+                  "value": 20,
+                  "note": "own earlier eval",
+                  "tone": "grey"
+                },
+                {
+                  "label": "Stiff-trained ACT + PPO",
+                  "value": 24,
+                  "note": "own earlier eval",
+                  "tone": "grey"
+                },
+                {
+                  "label": "Stiff-trained CNN",
+                  "value": 6,
+                  "note": "own earlier eval",
+                  "tone": "grey"
+                },
+                {
+                  "label": "Perturbed-teacher ACT (exp. 41)",
+                  "value": 18,
+                  "note": "own earlier eval",
+                  "tone": "grey"
+                },
+                {
+                  "label": "Physics ACT fine-tune",
+                  "value": 3,
+                  "note": "execute 90",
+                  "tone": "accent"
+                },
+                {
+                  "label": "Physics ACT + PPO",
+                  "value": 3,
+                  "note": "execute 90",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "Physics ACT + PPO, execute 30",
+                  "value": 0,
+                  "note": "replanning",
+                  "tone": "accent"
+                }
+              ]
+            },
+            "caption": "**On the stiff default simulator the physics policies collapse.** Held-out successes out of 30 in the nominal cell."
+          },
+          {
+            "kind": "text",
+            "text": "So it learned the soft servo it was trained around, which is useful only if the real arm really is that soft. Nobody had confirmed that. The decision on Nov 7 was to read the real servo gains and to build a second regime that spans soft to stiff, judged on the stiff default and the stand-in together at execute 30. The fully random cell is low for everyone."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Policy",
+              "Nominal",
+              "Servo",
+              "Servo + real_like",
+              "Servo + random"
+            ],
+            "rows": [
+              [
+                "Baseline ACT fine-tune (stiff-trained)",
+                "20",
+                "3",
+                "0",
+                "2"
+              ],
+              [
+                "Baseline ACT + PPO",
+                "24",
+                "3",
+                "0",
+                "3"
+              ],
+              [
+                "Baseline CNN, 4800 placements",
+                "6",
+                "0",
+                "1",
+                "1"
+              ],
+              [
+                "Perturbed-teacher ACT fine-tune (exp. 41)",
+                "18",
+                "6",
+                "0",
+                "1"
+              ],
+              [
+                "Perturbed-teacher CNN, 3 seeds, of 90",
+                "",
+                "8",
+                "0",
+                "2"
+              ],
+              [
+                "Physics ACT fine-tune",
+                "3",
+                "15",
+                "15",
+                "4"
+              ],
+              [
+                "Physics ACT + PPO",
+                "3",
+                "18",
+                "17",
+                "5"
+              ],
+              [
+                "Physics ACT + PPO, execute 30",
+                "0",
+                "27 (trainer's own evaluation)",
+                "20",
+                ""
+              ],
+              [
+                "Physics CNN, 3 seeds pooled, of 90",
+                "2",
+                "21",
+                "20",
+                "5"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Scores are out of 30 except the CNN rows marked of 90. The second-regime target was at least 15 of 30 on both nominal and servo + real_like at execute 30 (experiment 45)."
+          }
+        ]
+      },
+      {
+        "name": "Why \u00b7 teacher ceiling",
+        "gist": "**The teacher can solve most random draws, after two fixes.** It misses one held-out placement on the soft servo, which caps those cells below a perfect score.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The teacher can solve most random draws, but only after two fixes.** Training data only contains episodes the teacher completes safely. If most draws are unsolvable the capture is small and biased. The first scan admitted well under half. Most of those failures were relative-limit holds on the gripper at the release under delay (a relative limit holds a command that is too far from where the joint is). Pacing the gripper opening and raising the low end of the stiffness range fixed most of it. The teacher still misses one held-out placement on the soft servo, so the best possible score there is 27 of 30."
+          },
+          {
+            "kind": "table",
+            "head": [
+              "Scan",
+              "Admitted"
+            ],
+            "rows": [
+              [
+                "First scan",
+                "73 of 200"
+              ],
+              [
+                "Teacher paces its gripper opening",
+                "141 of 200"
+              ],
+              [
+                "Also raise the low end of stiffness from 0.5 to 0.7",
+                "247 of 300"
+              ]
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "After the two fixes 82% of draws are admitted. The placement the teacher misses is pose_000. Files: `feasibility_scan.json`, `feasibility_scan_gripcap.json`, `feasibility_scan_final.json`."
+          }
+        ]
+      },
+      {
+        "name": "Why \u00b7 outside the ranges",
+        "gist": "**The stiff default lies outside every range the policy trained on.** The policy learned the teacher's trick for a soft elbow, and on a stiff elbow that trick stops the jaw too high.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The stiff default lies outside every range the policy trained on.** The handoff assumed that ranges that are too wide only make a policy more cautious. Turns out the nominal elbow is far stiffer and the nominal friction lower than anything in training, and setting either one alone back to nominal breaks the policy. On the soft servo the policy commands the elbow ahead of where it is. That is the teacher's compensation for sag, learned. Think of a driver who learned to always steer against a car that pulls to one side: give him a car that drives straight and he drifts off. With a stiff elbow the lead shrinks, the jaw stops higher over the cube, and most rollouts end as an incomplete pickup."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 30,
+              "rows": [
+                {
+                  "label": "Soft servo scene",
+                  "value": 18,
+                  "note": "reference",
+                  "tone": "grey"
+                },
+                {
+                  "label": "Soft scene, elbow at nominal stiffness",
+                  "value": 0,
+                  "note": "execute 90",
+                  "tone": "bad",
+                  "strong": true
+                },
+                {
+                  "label": "Soft scene, friction at nominal",
+                  "value": 3,
+                  "note": "execute 90",
+                  "tone": "bad"
+                }
+              ]
+            },
+            "caption": "**Changing one property back to nominal is enough to break it.** Physics ACT + PPO, held-out successes out of 30. With the stiff elbow the lead falls from 2.9 to 0.9 units and the jaw stops 4.7 mm higher (29.3 against 24.6 mm over the cube centre); 21 of 30 rollouts end as an incomplete pickup."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Property",
+              "Nominal scene",
+              "Trained range"
+            ],
+            "rows": [
+              [
+                "Elbow stiffness kp",
+                "50",
+                "4.5 to 13"
+              ],
+              [
+                "Friction",
+                "0.1",
+                "minima of 0.12 to 0.39 on five joints"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "The two diagnostic scenes are copies of the servo scene with one property set to its nominal value, built in the Nov 7 analysis. Files: `experiments/analysis_20261107/`."
+          }
+        ]
+      },
+      {
+        "name": "Why \u00b7 replanning",
+        "gist": "**Looking again more often helps on soft servos and not on stiff ones.** The error is a fixed offset the policy cannot see.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Looking again more often helps on soft servos and not on stiff ones.** If the policy could see its error on the next look, replanning every 30 commands would correct it. On the stand-in it does help a bit. On the stiff default and the stiff elbow it does basically nothing. The error is a fixed offset the policy cannot sense from one frame and its joint angles. Re-reading a map that is drawn wrong does not get you there."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 30,
+              "rows": [
+                {
+                  "label": "Real-arm stand-in, execute 90",
+                  "value": 17,
+                  "note": "",
+                  "tone": "grey"
+                },
+                {
+                  "label": "Real-arm stand-in, execute 30",
+                  "value": 20,
+                  "note": "",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "Nominal, execute 90",
+                  "value": 3,
+                  "note": "",
+                  "tone": "grey"
+                },
+                {
+                  "label": "Nominal, execute 30",
+                  "value": 0,
+                  "note": "",
+                  "tone": "accent"
+                },
+                {
+                  "label": "Stiff elbow, execute 90",
+                  "value": 0,
+                  "note": "",
+                  "tone": "grey"
+                },
+                {
+                  "label": "Stiff elbow, execute 30",
+                  "value": 1,
+                  "note": "",
+                  "tone": "accent"
+                }
+              ]
+            },
+            "caption": "**Replanning lifts the soft cell and leaves the stiff ones near zero.** Physics ACT + PPO, held-out successes out of 30."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "Every cell uses the same placements and tries, and the bar was written first. It is one ACT seed, simulation only, and the baselines' nominal scores come from older evaluations.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "Every cell and policy uses the same held-out placements and the same three tries, and all the numbers are in one matrix.json.",
+                "ok": true
+              },
+              {
+                "text": "The bar was written in the tranche manifest before the run.",
+                "ok": true
+              },
+              {
+                "text": "The CNN has three seeds.",
+                "ok": true
+              },
+              {
+                "text": "ACT is one seed and PPO is one run.",
+                "ok": false
+              },
+              {
+                "text": "Simulation only. The soft servo scene is a stand-in for the real arm, fitted from one probe.",
+                "ok": false
+              },
+              {
+                "text": "The baseline and perturbed-teacher policies were only scored in the three servo cells of this matrix. Their nominal scores come from their own earlier evaluations.",
+                "ok": false
+              },
+              {
+                "text": "The memory note records the physics ACT fine-tune at 18 of 30 on the soft servo from the trainer's own evaluation, while the later matrix.json says 15 of 30. The tables use the matrix.",
+                "ok": false
+              },
+              {
+                "text": "The run was restarted twice, first for a capture failure and then for out-of-memory kills. The re-run skipped the parts that had finished.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "\"Wide\" randomization only covers what its ranges contain.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "\"Wide\" randomization only covers what its ranges contain. Check that every scene you will test on lies inside the trained ranges before reading the scores. One rule carries forward for these policies: they are trained on compensated commands, so the runner's servo assist must be off when they run."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Two follow-ups, both done since: a regime that spans soft to stiff, and reading the real servo gain.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Span soft to stiff in the physics randomization",
+                "why": "Done as experiment 45. It passes: 24 nominal and 19 real_like at execute 30."
+              },
+              {
+                "title": "Read the real servo P gain",
+                "why": "Done as experiment 44. It decides which end of the range the real arm sits on."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "It finished, but three stages had to be fixed and re-run: a capture failure and two out-of-memory kills.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                     result\ncapture                   trouble  pose_044 unsafe contact after success; --skip-failed, re-queued\nCNN seeds 202, 101, 303   trouble  out of memory once, fixed, re-run\nACT fine-tune             ok       all 7200 placements\nACT PPO                   trouble  out of memory once, fixed, re-run\nevaluation matrix         ok       4 cells; new, step-1 and baseline policies\nreport                    ok       tools/eval_matrix_report.py wrote matrix.json\ndiagnostic scenes         ok       stiff elbow, low friction, added Nov 7"
+          },
+          {
+            "kind": "text",
+            "text": "Queued Nov 6 at 00:54, re-queued twice, analysed Nov 7. The capture first stopped on one placement that made unsafe contact after the task had already succeeded, so I re-queued it with `--skip-failed`. Then the CNN training and PPO were each killed once for running out of memory. All three were fixed and re-run, and the re-run skipped what had finished."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Committed in `2736343` and `157b1fa` (built), `ebfd93e` (job ids), `7dd23ea`, `1634be7` and `ed08f35` (fixes and re-queue), `38d9fa5` (analysis). Analysed in `notes/vision-rung-notebook.md`, section dated 2026-11-07. Missing: a research-log entry."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/handoff-20261105.md",
+                "note": "step 2 as specified, the servo model values"
+              },
+              {
+                "path": "tools/tranche_20261105b.json",
+                "note": "the bars written before the run"
+              },
+              {
+                "path": "simulation_code/queue_physics_rand_20261105.sh",
+                "note": "the queue"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/physics_rand_20261105/matrix.json",
+                "note": "every cell's successes"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/physics_rand_20261105/feasibility_scan.json, feasibility_scan_gripcap.json, feasibility_scan_final.json",
+                "note": "73/200, 141/200, 247/300"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/analysis_20261107/",
+                "note": "diagnostic scenes and their evaluations"
+              },
+              {
+                "path": "notes/vision-rung-notebook.md",
+                "note": "\"Steps 1-3 ... analysed together (2026-11-07)\": table, lead, jaw height"
+              },
+              {
+                "path": "~/.claude/projects/-home-win10ubuntu-projects-SO-ARM-101/memory/physics-randomization-20261105.md",
+                "note": "how the regime works, scan, troubles"
+              },
+              {
+                "path": "~/.claude/projects/-home-win10ubuntu-projects-SO-ARM-101/memory/steps-1-3-analysis-20261107.md",
+                "note": "the analysis in short"
+              },
+              {
+                "path": "commits 2736343, 157b1fa, ebfd93e, 7dd23ea, 1634be7, ed08f35, 38d9fa5",
+                "note": "built, fixes, analysis"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

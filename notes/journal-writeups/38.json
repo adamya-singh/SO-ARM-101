@@ -291,5 +291,441 @@
         "note": "runner support · lag tooling · guards · compensation and notes"
       }
     ]
+  },
+  "post": {
+    "title": "38. Does the pi0.5 policy from experiment 37 work on the real arm?",
+    "tldr": "No. On its first live episode the arm stopped short of its survey pose, couldn't see the cube, and pressed on the table until it was unplugged. The safety gate only checked each command, so nothing stopped it. The runner now checks the outcome too.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "pi0.5 succeeded on half the held-out placements in simulation. This was the first time any policy that uses a survey pose ran on the real arm.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "In experiment 37, pi0.5 (a large pretrained model, fine-tuned in simulation) succeeded on 5 of 10 held-out placements. The next question is the one that matters: does it work on the real arm? It was also the first real-arm run of any policy that uses a survey pose, a raised pose where the wrist camera can see the whole bench. The frame taken there is how the policy finds the cube."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* the only earlier live policy was a small CNN with the cube in a fixed place, which scored 30/30 held-out in simulation and re-read the camera only every 90 steps. Nothing with this kind of plan had moved the real arm. What I didn't know was whether the simulator's motors behave like the real ones closely enough for it."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The policy outputs a chunk: the next commands, written as offsets from the joint angles it measures at the moment it reads the camera. \"Execute 30\" means it re-reads the camera and replans every 30 steps. An episode is 480 steps, and in the first 90 the arm moves to the survey pose."
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "I ran the pi0.5 checkpoint live with motion enabled, replanning every 30 steps. The usual rehearsal and preflight steps were skipped.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "I ran the pi0.5 checkpoint on the real arm with motion enabled, at execute 30. The runner is the program that sends commands to the real servos. Its gate checked three things per command: joint range, a floor for the shoulder, and speed. Episodes 14 to 20 are from that night, and episode 20 is the one that ran in full. The cube sat in the same place as a simulated placement that succeeds."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if the arm picks the cube up and puts it back, the simulator is close enough to go live. If not, what differs between the simulated and the real arm."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Tool",
+                "tools/run_physical_episode.py, motion enabled"
+              ],
+              [
+                "Policy",
+                "pi0.5 checkpoint from experiment 37, execute 30"
+              ],
+              [
+                "Episodes",
+                "14 to 20 on Oct 4; episode 20 ran in full"
+              ],
+              [
+                "Cube in episode 20",
+                "about (8, 297) mm, the same place as a simulated placement that succeeds"
+              ],
+              [
+                "Gate before this run",
+                "per command: joint range, shoulder floor, speed"
+              ],
+              [
+                "End of episode",
+                "motor torque kept on, by design"
+              ],
+              [
+                "Authorization",
+                "the user had allowed live runs without a confirmation prompt, assuming the gate made motion safe"
+              ],
+              [
+                "Skipped",
+                "the usual rehearsal and preflight steps"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "No. The arm ended its first move in the wrong pose, couldn't see the cube, did a full pick motion beside its own base, and pressed on the table until it was unplugged. Part of the arm came off.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "No. In episode 20 the survey move stopped short, so the camera sat low and the towel and cube were out of frame. From there the policy turned the base and ran a whole open, descend, close, lift, release sequence beside the base, with the jaw tips commanded almost down to the table. Later the commands led the joints, which means the arm was pushing on the table. All the actions ran, torque stayed on, and it kept pressing until the user unplugged it. Part of the arm came off."
+          },
+          {
+            "kind": "text",
+            "text": "The decision: the runner gets guards that check the outcome, and a new kind of policy now gets a staged first run. What is still unknown is whether any pi0.5 checkpoint can run safely on these motors."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Episode 20",
+              "Simulator, same placement",
+              "Real arm"
+            ],
+            "rows": [
+              [
+                "Elbow command at step 30",
+                "72.1",
+                "78.1"
+              ],
+              [
+                "Elbow command at step 60",
+                "55.1",
+                "66.8"
+              ],
+              [
+                "Elbow at the end of the survey move",
+                "55.4",
+                "68.7"
+              ],
+              [
+                "Camera height at the survey pose",
+                "0.235 m",
+                "0.178 m"
+              ],
+              [
+                "Cube visible in the survey frame",
+                "yes",
+                "no (bench seen only to about 250-290 mm)"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Elbow values are servo units. The survey move stopped with the elbow 13 units short (0.217 rad from the survey pose), and the camera sat 6 cm low. From step 90 the base turned about 48 degrees, and the jaw tips were commanded down to 4 mm. At steps 315-325 and 438-444 the commands led the joints by 6 to 11 units. All 480 actions ran with only 5 holds."
+          }
+        ]
+      },
+      {
+        "name": "Why · replanning on a lagging elbow",
+        "gist": "**Each replan restarts from the measured pose, and the real elbow trails its command more than the simulated one.** Two replans fell inside the survey move, so the plan kept restarting from a lagging elbow.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Each replan restarts from the measured pose, and the real elbow trails its command more than the simulated one.** Two of the replans fall inside the survey move, so each one restarts the plan from where the elbow lags, not where it was told to go. Think of re-reading the map from where you are standing, while still walking. The old CNN had as much lag mid-move, but it only re-read every 90 steps, when the arm was nearly at rest. With a slowed elbow the simulator reproduces the failure:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 10,
+              "rows": [
+                {
+                  "label": "normal sim, execute 30",
+                  "value": 4,
+                  "note": "recorded run: 5",
+                  "tone": "grey"
+                },
+                {
+                  "label": "normal sim, adaptive comp.",
+                  "value": 5,
+                  "note": "",
+                  "tone": "grey"
+                },
+                {
+                  "label": "Oct 4 elbow, execute 30",
+                  "value": 0,
+                  "note": "as trained",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "Oct 4 elbow, execute 90",
+                  "value": 0,
+                  "note": "",
+                  "tone": "accent"
+                },
+                {
+                  "label": "Oct 4 elbow, 90 then 30",
+                  "value": 0,
+                  "note": "",
+                  "tone": "accent"
+                },
+                {
+                  "label": "Oct 4 elbow, adaptive comp.",
+                  "value": 5,
+                  "note": "",
+                  "tone": "accent"
+                },
+                {
+                  "label": "Sep 10 elbow, execute 30",
+                  "value": 1,
+                  "note": "",
+                  "tone": "blue"
+                },
+                {
+                  "label": "Sep 10 elbow, adaptive comp.",
+                  "value": 3,
+                  "note": "",
+                  "tone": "blue"
+                }
+              ]
+            },
+            "caption": "**A slowed elbow takes pi0.5 to zero, and reading less often doesn't save it.** Successes out of 10 held-out placements, one repeat each. A rerun moves a count by about one. The adaptive lag compensation brings it back, in simulation only."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Simulated elbow",
+              "Execute 30 as trained",
+              "Execute 90",
+              "First chunk 90, then 30",
+              "Adaptive compensation"
+            ],
+            "rows": [
+              [
+                "Normal simulator (baseline)",
+                "4 (recorded run: 5)",
+                "recorded run: 4",
+                "",
+                "5"
+              ],
+              [
+                "Slowed to match Oct 4 (0.16)",
+                "0",
+                "0",
+                "0",
+                "5"
+              ],
+              [
+                "Slowed to match Sep 10 (0.45)",
+                "1",
+                "",
+                "",
+                "3"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Method: compared the real commands and joint readings (`steps.csv`) with the simulator's telemetry for the matching placement, fitted how fast each joint follows its command, and replayed the policy in the simulator with that slower elbow. Reading less often repairs the survey pose but still scores 0. Files: `lag_stress_20261004/summary.json`, `servo_lag_fit.json` (elbow 0.16 on Oct 4, 0.45 on Sep 10)."
+          }
+        ]
+      },
+      {
+        "name": "Why · a gate that checks commands",
+        "gist": "**Every command in episode 20 was legal.** The gate checked range and speed, so it had nothing that could notice the arm was in the wrong place or pushing.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Every command in episode 20 was legal.** Each one was inside the joint ranges and the speed limit, so the gate never fired. It's like a speed camera that can't tell you're driving on the pavement. So I added guards that check the outcome: is the arm where the plan assumed, can it see the target, is it pushing. I replayed old episodes through them with the arm unpowered. Both replays of episode 20 stop it well before the pressing started."
+          },
+          {
+            "kind": "table",
+            "head": [
+              "Episode replayed through the guards",
+              "Result"
+            ],
+            "rows": [
+              [
+                "Episode 20",
+                "stops at step 90: survey pose not reached"
+              ],
+              [
+                "Episode 20, survey checks off",
+                "stops at step 173: jaw tip at 20.6 mm, under the 22 mm floor"
+              ],
+              [
+                "Episode 16 (room lights off)",
+                "stops at step 0: dark frame"
+              ],
+              [
+                "Episodes 2, 4, 9, 10, 13 and 9 good sim rollouts (baseline)",
+                "no trip"
+              ]
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The new guards, on by default: refuse a dark frame; require the arm to be at the survey pose and something towel-and-cube-like in the survey frame; keep the jaw tip at least 22 mm up and over the work area; stop if a joint sits more than 7 units from its command for 10 steps. A trip ends the episode, and after any episode the servos are told to hold where they are so they stop pushing. The pressing started near step 300. The stall check alone would not have caught episode 20."
+          },
+          {
+            "kind": "text",
+            "text": "Files: `lag_stress_20261004/guard_replay_survey_policies.json` (stops at step 90), `guard_replay_no_survey_checks.json` (stops at step 173)."
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "The account comes from the episode's own recordings, and the simulator reproduces the failure. But it is one episode, two numbers in the record were wrong, and the guards were only tested by replay.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "The account comes from the episode's own recordings (commands, joint readings, camera frames), compared with simulator telemetry for a placement within 5 mm of the real cube.",
+                "ok": true
+              },
+              {
+                "text": "The simulator reproduces the failure once the elbow is slowed (0 of 10), so the cause is tested, not only argued.",
+                "ok": true
+              },
+              {
+                "text": "The record's \"about 105 degrees\" is wrong, and the notebook corrects it the same day: the base turned about 48 degrees, which successful rollouts also reach. The abnormal part was the jaw height, 4 mm against 30+ in every success.",
+                "ok": false
+              },
+              {
+                "text": "The record's \"lag 7-8 vs 2-3\" and the first reading that the elbow got three times slower since September were both corrected later that day in experiment 39: the elbow follows about as fast as in simulation but rests short of its command under load.",
+                "ok": false
+              },
+              {
+                "text": "It is one episode, and the guards were tested by replay only, not on the arm.",
+                "ok": false
+              },
+              {
+                "text": "The run was under dim coloured light, outside what the training images cover, and that was not measured as a cause.",
+                "ok": false
+              },
+              {
+                "text": "The assistant first told the user episode 20 had not started, because the tool call came back as rejected. It had run, and the run directory was the evidence.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "A gate that only checks each command can't tell that the arm is in the wrong place. Check the outcome too.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "A gate that only checks each command (range, speed) can't tell that the arm is in the wrong place. Check the outcome too: is the arm where the plan assumed, can it see the target, is it pushing on something. And the replan schedule that helped in simulation is exactly what broke on the arm. So a schedule has to be tested against real motor behaviour before it goes live."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The user renewed the permission to run on the arm the same night. Two more pi0.5 episodes ran on Oct 6: episode 21 was stopped by the survey guard, and episode 22 lost the servo connection near step 166 and cracked the shoulder motor holder."
+          }
+        ]
+      },
+      {
+        "name": "What next",
+        "gist": "Measure the real servos once and build them in, give every new policy class a staged first run, and train with motor physics that vary.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "How do the real servos respond to a command?",
+                "why": "The user's direction that night: measure the real servo response once and build it in. Done as experiment 39."
+              },
+              {
+                "title": "Staged first run for any new policy class",
+                "why": "Rehearse in simulation, preflight, survey move only, then a full episode. These were skipped here."
+              },
+              {
+                "title": "Train with motor physics that vary",
+                "why": "The lag compensation is a stopgap for this checkpoint. The durable fix is a policy that has seen slow and soft motors in training."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "Finished as an incident: the user unplugged the arm on Oct 4. The cause analysis, guards and lag compensation followed the same day, in simulation only.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage              result   note\nepisode 16         trouble  lights off, frame mean 1.4 of 255, aborted on 15 holds\nepisode 20         trouble  survey short, cube out of view, pressed on table\ncause analysis     ok       real commands vs sim telemetry, lag stress\nguards             ok       workspace, survey, stall, brightness; replay only\nlag compensation   ok       5/10 normal, 5/10 Oct 4 lag, 3/10 Sep 10 lag"
+          },
+          {
+            "kind": "text",
+            "text": "Two things went wrong on the arm. In episode 16 the room lights were off, and the real-frame check had passed on the black frame. Episode 20 is the incident: part of the arm came off. Two days later the shoulder motor holder cracked in episode 22."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Committed in `fe6628b` (pi0.5 in the runner), `a5141b1` (lag tooling), `c382310` (guards), `6984f1a` (compensation, results, notes). Written up in `notes/vision-rung-notebook.md` and flagged in `notes/bench-pick-replace-v1.md` (\"read before any live run\"). Missing: a research-log entry. Hardware: part of the arm came off on Oct 4 and the shoulder motor holder cracked on Oct 6; reported fixed by Nov 5 (memory note)."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/vision-rung-notebook.md",
+                "note": "section \"First live pi0.5 run (2026-10-04)\": what happened, cause, lag table, guards"
+              },
+              {
+                "path": "memory: pi05-live-incident-20261004.md",
+                "note": "the incident note, with its same-day corrections and the Oct 6 update"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/physical/episode_20_20261004_pi05/",
+                "note": "run.json, steps.csv, camera.mp4 of the incident episode"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/lag_stress_20261004/summary.json",
+                "note": "lag stress counts per condition"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/lag_stress_20261004/servo_lag_fit.json",
+                "note": "per-joint response fit (elbow 0.16 on Oct 4, 0.45 on Sep 10)"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/lag_stress_20261004/guard_replay_survey_policies.json",
+                "note": "guard replay: episode 20 stops at step 90"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/lag_stress_20261004/guard_replay_no_survey_checks.json",
+                "note": "guard replay with survey checks off: stops at step 173"
+              },
+              {
+                "path": "notes/system-paper.html",
+                "note": "section 7 and the notes: guards, the Oct 6 episodes"
+              },
+              {
+                "path": "notes/bench-pick-replace-v1.md",
+                "note": "\"Update 2026-10-04\" status block"
+              },
+              {
+                "path": "commits fe6628b · a5141b1 · c382310 · 6984f1a",
+                "note": "runner support · lag tooling · guards · compensation and notes"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

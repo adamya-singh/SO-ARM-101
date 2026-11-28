@@ -308,5 +308,544 @@
         "note": "built, gate, job ids, analysis"
       }
     ]
+  },
+  "post": {
+    "title": "43. If the simulator switches to the SO-101 arm and nothing else changes, do the same recipes give the same scores?",
+    "tldr": "No, they go up, a lot. Aim stays about the same, so the whole gain is grasp tolerance: the SO-101 gripper accepts grasps the SO-100 gripper rejected. That is only good news if the real gripper is as forgiving, and nobody has measured that.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "The real arm is an SO-101, but the simulator has been using the older SO-100 model. I wanted to know if switching changes anything.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The real arm is an SO-101. The simulator used Menagerie's SO-100 (Menagerie is a public collection of robot models for MuJoCo) with an SO-101 camera mount bolted on. We left the official SO-101 model in August because its collision shapes made the grasp impossible. Menagerie now ships an SO-101 with box and sphere gripper pads that fix this. So the question is simple: switch the model, change nothing else, and see if the scores hold."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* the simulated arm is literally a different model from the one on the bench. What I didn't know was whether the switch is safe, or whether it hides problems that only show up with the new model."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "This was step 3 of the outside review's three steps."
+          },
+          {
+            "kind": "table",
+            "head": [
+              "Term",
+              "Meaning"
+            ],
+            "rows": [
+              [
+                "Policy",
+                "The network that drives the arm from the wrist camera image and the joint angles"
+              ],
+              [
+                "Teacher",
+                "A scripted program that knows where the cube is and solves the task; the policy learns to copy it"
+              ],
+              [
+                "Chunk",
+                "The next 90 joint commands, output at once"
+              ],
+              [
+                "Execute 90 / execute 30",
+                "Run the whole chunk before looking again / look again after 30 commands and replace the rest"
+              ],
+              [
+                "CNN",
+                "A small image network trained from scratch, always execute 90"
+              ],
+              [
+                "ACT",
+                "A transformer policy, fine-tuned"
+              ],
+              [
+                "PPO",
+                "A reinforcement-learning method, run on top of the ACT fine-tune"
+              ],
+              [
+                "Held-out",
+                "10 cube placements the policy never trained on, 3 tries each, so scores are out of 30"
+              ],
+              [
+                "Menagerie",
+                "A public collection of robot models for the MuJoCo simulator"
+              ],
+              [
+                "Lateral error",
+                "The sideways jaw-to-cube error at step 250, just before the jaws close"
+              ],
+              [
+                "Hand-eye residual",
+                "A camera calibration error, in pixels"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "I built two SO-101 scenes, checked the teacher, then re-ran the exact ACT and CNN recipes on each and compared with the SO-100.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "I built two SO-101 scenes. One keeps the bench's dynamics (how stiff the simulated servos are and how the physics is stepped). The other uses Menagerie's dynamics as shipped. The calibrated camera and the jaw-tip reference points were carried over from the SO-100 by a rigid transform, so the camera sits basically where it was. Then on each scene I checked the teacher, captured demos with the baseline's seeds, fine-tuned ACT with the baseline's exact config and trained the CNN with the baseline's recipe."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if the scores match, the switch is safe and changes nothing. If they move, something about the arm model matters, and I need to know whether it is aim or grasp."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Scenes",
+                "SO-100; SO-101 with bench dynamics; SO-101 with Menagerie dynamics (kp 998, timestep 0.005 s)"
+              ],
+              [
+                "Camera carry-over",
+                "Rigid transform, within 0.2 mm and 0.001 degrees"
+              ],
+              [
+                "Captures",
+                "4800 and 2400 placements per SO-101 scene, the baseline's seeds"
+              ],
+              [
+                "ACT",
+                "The baseline's exact fine-tune config"
+              ],
+              [
+                "CNN",
+                "Seed 202, the baseline's recipe"
+              ],
+              [
+                "Held-out",
+                "The same 10 placements, rebased to SO-101 joint angles"
+              ],
+              [
+                "Bar",
+                "Each SO-101 score within 4 of the SO-100's"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Predictions",
+        "gist": "I wrote down four \"match within 4\" bars before the run. All four failed, in the good direction.",
+        "story": [
+          {
+            "kind": "predictions",
+            "items": [
+              {
+                "text": "ACT on the SO-101 with bench dynamics scores within 4 of the SO-100's 20 of 30.",
+                "result": "failed"
+              },
+              {
+                "text": "The CNN on the SO-101 with bench dynamics scores within 4 of the SO-100's 6 of 30.",
+                "result": "failed"
+              },
+              {
+                "text": "ACT on the SO-101 with Menagerie dynamics scores within 4 of 20 of 30.",
+                "result": "failed"
+              },
+              {
+                "text": "The CNN on the SO-101 with Menagerie dynamics scores within 4 of 6 of 30.",
+                "result": "failed"
+              }
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The bars are in `tools/tranche_20261106.json`."
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "Both recipes score much higher on the SO-101, and the dynamics barely matter. The SO-101 with bench dynamics became the base model.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Same recipes, new arm model, much higher scores:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 30,
+              "rows": [
+                {
+                  "label": "ACT, SO-100",
+                  "value": 20,
+                  "note": "execute 90",
+                  "tone": "grey"
+                },
+                {
+                  "label": "ACT, SO-101 bench dynamics",
+                  "value": 27,
+                  "note": "execute 90",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "ACT, SO-101 Menagerie dynamics",
+                  "value": 26,
+                  "note": "execute 90",
+                  "tone": "blue"
+                },
+                {
+                  "label": "CNN, SO-100",
+                  "value": 6,
+                  "note": "seed 202",
+                  "tone": "grey"
+                },
+                {
+                  "label": "CNN, SO-101 bench dynamics",
+                  "value": 15,
+                  "note": "seed 202",
+                  "tone": "accent"
+                },
+                {
+                  "label": "CNN, SO-101 Menagerie dynamics",
+                  "value": 12,
+                  "note": "seed 202",
+                  "tone": "blue"
+                }
+              ]
+            },
+            "caption": "**The SO-101 lifts both policies, and the two dynamics land close together.** Held-out successes out of 30."
+          },
+          {
+            "kind": "text",
+            "text": "The decision on Nov 7: the SO-101 with bench dynamics becomes the base model for everything after. It also re-opened experiment 41, where the perturbed teacher improved aim but the old gripper did not reward it. One catch: the physics randomization from experiment 42 admits only about half its draws on the plain SO-101 scene, so it needs an SO-101 version of the measured-servo scene first. What I still don't know is whether the real gripper is this forgiving."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Policy",
+              "SO-100",
+              "SO-101, bench dynamics",
+              "SO-101, Menagerie dynamics"
+            ],
+            "rows": [
+              [
+                "Teacher",
+                "30",
+                "30",
+                "30"
+              ],
+              [
+                "ACT, execute 90",
+                "20",
+                "27",
+                "26"
+              ],
+              [
+                "ACT, execute 30",
+                "20",
+                "25",
+                "26"
+              ],
+              [
+                "CNN, seed 202",
+                "6",
+                "15",
+                "12"
+              ],
+              [
+                "ACT lateral rms at step 250, execute 90 (mm)",
+                "3.3",
+                "4.0",
+                "4.7"
+              ],
+              [
+                "CNN lateral rms at step 250 (mm)",
+                "8.1",
+                "9.3",
+                "13.6"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "The SO-100 column is the baseline. The physics randomization scan on the plain SO-101 scene admitted 107 of 200 draws (`physics_scan_so101.json`)."
+          }
+        ]
+      },
+      {
+        "name": "Why \u00b7 teacher check",
+        "gist": "**The teacher still works on both new scenes with nothing retuned,** so the policy results can be trusted.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The teacher still works on both new scenes with nothing retuned.** A new arm model can silently break the grasp geometry, so the teacher has to pass before any policy result means anything. It certified perfectly on both SO-101 scenes with unchanged settings, and the camera calibration error is the same on both arms."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 30,
+              "rows": [
+                {
+                  "label": "Teacher, SO-100",
+                  "value": 30,
+                  "note": "",
+                  "tone": "grey"
+                },
+                {
+                  "label": "Teacher, SO-101 bench dynamics",
+                  "value": 30,
+                  "note": "",
+                  "tone": "accent"
+                },
+                {
+                  "label": "Teacher, SO-101 Menagerie dynamics",
+                  "value": 30,
+                  "note": "",
+                  "tone": "blue"
+                }
+              ]
+            },
+            "caption": "**Teacher certification, successes out of 30.** The hand-eye residual is 115.55 px on one arm against 115.59 px on the other."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Why \u00b7 grasp tolerance",
+        "gist": "**The gain is all forgiveness, not aim.** The SO-101 pads accept grasps at errors the SO-100 gripper punished.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The gain is all forgiveness, not aim.** A higher score could mean better aim or a more forgiving grasp, and those mean different things for the real arm. Aim did not improve: the sideways error just before the jaws close is about the same or a bit worse. What changed is how often a grasp at a given error succeeds, and unsafe-contact failures mostly disappeared. Think of a wider goal: same striker, more goals. The SO-101's box and sphere pads forgive what the SO-100's gripper punished."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "policy and arm model",
+              "log": false,
+              "bars": [
+                {
+                  "label": "ACT SO-100",
+                  "value": 3.3,
+                  "tone": "grey",
+                  "top": "20/30"
+                },
+                {
+                  "label": "ACT SO-101",
+                  "value": 4.0,
+                  "tone": "accent",
+                  "top": "27/30"
+                },
+                {
+                  "label": "CNN SO-100",
+                  "value": 8.1,
+                  "tone": "grey",
+                  "top": "6/30"
+                },
+                {
+                  "label": "CNN SO-101",
+                  "value": 9.3,
+                  "tone": "accent",
+                  "top": "15/30"
+                }
+              ],
+              "marks": []
+            },
+            "caption": "**Aim is no better on the SO-101, yet the scores are higher.** Lateral rms at step 250 in mm, bench dynamics, labelled with held-out successes. Unsafe-contact failures fell from 7 to 0 for ACT and from 10 to 3 for the CNN."
+          },
+          {
+            "kind": "table",
+            "head": [
+              "Lateral error",
+              "SO-100 ACT",
+              "SO-101 ACT",
+              "SO-100 CNN",
+              "SO-101 CNN"
+            ],
+            "rows": [
+              [
+                "0 to 3 mm",
+                "17 of 21",
+                "9 of 9",
+                "0 of 6",
+                "none"
+              ],
+              [
+                "3 to 6 mm",
+                "3 of 6",
+                "15 of 18",
+                "6 of 12",
+                "3 of 9"
+              ],
+              [
+                "6 to 10 mm",
+                "0 of 3",
+                "3 of 3",
+                "0 of 3",
+                "9 of 9"
+              ]
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Successes per band of lateral error at step 250, from the Nov 7 analysis in `notes/vision-rung-notebook.md`. The 7 to 0 is the unsafe-contact subset; `benchmark.json` counts all safety invalidations for ACT at execute 90 as 7 and 3."
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "The recipes, seeds, placements and camera are matched and the teacher passes everywhere. It is one seed per policy, simulation only, and more forgiving is not proven more faithful.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "Same data recipe, seeds and training config on all three scenes, and the same ten held-out placements, rebased to SO-101 joint angles.",
+                "ok": true
+              },
+              {
+                "text": "The teacher gets 30 of 30 on all three scenes with unchanged settings.",
+                "ok": true
+              },
+              {
+                "text": "The camera was carried over to within 0.2 mm and 0.001 degrees.",
+                "ok": true
+              },
+              {
+                "text": "One seed per policy per scene.",
+                "ok": false
+              },
+              {
+                "text": "A more forgiving simulator is not proven to be a more faithful one. The September live repeat missed by about 10 mm, which the SO-101 simulator would often accept, and the real arm's tolerance is unmeasured.",
+                "ok": false
+              },
+              {
+                "text": "benchmark.json counts all safety invalidations for ACT at execute 90 as 7 on the SO-100 and 3 on the SO-101. The notebook's 7 to 0 is only the unsafe-contact subset.",
+                "ok": false
+              },
+              {
+                "text": "Simulation only.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "When a score jumps after a model change, split it into \"aims better\" and \"is forgiven more\".",
+        "story": [
+          {
+            "kind": "text",
+            "text": "When a score jumps after a model change, split it into \"aims better\" and \"is forgiven more\". Here it was all forgiveness, and that is only good news if the real gripper is as forgiving."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Make the SO-101 the base with its own soft-servo scene, re-run the perturbed teacher on it, and measure the real gripper's tolerance.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Make the SO-101 the base and build its measured-servo scene",
+                "why": "Done as experiment 44."
+              },
+              {
+                "title": "Re-run the perturbed teacher on the SO-101",
+                "why": "Done as experiment 46."
+              },
+              {
+                "title": "Measure the real gripper's grasp tolerance",
+                "why": "Still unmeasured. It decides whether the forgiving simulator is the faithful one."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "It finished cleanly: nine jobs behind a rehearsal gate, nothing went wrong.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                        result\nscenes                       ok       Menagerie SO-101 vendored, two scenes, camera and joint map carried over, teacher 30 of 30\nrehearsal gate               ok       rehearsal jobs first; the benchmark depended on the last one\nSO-101, bench dynamics       ok       capture 4800, capture 2400, ACT fine-tune, CNN seed 202\nSO-101, Menagerie dynamics   ok       the same four jobs\nreport                       ok       tools/so101_benchmark_report.py wrote benchmark.json"
+          },
+          {
+            "kind": "text",
+            "text": "Built and queued Nov 6, analysed Nov 7. Nothing went wrong."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Committed in `ed13f9e` (scenes and queue), `3b6e9d2` (held-out rebase, rehearsal gate), `7ae07cd` (job ids), `38d9fa5` (analysis). Analysed in `notes/vision-rung-notebook.md`, section dated 2026-11-07. Missing: a research-log entry."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/handoff-20261105.md",
+                "note": "step 3 as specified"
+              },
+              {
+                "path": "tools/tranche_20261106.json",
+                "note": "the \"within 4 of 30\" bars written before the run"
+              },
+              {
+                "path": "simulation_code/queue_so101_benchmark_20261106.sh",
+                "note": "the queue"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/so101_benchmark_20261106/benchmark.json",
+                "note": "teacher, ACT and CNN on the three scenes, verdicts"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/so101_benchmark_20261106/physics_scan_so101.json",
+                "note": "107 of 200 draws admitted on the plain SO-101 scene"
+              },
+              {
+                "path": "notes/vision-rung-notebook.md",
+                "note": "\"Steps 1-3 ... analysed together (2026-11-07)\": error bands, unsafe contact, caveat"
+              },
+              {
+                "path": "~/.claude/projects/-home-win10ubuntu-projects-SO-ARM-101/memory/so101-benchmark-20261106.md",
+                "note": "what was built, camera carry-over, gotchas"
+              },
+              {
+                "path": "~/.claude/projects/-home-win10ubuntu-projects-SO-ARM-101/memory/steps-1-3-analysis-20261107.md",
+                "note": "the analysis in short"
+              },
+              {
+                "path": "commits ed13f9e, 3b6e9d2, 7ae07cd, 38d9fa5",
+                "note": "built, gate, job ids, analysis"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

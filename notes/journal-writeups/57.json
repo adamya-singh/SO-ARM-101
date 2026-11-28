@@ -10,17 +10,84 @@
       "did": "Removed each of the 48 heads in turn, then all 8 heads of each layer at once, and scored the plan on the 720 frames.",
       "predictions": [],
       "table": {
-        "head": ["What is removed", "Effect on the plan", "Error ratio"],
+        "head": [
+          "What is removed",
+          "Effect on the plan",
+          "Error ratio"
+        ],
         "rows": [
-          {"cells": ["nothing (intact model)", "0", "1.00"], "mark": "baseline"},
-          {"cells": ["strongest single head (encoder layer 1, head 5)", "0.0200", "1.05"], "mark": "ours"},
-          {"cells": ["any other single head", "0.0142 or less", "0.93 to 1.03"], "mark": "ours"},
-          {"cells": ["all 8 heads of encoder layer 0", "0.0197", "0.94"], "mark": "ours"},
-          {"cells": ["all 8 heads of encoder layer 1", "0.1045", "1.96"], "mark": "ours"},
-          {"cells": ["all 8 heads of encoder layer 2", "0.0984", "2.86"], "mark": "ours"},
-          {"cells": ["all 8 heads of encoder layer 3", "0.0888", "1.46"], "mark": "ours"},
-          {"cells": ["all 8 decoder self-attention heads", "0.0000", "1.00"], "mark": "ours"},
-          {"cells": ["all 8 decoder cross-attention heads", "1.0173", "13.38"], "mark": "ours"}
+          {
+            "cells": [
+              "nothing (intact model)",
+              "0",
+              "1.00"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "strongest single head (encoder layer 1, head 5)",
+              "0.0200",
+              "1.05"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "any other single head",
+              "0.0142 or less",
+              "0.93 to 1.03"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "all 8 heads of encoder layer 0",
+              "0.0197",
+              "0.94"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "all 8 heads of encoder layer 1",
+              "0.1045",
+              "1.96"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "all 8 heads of encoder layer 2",
+              "0.0984",
+              "2.86"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "all 8 heads of encoder layer 3",
+              "0.0888",
+              "1.46"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "all 8 decoder self-attention heads",
+              "0.0000",
+              "1.00"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "all 8 decoder cross-attention heads",
+              "1.0173",
+              "13.38"
+            ],
+            "mark": "ours"
+          }
         ]
       },
       "conclusion": "No single head matters much, but layers do. The heads of a layer cover for each other: in encoder layer 2 the eight single-head effects add up to 0.018, and removing the layer gives 0.098. Encoder layer 0 can be removed whole without raising the error. The decoder's cross-attention is the one part the plan cannot do without."
@@ -31,21 +98,102 @@
       "did": "Stopped attention from reading one group of tokens at a time: the state token, the style token, the napkin patches (7.5 patches a frame on average), and as a control the same number of other patches chosen at random.",
       "predictions": [],
       "table": {
-        "head": ["What attention cannot read", "Error ratio"],
+        "head": [
+          "What attention cannot read",
+          "Error ratio"
+        ],
         "rows": [
-          {"cells": ["nothing (intact model)", "1.00"], "mark": "baseline"},
-          {"cells": ["control: random patches, in every layer", "1.01"], "mark": "baseline"},
-          {"cells": ["the napkin patches, in every layer", "1.00"], "mark": "ours"},
-          {"cells": ["the style token, in every layer", "0.99"], "mark": "ours"},
-          {"cells": ["the state token, in every layer", "11.70"], "mark": "ours"},
-          {"cells": ["the state token, in the encoder", "11.56"], "mark": "ours"},
-          {"cells": ["the state token, in encoder layer 0 only", "1.00"], "mark": "ours"},
-          {"cells": ["the state token, in encoder layer 1 only", "3.06"], "mark": "ours"},
-          {"cells": ["the state token, in encoder layer 2 only", "5.17"], "mark": "ours"},
-          {"cells": ["the state token, in encoder layer 3 only", "1.09"], "mark": "ours"},
-          {"cells": ["the state token, in the decoder", "0.98"], "mark": "ours"},
-          {"cells": ["style and state, in the decoder", "1.28"], "mark": "ours"},
-          {"cells": ["any image token, in the decoder", "12.78"], "mark": "ours"}
+          {
+            "cells": [
+              "nothing (intact model)",
+              "1.00"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "control: random patches, in every layer",
+              "1.01"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "the napkin patches, in every layer",
+              "1.00"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "the style token, in every layer",
+              "0.99"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "the state token, in every layer",
+              "11.70"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "the state token, in the encoder",
+              "11.56"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "the state token, in encoder layer 0 only",
+              "1.00"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "the state token, in encoder layer 1 only",
+              "3.06"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "the state token, in encoder layer 2 only",
+              "5.17"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "the state token, in encoder layer 3 only",
+              "1.09"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "the state token, in the decoder",
+              "0.98"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "style and state, in the decoder",
+              "1.28"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "any image token, in the decoder",
+              "12.78"
+            ],
+            "mark": "ours"
+          }
         ]
       },
       "conclusion": "The encoder's job is to get the joint state into the image tokens, and it does this in layers 1 and 2. Attention does not need to read the patches where the cube is: hiding them costs the same as hiding random patches. The style token carries nothing of its own. The decoder treats it as a second copy of the state: hiding either one does nothing, hiding both costs 1.28, and 1.85 on the first 30 plan steps."
@@ -56,25 +204,148 @@
       "did": "For each head: the share of its attention on the state token, how many tokens it spreads over, and how much it favours the napkin over the rest of the image (1 means no preference). Heads are grouped where they behave alike. The last column is the effect of removing one head of the group.",
       "predictions": [],
       "table": {
-        "head": ["Heads", "What they read", "Effect of removing one"],
+        "head": [
+          "Heads",
+          "What they read",
+          "Effect of removing one"
+        ],
         "rows": [
-          {"cells": ["Encoder layer 0: heads 0, 1, 2, 4, 5", "Fixed background regions. They avoid the napkin (0.0 to 0.3)", "0.0001 to 0.0009"], "mark": "ours"},
-          {"cells": ["Encoder layer 0: heads 3, 7", "A spot at the jaws and the cube", "0.0029, 0.0024"], "mark": "ours"},
-          {"cells": ["Encoder layer 0: head 6", "2.9 tokens: 0.73 on the state, the rest on the cube", "0.0023"], "mark": "ours"},
-          {"cells": ["Encoder layer 1: head 5", "0.63 on the state, the rest favours the napkin (2.5)", "0.0200"], "mark": "ours"},
-          {"cells": ["Encoder layer 1: head 7", "0.68 on the state", "0.0044"], "mark": "ours"},
-          {"cells": ["Encoder layer 1: heads 0, 3, 4, 6", "State (0.27 to 0.49) and image", "0.0007 to 0.0031"], "mark": "ours"},
-          {"cells": ["Encoder layer 1: heads 1, 2", "Image only", "0.0022, 0.0032"], "mark": "ours"},
-          {"cells": ["Encoder layer 2: head 3", "0.94 on the state, the same pattern every frame", "0.0008"], "mark": "ours"},
-          {"cells": ["Encoder layer 2: heads 0, 5, 6", "About half state (0.46 to 0.58), rest favours the napkin (1.4 to 2.3)", "0.0016 to 0.0037"], "mark": "ours"},
-          {"cells": ["Encoder layer 2: heads 1, 4", "Patterns that change most with the frame; napkin 2.1 and 2.2", "0.0034, 0.0018"], "mark": "ours"},
-          {"cells": ["Encoder layer 2: heads 2, 7", "Broad image mixing (17.7 and 25.4 tokens)", "0.0023, 0.0010"], "mark": "ours"},
-          {"cells": ["Encoder layer 3: heads 0 to 5", "Image only, spread over 31 to 37 tokens", "0.0005 to 0.0018"], "mark": "ours"},
-          {"cells": ["Encoder layer 3: heads 6, 7", "Still read the state (0.27, 0.43)", "0.0014, 0.0059"], "mark": "ours"},
-          {"cells": ["Decoder self-attention: heads 0 to 7", "Nothing", "0"], "mark": "ours"},
-          {"cells": ["Decoder cross-attention: heads 0, 1, 2, 4, 5, 6", "Plan steps 0 to 29 read state and style; later steps read the image", "0.0053 to 0.0131"], "mark": "ours"},
-          {"cells": ["Decoder cross-attention: head 3", "The image at every step (0.97)", "0.0142"], "mark": "ours"},
-          {"cells": ["Decoder cross-attention: head 7", "The reverse: steps 60 to 89 read state and style", "0.0038"], "mark": "ours"}
+          {
+            "cells": [
+              "Encoder layer 0: heads 0, 1, 2, 4, 5",
+              "Fixed background regions. They avoid the napkin (0.0 to 0.3)",
+              "0.0001 to 0.0009"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "Encoder layer 0: heads 3, 7",
+              "A spot at the jaws and the cube",
+              "0.0029, 0.0024"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "Encoder layer 0: head 6",
+              "2.9 tokens: 0.73 on the state, the rest on the cube",
+              "0.0023"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "Encoder layer 1: head 5",
+              "0.63 on the state, the rest favours the napkin (2.5)",
+              "0.0200"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "Encoder layer 1: head 7",
+              "0.68 on the state",
+              "0.0044"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "Encoder layer 1: heads 0, 3, 4, 6",
+              "State (0.27 to 0.49) and image",
+              "0.0007 to 0.0031"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "Encoder layer 1: heads 1, 2",
+              "Image only",
+              "0.0022, 0.0032"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "Encoder layer 2: head 3",
+              "0.94 on the state, the same pattern every frame",
+              "0.0008"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "Encoder layer 2: heads 0, 5, 6",
+              "About half state (0.46 to 0.58), rest favours the napkin (1.4 to 2.3)",
+              "0.0016 to 0.0037"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "Encoder layer 2: heads 1, 4",
+              "Patterns that change most with the frame; napkin 2.1 and 2.2",
+              "0.0034, 0.0018"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "Encoder layer 2: heads 2, 7",
+              "Broad image mixing (17.7 and 25.4 tokens)",
+              "0.0023, 0.0010"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "Encoder layer 3: heads 0 to 5",
+              "Image only, spread over 31 to 37 tokens",
+              "0.0005 to 0.0018"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "Encoder layer 3: heads 6, 7",
+              "Still read the state (0.27, 0.43)",
+              "0.0014, 0.0059"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "Decoder self-attention: heads 0 to 7",
+              "Nothing",
+              "0"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "Decoder cross-attention: heads 0, 1, 2, 4, 5, 6",
+              "Plan steps 0 to 29 read state and style; later steps read the image",
+              "0.0053 to 0.0131"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "Decoder cross-attention: head 3",
+              "The image at every step (0.97)",
+              "0.0142"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "Decoder cross-attention: head 7",
+              "The reverse: steps 60 to 89 read state and style",
+              "0.0038"
+            ],
+            "mark": "ours"
+          }
         ]
       },
       "conclusion": "There is a rough order. Layer 0 mostly reads fixed background regions. Layers 1 and 2 have the sharp heads that read the joint state and look toward the napkin. Layer 3 spreads what was found over all the patches. Every decoder cross-attention head is broad: it spreads over 36 to 41 of the 66 tokens with no preference for the napkin (0.8 to 1.2), so a plan step takes a wide average of the scene and does not look up one place. This table has no baseline row: it describes the heads, it does not compare them with anything."
@@ -89,22 +360,58 @@
     }
   ],
   "trust": [
-    {"text": "The written-out attention used for the measurements gives the same plan as the real model to 1.3e-6, and the intact model scores 2.88e-4 on chunk start 90, the value the training run logged.", "ok": true},
-    {"text": "The napkin test has a control: the same number of other patches, hidden the same way (1.01 against 1.00).", "ok": true},
-    {"text": "Every head and layer is scored on the same 720 frames against the same teacher plans.", "ok": true},
-    {"text": "Open loop on frames the teacher drove. This is error against the teacher's plan, not task success. No rollout was run with a head removed.", "ok": false},
-    {"text": "One checkpoint, one seed, simulation only. 720 frames from 9 held-out placements.", "ok": false},
-    {"text": "Heads were removed one at a time or a whole layer at a time. Heads that cover for each other hide each other's importance, so a small single-head effect does not mean the head is useless.", "ok": false},
-    {"text": "The error over all frames is dominated by the gripper joint, so the error ratio weights the gripper most. The effect column weights the six joints equally.", "ok": false},
-    {"text": "The napkin is found by a brightness threshold and scored on 32-pixel patches, which is coarse.", "ok": false},
-    {"text": "Why the napkin patches are not needed is not tested. The likely reason is that the last ResNet-18 stage sees the whole frame from every cell, so the cube's position is already in all 64 tokens.", "ok": false}
+    {
+      "text": "The written-out attention used for the measurements gives the same plan as the real model to 1.3e-6, and the intact model scores 2.88e-4 on chunk start 90, the value the training run logged.",
+      "ok": true
+    },
+    {
+      "text": "The napkin test has a control: the same number of other patches, hidden the same way (1.01 against 1.00).",
+      "ok": true
+    },
+    {
+      "text": "Every head and layer is scored on the same 720 frames against the same teacher plans.",
+      "ok": true
+    },
+    {
+      "text": "Open loop on frames the teacher drove. This is error against the teacher's plan, not task success. No rollout was run with a head removed.",
+      "ok": false
+    },
+    {
+      "text": "One checkpoint, one seed, simulation only. 720 frames from 9 held-out placements.",
+      "ok": false
+    },
+    {
+      "text": "Heads were removed one at a time or a whole layer at a time. Heads that cover for each other hide each other's importance, so a small single-head effect does not mean the head is useless.",
+      "ok": false
+    },
+    {
+      "text": "The error over all frames is dominated by the gripper joint, so the error ratio weights the gripper most. The effect column weights the six joints equally.",
+      "ok": false
+    },
+    {
+      "text": "The napkin is found by a brightness threshold and scored on 32-pixel patches, which is coarse.",
+      "ok": false
+    },
+    {
+      "text": "Why the napkin patches are not needed is not tested. The likely reason is that the last ResNet-18 stage sees the whole frame from every cell, so the cube's position is already in all 64 tokens.",
+      "ok": false
+    }
   ],
   "meaning": "This is a description of the deployed policy, not a decision. It corrects the picture we had of it. The transformer is not where the cube is found: by the time the tokens reach it, the cube's position is already spread through them. What the transformer adds is the joint state, mixed in at encoder layers 1 and 2, and the read-out of 90 steps. It also shows slack in the architecture: the style token and its 17.3M-parameter training-only encoder buy nothing with a scripted teacher, the decoder's self-attention cannot act, and encoder layer 0 can go. None of this explains the real-arm misses, which experiment 48 traced to geometry.",
   "lesson": "Where a head looks is not what the model needs. Heads look at the cube, and hiding the cube's patches changes nothing. Trust the removal and hiding numbers over the pictures.",
   "next": [
-    {"title": "Repeat the removals in closed loop", "why": "Open-loop error is not task success. Rerun the 30 held-out rollouts with encoder layer 0 removed and with the style token hidden to see whether success holds."},
-    {"title": "Train without the style token and with a smaller encoder", "why": "If the style token, the decoder self-attention and encoder layer 0 do nothing, a model without them should score the same and train faster."},
-    {"title": "Test where the cube's position is read from", "why": "Hide the napkin pixels in the image itself, or probe each token for the cube's position, to check that the ResNet has already spread it."}
+    {
+      "title": "Repeat the removals in closed loop",
+      "why": "Open-loop error is not task success. Rerun the 30 held-out rollouts with encoder layer 0 removed and with the style token hidden to see whether success holds."
+    },
+    {
+      "title": "Train without the style token and with a smaller encoder",
+      "why": "If the style token, the decoder self-attention and encoder layer 0 do nothing, a model without them should score the same and train faster."
+    },
+    {
+      "title": "Test where the cube's position is read from",
+      "why": "Hide the napkin pixels in the image itself, or probe each token for the cube's position, to check that the ResNet has already spread it."
+    }
   ],
   "log": "",
   "run": {
@@ -113,28 +420,778 @@
     "watch": [],
     "command": "PYTHONNOUSERSITE=1 PYTHONPATH=src:$HOME/projects/lerobot-fork/src ~/miniforge3/envs/lerobot/bin/python tools/attention_heads.py --output-dir artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/attention_heads_20261125",
     "stages": [
-      {"name": "Record attention", "note": "720 held-out frames through the high-lift ACT with every attention module written out. Matches the real model to 1.3e-6.", "state": "done"},
-      {"name": "Remove heads", "note": "48 single heads and 6 whole modules, mean ablation.", "state": "done"},
-      {"name": "Hide tokens", "note": "17 tests: state, style, napkin and control patches, per layer and everywhere.", "state": "done"},
-      {"name": "Figures", "note": "Overlays of 8 heads on 6 frames per module, the decoder's reading by plan step, and the presentation strips.", "state": "done"}
+      {
+        "name": "Record attention",
+        "note": "720 held-out frames through the high-lift ACT with every attention module written out. Matches the real model to 1.3e-6.",
+        "state": "done"
+      },
+      {
+        "name": "Remove heads",
+        "note": "48 single heads and 6 whole modules, mean ablation.",
+        "state": "done"
+      },
+      {
+        "name": "Hide tokens",
+        "note": "17 tests: state, style, napkin and control patches, per layer and everywhere.",
+        "state": "done"
+      },
+      {
+        "name": "Figures",
+        "note": "Overlays of 8 heads on 6 frames per module, the decoder's reading by plan step, and the presentation strips.",
+        "state": "done"
+      }
     ],
     "housekeeping": [
-      {"text": "Committed: 7ac0d2f (tool, test, note, results and figures)", "ok": true},
-      {"text": "Written up in notes/attention-heads-20261125.md", "ok": true},
-      {"text": "No W&B run: analysis only, nothing was trained", "ok": false},
-      {"text": "No research-log entry", "ok": false},
-      {"text": "No predictions were written down before the run", "ok": false}
+      {
+        "text": "Committed: 7ac0d2f (tool, test, note, results and figures)",
+        "ok": true
+      },
+      {
+        "text": "Written up in notes/attention-heads-20261125.md",
+        "ok": true
+      },
+      {
+        "text": "No W&B run: analysis only, nothing was trained",
+        "ok": false
+      },
+      {
+        "text": "No research-log entry",
+        "ok": false
+      },
+      {
+        "text": "No predictions were written down before the run",
+        "ok": false
+      }
     ],
     "files": [
-      {"path": "notes/attention-heads-20261125.md", "note": "the note: method, the three tables, reading, limits"},
-      {"path": "tools/attention_heads.py", "note": "the analysis tool"},
-      {"path": "tests/test_attention_heads.py", "note": "checks the written-out attention against the real module"},
-      {"path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/attention_heads_20261125/heads.json", "note": "per head: what it reads and the effect of removing it; per module too"},
-      {"path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/attention_heads_20261125/block.json", "note": "the token-hiding tests"},
-      {"path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/attention_heads_20261125/overlay_enc2.png", "note": "example overlay: encoder layer 2, 8 heads on 6 frames"},
-      {"path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/attention_heads_20261125/dec_cross_bystep.png", "note": "what each decoder head reads at each plan step"},
-      {"path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/high_lift_20261112/act_ft/model/act.pt", "note": "the checkpoint analysed (experiment 48)"},
-      {"path": "commit 7ac0d2f", "note": "tool, test, note and results"}
+      {
+        "path": "notes/attention-heads-20261125.md",
+        "note": "the note: method, the three tables, reading, limits"
+      },
+      {
+        "path": "tools/attention_heads.py",
+        "note": "the analysis tool"
+      },
+      {
+        "path": "tests/test_attention_heads.py",
+        "note": "checks the written-out attention against the real module"
+      },
+      {
+        "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/attention_heads_20261125/heads.json",
+        "note": "per head: what it reads and the effect of removing it; per module too"
+      },
+      {
+        "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/attention_heads_20261125/block.json",
+        "note": "the token-hiding tests"
+      },
+      {
+        "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/attention_heads_20261125/overlay_enc2.png",
+        "note": "example overlay: encoder layer 2, 8 heads on 6 frames"
+      },
+      {
+        "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/attention_heads_20261125/dec_cross_bystep.png",
+        "note": "what each decoder head reads at each plan step"
+      },
+      {
+        "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/high_lift_20261112/act_ft/model/act.pt",
+        "note": "the checkpoint analysed (experiment 48)"
+      },
+      {
+        "path": "commit 7ac0d2f",
+        "note": "tool, test, note and results"
+      }
+    ]
+  },
+  "post": {
+    "title": "57. What does each attention head in the real-arm policy read, and which ones does the plan need?",
+    "tldr": "No single head has a job of its own. What the attention really does is mix the joint state into the image tokens; it does not need to read the patches that show the cube, and the style token and the decoder's self-attention do nothing.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "The policy that drives the real arm is a transformer with 48 attention heads. I didn't know what any of them does, or which ones the plan actually depends on.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The policy that drives the real arm is ACT, a transformer. It reads one wrist-camera frame and the joint angles and outputs a plan: the next 90 joint commands. Inside it there are 48 attention heads, and people ask for the picture of what each one looks at. But where a head looks is not proof that the plan needs it."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* nothing had tested it. A picture of attention shows where a head looks, not whether the plan uses what it sees. What I didn't know was whether the plan depends on any single head, and what information the heads actually use."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Experiment",
+        "gist": "On held-out frames, I recorded where every head looks, removed heads one at a time and a layer at a time, and hid groups of tokens from the attention. Then I measured how much the plan moved.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "I ran held-out frames (from cube placements the policy never trained on) through the policy and did three things. Reading: record where each head puts its attention. Removing: replace a head's output by its average over all the frames, so it can no longer pass on anything about the current frame. Hiding: stop attention from reading a group of tokens, like the state or the patches that show the cube. I scored the plan against the teacher's plan for the same frames, open loop, so no arm ran."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if a few heads carry the plan, we can name what each one does. If none does, a story about one head's job is not supported. Hiding tokens says what information the work uses."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Checkpoint",
+                "the high-lift ACT that drives the real arm (experiment 48), one seed"
+              ],
+              [
+                "Frames",
+                "720 held-out frames from 9 held-out placements, from episodes the teacher drove"
+              ],
+              [
+                "Heads",
+                "encoder: 4 layers of 8; decoder: 8 self-attention and 8 cross-attention; 48 in all"
+              ],
+              [
+                "Removal",
+                "mean ablation: 48 single heads and 6 whole modules"
+              ],
+              [
+                "Hiding",
+                "17 tests: state, style, napkin and control patches, per layer and everywhere"
+              ],
+              [
+                "Effect",
+                "how far the 90-step plan moves when a head is removed, as a share of the plan's variance"
+              ],
+              [
+                "Error ratio",
+                "plan error against the teacher, divided by the intact model's; 1.00 means no change"
+              ],
+              [
+                "Machine",
+                "one analysis run on the RTX 3090, no training and no rollouts"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "A ResNet-18 turns the frame into an 8 by 8 grid, and each cell becomes a token: a vector of 512 numbers that describes one 32-pixel patch. Two more tokens join the 64 patches. The state token holds the 6 joint angles and a progress value. The style token holds a hint that only exists in training and is zero when the arm runs. Attention is how tokens exchange information: each token scores every other token, turns the scores into weights that sum to 1, and takes the weighted average. One such averaging unit is a head. The decoder's self-attention lets its 90 plan steps read each other; its cross-attention lets the plan steps read the encoder's tokens. The teacher is the scripted controller in the simulator whose plans ACT was trained to copy. The cube sits on a white napkin, so the napkin patches are where the cube is. When tokens are hidden the attention weights renormalise over the rest."
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "No head has a job of its own. Hiding the joint state wrecks the plan, hiding the cube's patches changes nothing, and the style token is unused.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The plan needs the joint state. It does not need the cube's patches:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "what attention cannot read",
+              "log": false,
+              "bars": [
+                {
+                  "label": "nothing",
+                  "value": 1.0,
+                  "tone": "grey",
+                  "top": "1.00"
+                },
+                {
+                  "label": "random patches",
+                  "value": 1.01,
+                  "tone": "grey",
+                  "top": "1.01"
+                },
+                {
+                  "label": "napkin patches",
+                  "value": 1.0,
+                  "tone": "accent",
+                  "top": "1.00"
+                },
+                {
+                  "label": "style token",
+                  "value": 0.99,
+                  "tone": "accent",
+                  "top": "0.99"
+                },
+                {
+                  "label": "state token",
+                  "value": 11.7,
+                  "tone": "bad",
+                  "top": "11.70"
+                },
+                {
+                  "label": "image, in decoder",
+                  "value": 12.78,
+                  "tone": "bad",
+                  "top": "12.78"
+                }
+              ],
+              "marks": [
+                {
+                  "y": 1.0,
+                  "label": "no change"
+                }
+              ]
+            },
+            "caption": "**Hiding the state or the image multiplies the plan's error; hiding the cube's patches does nothing.** Error ratio against the intact model, tokens hidden in every layer unless marked. Random patches are the control for the napkin."
+          },
+          {
+            "kind": "text",
+            "text": "This describes the deployed policy; it is not a decision. It corrects the picture we had: the transformer is not where the cube is found. By the time the tokens reach it, the cube's position is already spread through them. What the transformer adds is the joint state, mixed in at encoder layers 1 and 2, and the read-out of the plan. None of this explains the real-arm misses, which experiment 48 traced to geometry."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "What attention cannot read",
+              "Error ratio"
+            ],
+            "rows": [
+              [
+                "nothing (intact model)",
+                "1.00"
+              ],
+              [
+                "control: random patches, in every layer",
+                "1.01"
+              ],
+              [
+                "the napkin patches, in every layer",
+                "1.00"
+              ],
+              [
+                "the style token, in every layer",
+                "0.99"
+              ],
+              [
+                "the state token, in every layer",
+                "11.70"
+              ],
+              [
+                "the state token, in the encoder",
+                "11.56"
+              ],
+              [
+                "the state token, in encoder layer 0 only",
+                "1.00"
+              ],
+              [
+                "the state token, in encoder layer 1 only",
+                "3.06"
+              ],
+              [
+                "the state token, in encoder layer 2 only",
+                "5.17"
+              ],
+              [
+                "the state token, in encoder layer 3 only",
+                "1.09"
+              ],
+              [
+                "the state token, in the decoder",
+                "0.98"
+              ],
+              [
+                "style and state, in the decoder",
+                "1.28"
+              ],
+              [
+                "any image token, in the decoder",
+                "12.78"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "The first two rows are the baselines. The napkin is 7.5 patches a frame on average, and the control hides the same number of other patches chosen at random. It also shows slack: the style token and its 17.3M-parameter training-only encoder buy nothing with a scripted teacher, the decoder's self-attention cannot act, and encoder layer 0 can go."
+          }
+        ]
+      },
+      {
+        "name": "Why · layers, not heads",
+        "gist": "**No single head matters much, but layers do.** The heads of a layer cover for each other. The decoder's cross-attention is the one part the plan cannot do without.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**No single head matters much, but layers do.** Removing the strongest single head barely moves the plan. Removing a whole layer moves it a lot more than its heads do one at a time, because the heads of a layer cover for each other. Think a team where any one person can call in sick and the work still gets done. Encoder layer 0 can be removed whole without raising the error. The decoder's cross-attention, where the plan reads the image, is the one part the plan cannot do without."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "what is removed",
+              "log": false,
+              "bars": [
+                {
+                  "label": "nothing",
+                  "value": 1.0,
+                  "tone": "grey",
+                  "top": "1.00"
+                },
+                {
+                  "label": "strongest head",
+                  "value": 1.05,
+                  "tone": "accent",
+                  "top": "1.05"
+                },
+                {
+                  "label": "encoder layer 0",
+                  "value": 0.94,
+                  "tone": "accent",
+                  "top": "0.94"
+                },
+                {
+                  "label": "encoder layer 1",
+                  "value": 1.96,
+                  "tone": "accent",
+                  "top": "1.96"
+                },
+                {
+                  "label": "encoder layer 2",
+                  "value": 2.86,
+                  "tone": "accent",
+                  "top": "2.86"
+                },
+                {
+                  "label": "encoder layer 3",
+                  "value": 1.46,
+                  "tone": "accent",
+                  "top": "1.46"
+                },
+                {
+                  "label": "decoder self",
+                  "value": 1.0,
+                  "tone": "soft",
+                  "top": "1.00"
+                },
+                {
+                  "label": "decoder cross",
+                  "value": 13.38,
+                  "tone": "bad",
+                  "top": "13.38"
+                }
+              ],
+              "marks": [
+                {
+                  "y": 1.0,
+                  "label": "no change"
+                }
+              ]
+            },
+            "caption": "**Only whole layers raise the error, and the decoder's cross-attention most of all.** Error ratio against the intact model. The strongest head is encoder layer 1, head 5. In encoder layer 2 the eight single-head effects add up to 0.018; removing the layer gives 0.098."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "What is removed",
+              "Effect on the plan",
+              "Error ratio"
+            ],
+            "rows": [
+              [
+                "nothing (intact model)",
+                "0",
+                "1.00"
+              ],
+              [
+                "strongest single head (encoder layer 1, head 5)",
+                "0.0200",
+                "1.05"
+              ],
+              [
+                "any other single head",
+                "0.0142 or less",
+                "0.93 to 1.03"
+              ],
+              [
+                "all 8 heads of encoder layer 0",
+                "0.0197",
+                "0.94"
+              ],
+              [
+                "all 8 heads of encoder layer 1",
+                "0.1045",
+                "1.96"
+              ],
+              [
+                "all 8 heads of encoder layer 2",
+                "0.0984",
+                "2.86"
+              ],
+              [
+                "all 8 heads of encoder layer 3",
+                "0.0888",
+                "1.46"
+              ],
+              [
+                "all 8 decoder self-attention heads",
+                "0.0000",
+                "1.00"
+              ],
+              [
+                "all 8 decoder cross-attention heads",
+                "1.0173",
+                "13.38"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Effect is a share of the plan's variance and weights the six joints equally. The error ratio is dominated by the gripper joint."
+          }
+        ]
+      },
+      {
+        "name": "Why · state, not cube",
+        "gist": "**The encoder's job is to get the joint state into the image tokens, and it does that in layers 1 and 2.** The cube's patches are not needed, and the style token is a spare copy of the state.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The encoder's job is to get the joint state into the image tokens.** Hiding the state in one layer at a time shows where: layers 1 and 2 do it, and layers 0 and 3 barely care. The cube's patches are not needed: hiding them costs the same as hiding random patches. The likely reason, not tested, is that the last ResNet-18 stage sees the whole frame from every cell, so the cube's position is already in all the tokens. The style token carries nothing of its own. The decoder treats it as a second copy of the state: hiding either one does nothing, hiding both costs a little."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "where the state token is hidden",
+              "log": false,
+              "bars": [
+                {
+                  "label": "encoder layer 0",
+                  "value": 1.0,
+                  "tone": "accent",
+                  "top": "1.00"
+                },
+                {
+                  "label": "encoder layer 1",
+                  "value": 3.06,
+                  "tone": "accent",
+                  "top": "3.06"
+                },
+                {
+                  "label": "encoder layer 2",
+                  "value": 5.17,
+                  "tone": "accent",
+                  "top": "5.17"
+                },
+                {
+                  "label": "encoder layer 3",
+                  "value": 1.09,
+                  "tone": "accent",
+                  "top": "1.09"
+                },
+                {
+                  "label": "whole encoder",
+                  "value": 11.56,
+                  "tone": "bad",
+                  "top": "11.56"
+                },
+                {
+                  "label": "decoder",
+                  "value": 0.98,
+                  "tone": "soft",
+                  "top": "0.98"
+                }
+              ],
+              "marks": [
+                {
+                  "y": 1.0,
+                  "label": "no change"
+                }
+              ]
+            },
+            "caption": "**Layers 1 and 2 are where the state gets in.** Error ratio against the intact model. Hiding style and state together in the decoder gives 1.28, and 1.85 on the first 30 plan steps."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Why the napkin patches are not needed is not tested. The napkin is found by a brightness threshold and scored on 32-pixel patches, which is coarse."
+          }
+        ]
+      },
+      {
+        "name": "Why · what heads read",
+        "gist": "**There is a rough order, but where a head looks is not what the plan needs.** Layer 0 reads fixed background, layers 1 and 2 read the state and look toward the cube, layer 3 spreads it out, and the decoder reads broadly.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**There is a rough order, but where a head looks is not what the plan needs.** Layer 0 mostly reads fixed background regions. Layers 1 and 2 have the sharp heads that read the joint state and look toward the napkin. Layer 3 spreads what was found over all the patches. Every decoder cross-attention head is broad, with no preference for the napkin, so a plan step takes a wide average of the scene and does not look up one place. Some heads do look at the cube, and hiding the cube changes nothing, so read this next to the removal and hiding numbers."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Heads",
+              "What they read",
+              "Effect of removing one"
+            ],
+            "rows": [
+              [
+                "Encoder layer 0: heads 0, 1, 2, 4, 5",
+                "Fixed background regions. They avoid the napkin (0.0 to 0.3)",
+                "0.0001 to 0.0009"
+              ],
+              [
+                "Encoder layer 0: heads 3, 7",
+                "A spot at the jaws and the cube",
+                "0.0029, 0.0024"
+              ],
+              [
+                "Encoder layer 0: head 6",
+                "2.9 tokens: 0.73 on the state, the rest on the cube",
+                "0.0023"
+              ],
+              [
+                "Encoder layer 1: head 5",
+                "0.63 on the state, the rest favours the napkin (2.5)",
+                "0.0200"
+              ],
+              [
+                "Encoder layer 1: head 7",
+                "0.68 on the state",
+                "0.0044"
+              ],
+              [
+                "Encoder layer 1: heads 0, 3, 4, 6",
+                "State (0.27 to 0.49) and image",
+                "0.0007 to 0.0031"
+              ],
+              [
+                "Encoder layer 1: heads 1, 2",
+                "Image only",
+                "0.0022, 0.0032"
+              ],
+              [
+                "Encoder layer 2: head 3",
+                "0.94 on the state, the same pattern every frame",
+                "0.0008"
+              ],
+              [
+                "Encoder layer 2: heads 0, 5, 6",
+                "About half state (0.46 to 0.58), rest favours the napkin (1.4 to 2.3)",
+                "0.0016 to 0.0037"
+              ],
+              [
+                "Encoder layer 2: heads 1, 4",
+                "Patterns that change most with the frame; napkin 2.1 and 2.2",
+                "0.0034, 0.0018"
+              ],
+              [
+                "Encoder layer 2: heads 2, 7",
+                "Broad image mixing (17.7 and 25.4 tokens)",
+                "0.0023, 0.0010"
+              ],
+              [
+                "Encoder layer 3: heads 0 to 5",
+                "Image only, spread over 31 to 37 tokens",
+                "0.0005 to 0.0018"
+              ],
+              [
+                "Encoder layer 3: heads 6, 7",
+                "Still read the state (0.27, 0.43)",
+                "0.0014, 0.0059"
+              ],
+              [
+                "Decoder self-attention: heads 0 to 7",
+                "Nothing",
+                "0"
+              ],
+              [
+                "Decoder cross-attention: heads 0, 1, 2, 4, 5, 6",
+                "Plan steps 0 to 29 read state and style; later steps read the image",
+                "0.0053 to 0.0131"
+              ],
+              [
+                "Decoder cross-attention: head 3",
+                "The image at every step (0.97)",
+                "0.0142"
+              ],
+              [
+                "Decoder cross-attention: head 7",
+                "The reverse: steps 60 to 89 read state and style",
+                "0.0038"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Per head: the share of its attention on the state token, how many tokens it spreads over, and how much it favours the napkin over the rest of the image (1 means no preference). Decoder cross-attention heads spread over 36 to 41 of the 66 tokens with a napkin preference of 0.8 to 1.2. This table has no baseline row: it describes the heads, it does not compare them with anything. Figures: `overlay_enc2.png`, `dec_cross_bystep.png`."
+          }
+        ]
+      },
+      {
+        "name": "Why · inert self-attention",
+        "gist": "**The decoder's eight self-attention heads cannot do anything, by design.** Their input is all zeros and there is one decoder layer, so they average identical vectors.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The decoder's eight self-attention heads cannot do anything, by design.** Their output is the same for all 90 plan steps. The decoder's input is all zeros and there is only one decoder layer, so these heads average 90 copies of the same vector. Like averaging ninety photocopies of one page: you get the page back. Whatever weights they learned, the result is one constant. They are inert by construction, not by training."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Compared across the 90 plan steps and across frames, their outputs agree to 7e-9."
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "The written-out attention matches the real model and the napkin test has a control. It is open loop against the teacher, not task success, on one checkpoint in simulation.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "The written-out attention used for the measurements gives the same plan as the real model to 1.3e-6, and the intact model scores 2.88e-4 on chunk start 90, the value the training run logged.",
+                "ok": true
+              },
+              {
+                "text": "The napkin test has a control: the same number of other patches, hidden the same way (1.01 against 1.00).",
+                "ok": true
+              },
+              {
+                "text": "Every head and layer is scored on the same 720 frames against the same teacher plans.",
+                "ok": true
+              },
+              {
+                "text": "It is open loop on frames the teacher drove, so it measures error against the teacher's plan, not task success. No rollout was run with a head removed.",
+                "ok": false
+              },
+              {
+                "text": "One checkpoint, one seed, simulation only. The 720 frames come from 9 held-out placements.",
+                "ok": false
+              },
+              {
+                "text": "Heads were removed one at a time or a whole layer at a time. Heads that cover for each other hide each other's importance, so a small single-head effect does not mean the head is useless.",
+                "ok": false
+              },
+              {
+                "text": "The error over all frames is dominated by the gripper joint, so the error ratio weights the gripper most. The effect column weights the six joints equally.",
+                "ok": false
+              },
+              {
+                "text": "The napkin is found by a brightness threshold and scored on 32-pixel patches, which is coarse.",
+                "ok": false
+              },
+              {
+                "text": "Why the napkin patches are not needed is not tested. The likely reason is that the last ResNet-18 stage sees the whole frame from every cell, so the cube's position is already in all 64 tokens.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "Where a head looks is not what the model needs.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Where a head looks is not what the model needs. Heads look at the cube, and hiding the cube's patches changes nothing. Trust the removal and hiding numbers over the pictures."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Repeat the removals with real rollouts, train a slimmer model without the parts that do nothing, and test where the cube's position is read from.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Repeat the removals in closed loop",
+                "why": "Open-loop error is not task success. Rerun the 30 held-out rollouts with encoder layer 0 removed and with the style token hidden to see whether success holds."
+              },
+              {
+                "title": "Train without the style token and with a smaller encoder",
+                "why": "If the style token, the decoder self-attention and encoder layer 0 do nothing, a model without them should score the same and train faster."
+              },
+              {
+                "title": "Test where the cube's position is read from",
+                "why": "Hide the napkin pixels in the image itself, or probe each token for the cube's position, to check that the ResNet has already spread it."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "Finished on Nov 25 in one analysis run, no training and no rollouts. Nothing went wrong.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage              result   note\nRecord attention   ok       720 held-out frames, every attention module written out; matches to 1.3e-6\nRemove heads       ok       48 single heads and 6 whole modules, mean ablation\nHide tokens        ok       17 tests: state, style, napkin and control patches\nFigures            ok       8 heads on 6 frames per module, decoder reading by plan step"
+          }
+        ],
+        "detail": [
+          {
+            "kind": "command",
+            "text": "PYTHONNOUSERSITE=1 PYTHONPATH=src:$HOME/projects/lerobot-fork/src ~/miniforge3/envs/lerobot/bin/python tools/attention_heads.py --output-dir artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/attention_heads_20261125"
+          },
+          {
+            "kind": "text",
+            "text": "Committed in `7ac0d2f` (tool, test, note, results and figures). Written up in `notes/attention-heads-20261125.md`. Missing: a W&B run (analysis only, nothing was trained), a research-log entry, and predictions written down before the run. The figures stage also made the presentation strips."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/attention-heads-20261125.md",
+                "note": "the note: method, the three tables, reading, limits"
+              },
+              {
+                "path": "tools/attention_heads.py",
+                "note": "the analysis tool"
+              },
+              {
+                "path": "tests/test_attention_heads.py",
+                "note": "checks the written-out attention against the real module"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/attention_heads_20261125/heads.json",
+                "note": "per head: what it reads and the effect of removing it; per module too"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/attention_heads_20261125/block.json",
+                "note": "the token-hiding tests"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/attention_heads_20261125/overlay_enc2.png",
+                "note": "example overlay: encoder layer 2, 8 heads on 6 frames"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/attention_heads_20261125/dec_cross_bystep.png",
+                "note": "what each decoder head reads at each plan step"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/high_lift_20261112/act_ft/model/act.pt",
+                "note": "the checkpoint analysed (experiment 48)"
+              },
+              {
+                "path": "commit 7ac0d2f",
+                "note": "tool, test, note and results"
+              }
+            ]
+          }
+        ]
+      }
     ]
   }
 }

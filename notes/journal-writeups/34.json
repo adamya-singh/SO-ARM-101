@@ -324,5 +324,501 @@
         "note": "result"
       }
     ]
+  },
+  "post": {
+    "title": "34. Does the best recipe score the same when it is retrained with a different seed?",
+    "tldr": "The loss reproduced across seeds, but the closed-loop score didn't: the exact same recipe scored 15, 6 and 12 of 30. One run's score can't rank recipes, so from here on a recipe is judged by its loss across seeds and its pooled score.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "I was about to rank recipes by a closed-loop score out of 30, and one result made me suspicious of that score.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "A policy is the network that drives the arm. Closed loop means the network drives the simulated arm on ten held-out placements (cube positions it never trained on), three tries each, and we count successes out of 30. The best recipe so far scored 15. I was about to rank recipes by that score, and one result made me suspicious."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* the 480k-step model scored 0 of 30 with about the same per-placement loss as the shift-4 model that scored 9. Same quality on paper, nine successes apart."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Ours watches the wrist camera and outputs the next 90 joint commands at once, a chunk, made at steps 0, 90, 180, 270 and so on. The task is to pick a 20 mm cube off a square target, lift it and put it back, in simulation. We train by imitation: a scripted teacher that knows the cube's exact position solves the task, and the network learns to copy it from images alone. The loss is the mean squared difference between the network's chunk and the teacher's. The chunk that matters starts at step 90, from a survey pose looking down at the whole table."
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "Retrain the best recipe twice more, changing only the random seed, and evaluate all three the same way.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "I retrained the best recipe twice more, changing only the seed. A seed is the number that fixes the random choices in training: the starting weights, the order of the batches and the shift offsets. Same capture, same evaluation as the first run."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if the scores agree, a single run can rank recipes. If they spread, one run's score can't rank anything."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Recipe",
+                "2400 placements, 120k steps, 12 px random shift (experiments 32 and 33)"
+              ],
+              [
+                "Seeds",
+                "202 (experiment 33), 101, 303"
+              ],
+              [
+                "Readings",
+                "held-out loss on the step-90 chunk, closed-loop successes out of 30"
+              ],
+              [
+                "W&B",
+                "qcxtwbdg (seed 101), qiz5n9g3 (seed 303)"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Random shift slides every training image a few pixels each time it is used, so the network can't memorize exact images."
+          }
+        ]
+      },
+      {
+        "name": "Predictions",
+        "gist": "The rule written before the repeats was that all three seeds hold 12 of 30 or better. Seed 101 broke it.",
+        "story": [
+          {
+            "kind": "predictions",
+            "items": [
+              {
+                "text": "All three seeds hold 12/30 or better, which would make the data effect real and put 4800 placements next (decision rule written before the repeats).",
+                "result": "failed"
+              }
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Seed 101 scored 6. The rule is in the notebook entry before 'Seed repeats (2026-09-12 evening)'."
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "The loss agreed across seeds. The closed-loop score did not: the same recipe scored 15, 6 and 12 of 30.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The score moved by up to nine with nothing changed but the seed:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 30,
+              "rows": [
+                {
+                  "label": "seed 202",
+                  "value": 15,
+                  "note": "exp. 33",
+                  "tone": "grey"
+                },
+                {
+                  "label": "seed 101",
+                  "value": 6,
+                  "note": "",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "seed 303",
+                  "value": 12,
+                  "note": "",
+                  "tone": "accent"
+                },
+                {
+                  "label": "1200 placements, shift 12",
+                  "value": 9,
+                  "note": "exp. 32",
+                  "tone": "grey"
+                },
+                {
+                  "label": "2400 placements, no shift",
+                  "value": 6,
+                  "note": "ladder",
+                  "tone": "grey"
+                }
+              ]
+            },
+            "caption": "**Same recipe, three seeds, three different scores.** Successes out of 30 on the ten held-out placements. Mean 11.0, sd 4.6, still above every earlier recipe."
+          },
+          {
+            "kind": "text",
+            "text": "The loss side is stable: every seed's held-out loss is low and close to its training loss, so \"placements pay once memorizing is blocked\" holds. The count isn't. So one evaluation out of 30 can't rank recipes that are closer than about ten successes apart. From here on a recipe gets judged by its held-out loss across seeds and its closed-loop score pooled over seeds, which is 33 of 90 for this one."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Seed",
+              "Train loss",
+              "Held-out loss",
+              "Ratio",
+              "Per-placement median",
+              "Placements <= 2.5e-4",
+              "Closed loop",
+              "Safety frames"
+            ],
+            "rows": [
+              [
+                "202 (experiment 33)",
+                "9.8e-5",
+                "5.7e-4",
+                "5.8x",
+                "3.0e-4",
+                "3/10",
+                "15/30",
+                "261"
+              ],
+              [
+                "101",
+                "1.3e-4",
+                "5.8e-4",
+                "4.4x",
+                "4.0e-4",
+                "2/10",
+                "6/30",
+                "455"
+              ],
+              [
+                "303",
+                "1.1e-4",
+                "3.4e-4",
+                "3.3x",
+                "2.6e-4",
+                "5/10",
+                "12/30",
+                "601"
+              ],
+              [
+                "mean, sd",
+                "",
+                "5.0e-4, 1.3e-4",
+                "",
+                "",
+                "",
+                "11.0, 4.6",
+                ""
+              ],
+              [
+                "1200 placements, shift 12",
+                "4.1e-5",
+                "6.2e-4",
+                "15x",
+                "2.4e-4",
+                "5/10",
+                "9/30",
+                "193"
+              ],
+              [
+                "2400 placements, no shift",
+                "1.8e-6",
+                "3.2e-3",
+                "1744x",
+                "1.0e-3",
+                "2/10",
+                "6/30",
+                "228"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Every seed is under 6e-4 held-out and under a 6x ratio. Losses are on the step-90 chunk."
+          }
+        ]
+      },
+      {
+        "name": "Why · ten samples",
+        "gist": "**A score out of 30 is really a score out of ten placements.** The sim is deterministic, so all three tries at a placement end the same way.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**It's really ten samples, not thirty.** The sim is deterministic, so all three tries at a placement end the same way. A score out of 30 is a score out of ten placements, times three. Like grading a student on a ten-question quiz. On top of that, which placements succeed moves between seeds: five were won by at least two seeds, four were lost by all three, and one was won by a single seed."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "outcomes",
+              "column": "held-out placement",
+              "legend": [
+                {
+                  "code": "s",
+                  "label": "success",
+                  "tone": "good"
+                },
+                {
+                  "code": "f",
+                  "label": "failure",
+                  "tone": "bad"
+                }
+              ],
+              "rows": [
+                {
+                  "label": "seed 202",
+                  "cells": [
+                    "fff",
+                    "fff",
+                    "sss",
+                    "sss",
+                    "sss",
+                    "fff",
+                    "sss",
+                    "sss",
+                    "fff",
+                    "fff"
+                  ],
+                  "total": "15 / 30",
+                  "gap": false
+                },
+                {
+                  "label": "seed 101",
+                  "cells": [
+                    "fff",
+                    "sss",
+                    "fff",
+                    "fff",
+                    "fff",
+                    "fff",
+                    "sss",
+                    "fff",
+                    "fff",
+                    "fff"
+                  ],
+                  "total": "6 / 30",
+                  "gap": false
+                },
+                {
+                  "label": "seed 303",
+                  "cells": [
+                    "fff",
+                    "sss",
+                    "sss",
+                    "fff",
+                    "sss",
+                    "fff",
+                    "fff",
+                    "sss",
+                    "fff",
+                    "fff"
+                  ],
+                  "total": "12 / 30",
+                  "gap": false
+                }
+              ]
+            },
+            "caption": "**Every placement is 0 or 3 of 3.** One bar is one try, placements 000 to 009. Won by at least two seeds: 001, 002, 004, 006, 007. Lost by all three: 000, 005, 008, 009."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Placement",
+              "Seed 202: loss, wins of 3",
+              "Seed 101",
+              "Seed 303"
+            ],
+            "rows": [
+              [
+                "pose_000",
+                "1.8e-4, 0",
+                "4.4e-4, 0",
+                "2.1e-4, 0"
+              ],
+              [
+                "pose_001",
+                "1.0e-4, 0",
+                "5.6e-5, 3",
+                "6.6e-5, 3"
+              ],
+              [
+                "pose_002",
+                "3.1e-4, 3",
+                "1.9e-4, 0",
+                "1.4e-4, 3"
+              ],
+              [
+                "pose_003",
+                "6.6e-4, 3",
+                "1.4e-3, 0",
+                "2.4e-4, 0"
+              ],
+              [
+                "pose_004",
+                "7.1e-5, 3",
+                "3.6e-4, 0",
+                "7.0e-5, 3"
+              ],
+              [
+                "pose_005",
+                "1.1e-3, 0",
+                "8.7e-4, 0",
+                "6.2e-4, 0"
+              ],
+              [
+                "pose_006",
+                "2.6e-4, 3",
+                "2.8e-4, 3",
+                "5.4e-4, 0"
+              ],
+              [
+                "pose_007",
+                "2.8e-4, 3",
+                "1.5e-3, 0",
+                "7.9e-4, 3"
+              ],
+              [
+                "pose_008",
+                "1.9e-3, 0",
+                "4.7e-4, 0",
+                "4.9e-4, 0"
+              ],
+              [
+                "pose_009",
+                "7.9e-4, 0",
+                "3.4e-4, 0",
+                "2.8e-4, 0"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "The loss at one placement also moves 2 to 5x between seeds. File: `augmentation_shift12_2400_seed303_20260912/analysis_seeds.txt`."
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "Only the seed differs. But three seeds is a small sample for a spread, and each run is really ten placements.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "Same capture, same recipe, same evaluation; only the training seed differs.",
+                "ok": true
+              },
+              {
+                "text": "Three seeds is a small sample for a standard deviation.",
+                "ok": false
+              },
+              {
+                "text": "Ten held-out placements, each tried three times with the same result, so n is 10 per run.",
+                "ok": false
+              },
+              {
+                "text": "Simulation only.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "Measure your noise before you rank anything.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Measure your noise before you rank anything. Retraining with a different seed is the cheapest way to find out how big a difference has to be before it means something."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "4800 placements anyway, with a loss bar set from the best seed here, and a look at why edge-caught lifts persist.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Does 4800 placements beat the best 2400 seed on held-out loss? (experiment 35)",
+                "why": "Tests whether the data trend continues. It was queued anyway, with a bar: held-out loss under 3.4e-4, this recipe's best seed, to count as better."
+              },
+              {
+                "title": "Why do the edge-caught lifts persist in every seed? (experiment 36)",
+                "why": "The precision failures at closing did not go away with any seed."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "Finished on the evening of Sep 12: two training runs and a comparison, with nothing going wrong.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage        result\nseed 101     ok   train (1680 s), score, 30 rollouts\nseed 303     ok   train (1617 s), score, 30 rollouts\ncomparison   ok   per-placement table across the three seeds"
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Sep 12, 2026 (evening), queue jobs 9 and 10. W&B qcxtwbdg (seed 101) and qiz5n9g3 (seed 303). Committed in `568f8d4` (result). Notebook entry and research-log entry 34 written. Nothing missing."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/research-log/34-seed-repeats.md",
+                "note": "the log entry"
+              },
+              {
+                "path": "notes/vision-rung-notebook.md",
+                "note": "entry 'Seed repeats (2026-09-12 evening)'; the 12/30 rule is in the entry before it"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/augmentation_shift12_2400_seed303_20260912/analysis_seeds.txt",
+                "note": "per-placement losses and wins for the three seeds"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/augmentation_shift12_2400_seed101_20260912/",
+                "note": "the seed-101 run"
+              },
+              {
+                "path": "notes/placement-generalisation-explained.md",
+                "note": "intern explanation, section 6"
+              },
+              {
+                "path": "~/.claude/projects/-home-win10ubuntu-projects-SO-ARM-101/memory/augmentation-run-20260912.md",
+                "note": "memory note"
+              },
+              {
+                "path": "~/.claude/projects/-home-win10ubuntu-projects-SO-ARM-101/memory/strided-sidecars-disk-20260912.md",
+                "note": "memory note: queue job numbers"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

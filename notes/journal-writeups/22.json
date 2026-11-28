@@ -215,5 +215,348 @@
         "note": "launch checkpoint · result"
       }
     ]
+  },
+  "post": {
+    "title": "22. Does the August vision recipe learn the bench task on the calibrated sim?",
+    "tldr": "Yes, in one run: it got 27 of 30 new cube positions with zero safety frames and nothing with a black image, so it really used the camera. It still expected a pinhole camera, so it was not ready for the real arm.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "This was the first training run on the bench task. Everything in August ran on an older task with the wrong arm map and the wrong camera, so I didn't know if the August recipe would carry over.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "This was the first real evidence on the bench task: a 20 mm cube on a 2 inch white square, 8.5 inches from the arm base. Everything in August ran on an older task, with a wrong joint map and a wrong camera. The policy (the network that drives the arm) is the August vision policy. It sees only the wrist camera image and the arm's joint readings, never the cube position, and it is trained to copy the teacher (a hand-written script that solves the task using the true cube position)."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* experiments 20 and 21 found the joint map and the lens were both wrong, and both were now fixed. I didn't know if the August recipe would carry over to the new task on the calibrated scene."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The policy outputs a chunk of 90 actions at a time (H90), so it gets a fresh look every 90 steps of the 480-step episode. Its image is 256x256."
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "One run, with the recipe written down beforehand: capture teacher episodes on randomized cube positions, train, and test on new positions, once with the camera and once with a black image.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "One run, written down beforehand as gates 3 to 5 of the bench plan. Capture teacher episodes on screened cube positions around the square, train the vision policy with the gripper clamp (an August rule that clips the gripper command to its allowed range), and test on held-out positions, ones it never saw in training. Then test again with the camera image replaced by black. If it still succeeds with a black image, it wasn't using the camera."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if it learns, head toward the real arm. If not, more data or a second seed before changing the recipe."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Training positions",
+                "400, teacher-screened, seed 12, within 10 mm of the square centre"
+              ],
+              [
+                "Held-out positions",
+                "10, seed 8, 3 tries each = 30 rollouts"
+              ],
+              [
+                "Nominal",
+                "the normal cube position, 3 tries"
+              ],
+              [
+                "Training",
+                "one run, seed 202, 120,000 steps"
+              ],
+              [
+                "Network",
+                "hidden width 256, batch 64, Adam 1e-3, gripper clamp"
+              ],
+              [
+                "Scene",
+                "6477c4bd (measured joint map, calibrated camera)"
+              ],
+              [
+                "Plan's own caveat",
+                "a single run is exploratory, not a claim that the policy is ready"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "A rollout is one full episode run by the policy in the simulator. A safety frame is a simulation step where a command broke a safety limit; zero is the goal. A seed is the random number that fixes the network's starting weights and data order."
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "It carried over in one run: nearly every new cube position worked with zero safety frames, and a black image dropped it to nothing. All three failures were one position.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "It carried over in one run:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 30,
+              "rows": [
+                {
+                  "label": "held-out, camera",
+                  "value": 27,
+                  "note": "0 safety frames",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "held-out, black image",
+                  "value": 0,
+                  "note": "2055 safety frames",
+                  "tone": "grey"
+                }
+              ]
+            },
+            "caption": "**Held-out successes out of 30.** Nominal is 3/3 with the camera and 0/3 with a black image. Final training loss was about 1e-6."
+          },
+          {
+            "kind": "text",
+            "text": "This said the August recipe transfers once the sim is calibrated and the cube position is randomized. It did not authorize a real-arm trial: the sim rendered a perfect pinhole image (no lens bending) while the real lens bends the image. That was fixed the next day by rendering the sim through the real lens (experiment 23), with the same recipe."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Suite",
+              "Policy input",
+              "Success",
+              "Safety frames",
+              "Observation prefix ok"
+            ],
+            "rows": [
+              [
+                "nominal (3 repeats)",
+                "camera",
+                "3/3",
+                "0",
+                "3/3"
+              ],
+              [
+                "held-out (10 positions x 3)",
+                "camera",
+                "27/30",
+                "0",
+                "30/30"
+              ],
+              [
+                "nominal",
+                "black image",
+                "0/3",
+                "204",
+                "0/3"
+              ],
+              [
+                "held-out",
+                "black image",
+                "0/30",
+                "2055",
+                "0/30"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Why · the camera matters",
+        "gist": "**Blanking the camera kills it, because the cube actually moves now.** The image is the only place the answer is.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Blanking the camera kills it, because the cube actually moves now.** In August (experiment 15) a vision policy mostly ignored its image, because the cube never moved, and a policy that ignores the image can't find a cube in a new place. Here the black image gives zero successes on every suite and a pile of safety frames. The cube moves between episodes, so the image is the only place the answer is."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Black image: 0/3 nominal with 204 safety frames, 0/30 held-out with 2055. That is 0 of 33 in all."
+          }
+        ]
+      },
+      {
+        "name": "Why · one hard spot",
+        "gist": "**All three failures are one cube position, and they repeat exactly.** That is one hard spot, not general unreliability.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**All three failures are one cube position, and they repeat exactly.** Three failures spread over three positions would mean general unreliability. Three on one position means one hard spot. On that position the cube is 6 mm left and 6 mm short of normal. The policy lifts the cube but without a strict grasp (jaws on opposite faces), so the pickup counts as incomplete, the cube is released, and the episode times out."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Position",
+                "pose_006, 6 mm left and 6 mm short of the normal position"
+              ],
+              [
+                "What happens",
+                "cube lifted 28 mm with no strict grasp, pickup incomplete, released, timeout"
+              ],
+              [
+                "Tries",
+                "3 of 3 fail the same way"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "The recipe was written down before the run, and the held-out positions come from a different seed. It is one seed, ten positions, and simulation only.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "The recipe (data counts, seeds, steps, one run only) was written into the bench plan before the run.",
+                "ok": true
+              },
+              {
+                "text": "The held-out positions come from a different seed (8) than the training positions (12).",
+                "ok": true
+              },
+              {
+                "text": "The numbers in the notes match evaluation_summary.json in the run folder.",
+                "ok": true
+              },
+              {
+                "text": "One training seed. The plan itself calls a single run exploratory.",
+                "ok": false
+              },
+              {
+                "text": "The 30 held-out rollouts are 10 positions tried 3 times, and the repeats are deterministic, so this is closer to 9 of 10 positions than 27 of 30 independent tries.",
+                "ok": false
+              },
+              {
+                "text": "Cube positions vary only within 10 mm of the square centre.",
+                "ok": false
+              },
+              {
+                "text": "Simulation only. The sim rendered a perfect pinhole image while the real lens bends it, so this policy would need real frames undistorted first, and that was not built.",
+                "ok": false
+              },
+              {
+                "text": "No pass bar was registered for the success count, so there is no prediction to mark.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "With a calibrated sim and randomized cube positions, the August recipe carried over to the new task in one run.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "With a calibrated sim and randomized cube positions, the August recipe carried over to the new task in one run. And the black-image test is what shows the camera is doing the work."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Two follow-ups: make the sim render through the real lens and repeat the run, and add data or a second seed before any recipe change.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Can the sim render through the real lens, and does the recipe still learn?",
+                "why": "This policy expects pinhole images, and the real camera has strong barrel distortion. That is experiment 23."
+              },
+              {
+                "title": "Does more data or a second seed change the result?",
+                "why": "The plan's stated next lever after a single exploratory run, before any recipe change."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "It finished on Sep 8, in about five and a half hours including a two-hour teacher screen. Nothing went wrong.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                 result   note\ngates before launch   ok       camera review signed, teacher 15/15 on 6477c4bd\nscreen and capture    ok       400 train (seed 12), 10 held-out (seed 8), about 2 h\ntrain                 ok       120,000 steps, seed 202, about 10.2 steps/s\nevaluate              ok       nominal and held-out, camera and black image"
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Launched about 03:03 and finished 08:35 local, 5.5 h wall including the 2 h screen. Logged to W&B as [tinmahze](https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/tinmahze) (bench-pick-replace-v1-s202-120k). Committed in `6828dd6` (checkpoint after launch) and `b2fd478` (result recorded). Research-log entry 22 exists, and `evaluation_summary.json` and `progress.json` (status complete) are in the run folder. Nothing is missing."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/research-log/22-first-bench-run.md",
+                "note": "research-log entry"
+              },
+              {
+                "path": "notes/vision-rung-notebook.md",
+                "note": "'Bench pick-replace v1: first run launched (2026-09-08)' with the result table"
+              },
+              {
+                "path": "notes/bench-pick-replace-v1.md",
+                "note": "runbook: 'Run gates' 1 to 5 (the registered recipe)"
+              },
+              {
+                "path": "memory/bench-run-tinmahze-20260908.md",
+                "note": "project memory note: launch time, failures, W&B id"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/seed202_120k_20260908/evaluation_summary.json",
+                "note": "the numbers (opened, match the notes)"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/seed202_120k_20260908/progress.json",
+                "note": "status complete, 120,000 steps, elapsed 19866.8 s, 10.2 steps/s"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/seed202_120k_20260908/wandb.json",
+                "note": "W&B id and address"
+              },
+              {
+                "path": "simulation_code/queue_bench_pipeline.sh",
+                "note": "the queue script that launches tools/run_bench_pipeline.py"
+              },
+              {
+                "path": "commits 6828dd6 · b2fd478",
+                "note": "launch checkpoint · result"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

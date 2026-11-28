@@ -228,5 +228,412 @@
         "note": "165-rollout decision for the old policies (cited, not opened)"
       }
     ]
+  },
+  "post": {
+    "title": "2. Can a small network copy the cheating script well enough to do the pick and place itself?",
+    "tldr": "No. The network copied the script almost perfectly on paper, then failed every real try, because tiny errors piled up until the arm was somewhere new. A perfect offline fit does not predict closed-loop success.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "After experiment 01 the task was solvable, but only by a script that cheats. I needed a learned policy, and the old ones were useless.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "After entry 01 the task was solvable, but only by a script that cheats by reading the cube's true position. I needed a learned policy (the network that drives the arm), and the old ones were useless."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* I re-ran every older policy on the fixed sim, and none of them even reached the cube. I didn't know if learning could work here at all."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "165 matched rollouts of the current-pose, mean, state-only, image-state and black-image policies: zero reach, contact and success for every one. The selected comparison clipped or limited its commands on a 0.9148148148 share of frames. File: `artifacts/so_arm101_v2/act_gate.menagerie_a0f737b.json`."
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "Behaviour cloning: record the script once, train a small MLP to output the same command from the same state until it is almost exact, then let it drive.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Behaviour cloning, basically copying an expert: record the script (the teacher) once, train a small MLP (a plain stack of fully connected layers) to output the same command from the same state until it's almost exact, then let it drive the arm. Driving is closed loop: the network's own commands move the arm, so its next input depends on its last output. Offline means comparing against the recording only."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if a near-perfect copy succeeds, the pipeline works and I can scale up. If it fails, I need to know why."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Recording",
+                "one teacher episode, 450 steps (rows)"
+              ],
+              [
+                "Network",
+                "MLP, width 128, then 256"
+              ],
+              [
+                "Inputs",
+                "joint positions, cube position, a progress clock (10 inputs)"
+              ],
+              [
+                "Learning rate",
+                "fixed, then scheduled 1e-3, 1e-4, 1e-5"
+              ],
+              [
+                "Offline gate",
+                "MSE at most 1e-6 and largest error at most 0.01 ACT on all 450 rows"
+              ],
+              [
+                "Closed-loop test",
+                "3 repeats from the normal start in MuJoCo"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "MSE is mean squared error. ACT units are the motor-range units the commands are stored in."
+          }
+        ]
+      },
+      {
+        "name": "Predictions",
+        "gist": "I set one bar before training: near-exact memorization of the recording. It held.",
+        "story": [
+          {
+            "kind": "predictions",
+            "items": [
+              {
+                "text": "The copy matches the recording almost exactly on all 450 rows: normalized MSE at most 1e-6 and largest error at most 0.01 ACT.",
+                "result": "held"
+              }
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The rebuild plan later retired this gate as \"proven non-predictive\"."
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "It hit the memorization bar and still failed all three tries, lifting the cube a fraction of a millimetre. The outputs were fine; the drift was the problem.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "It hit the \"basically memorized\" bar and still failed all 3 tries, lifting the cube 0.16 mm. All three timed out without ever grasping. The pipeline from teacher to network works, but near-exact memorization does not predict closed-loop success. The next experiments try to teach recovery."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Driver",
+              "Result",
+              "Cube height gain",
+              "Safety events"
+            ],
+            "rows": [
+              [
+                "the script (teacher), baseline",
+                "passes all 15 preflight rollouts",
+                "not given here",
+                "zero"
+              ],
+              [
+                "the clone, closed loop",
+                "0 of 3, all timed out (pickup_incomplete)",
+                "0.0001588361 m",
+                "zero"
+              ],
+              [
+                "the clone's commands replayed on the teacher's states",
+                "full pick and place",
+                "not given",
+                "zero"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Why · memorization",
+        "gist": "**Getting under the bar took a wider network and a decaying learning rate.** The final copy had zero unsafe commands on the training rows.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Getting under the bar took a wider network and a decaying learning rate.** I changed one thing per step: a smoother teacher retreat, width 128 to 256, then a learning-rate schedule. The last one passed with zero unsafe commands on the training rows. On paper this is a perfect student."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "model on 450 rows",
+              "log": true,
+              "bars": [
+                {
+                  "label": "128",
+                  "value": 4.305080802e-05,
+                  "tone": "bad",
+                  "top": "failed"
+                },
+                {
+                  "label": "128, smooth",
+                  "value": 2.328354094e-05,
+                  "tone": "bad",
+                  "top": "failed"
+                },
+                {
+                  "label": "256",
+                  "value": 4.330015145e-06,
+                  "tone": "bad",
+                  "top": "failed"
+                },
+                {
+                  "label": "256, sched",
+                  "value": 9.999720305e-07,
+                  "tone": "good",
+                  "top": "passed"
+                }
+              ],
+              "marks": [
+                {
+                  "y": 1e-06,
+                  "label": "the bar, 1e-6"
+                }
+              ]
+            },
+            "caption": "**Offline MSE per model, log scale.** Only the width-256 network with a scheduled learning rate gets under the bar, at step 28,718."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Model on 450 rows",
+              "MSE",
+              "Largest error (ACT)",
+              "Gate"
+            ],
+            "rows": [
+              [
+                "width 128, first capture, 10,000 steps (baseline)",
+                "4.305080802e-05",
+                "0.04552662373",
+                "failed"
+              ],
+              [
+                "width 128, smoother retreat",
+                "2.328354094e-05",
+                "0.01958596706",
+                "failed"
+              ],
+              [
+                "width 256, fixed learning rate",
+                "4.330015145e-06",
+                "0.009032011032",
+                "failed on MSE"
+              ],
+              [
+                "width 256, scheduled learning rate",
+                "9.999720305e-07",
+                "0.007196128368",
+                "passed at step 28,718"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "The smoother retreat re-captured the teacher with its retreat smoothed to 26 actions."
+          }
+        ]
+      },
+      {
+        "name": "Why · errors compound",
+        "gist": "**Small errors compound.** The copy is off by a hair every step, and the gap keeps growing until the arm is somewhere the recording never went.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Small errors compound.** The copy is off by a hair from the very first command, and the joint error keeps growing. Think of a steering wheel that's slightly off: fine for a second, in a ditch after a mile. By the time the arm reaches the cube, it's somewhere new. Off the recording, it's guessing. Like memorizing an answer key and then getting a question with one number changed."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "First-divergence diagnosis",
+              ""
+            ],
+            "rows": [
+              [
+                "First command error",
+                "action 0"
+              ],
+              [
+                "Joint error passes 0.005 ACT",
+                "action 31"
+              ],
+              [
+                "Joint error passes 0.01 ACT",
+                "action 74"
+              ],
+              [
+                "Both arms first touch the cube",
+                "action 194, cube positions split by about 0.0209 mm"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "This is called covariate shift: the model's own mistakes change its inputs. File: `artifacts/so_arm101_v2/oracle_distillation/diagnostics/first_divergence_v1/report.json`."
+          }
+        ]
+      },
+      {
+        "name": "Why · the replay",
+        "gist": "**The outputs were fine; the drift was the problem.** On the teacher's recorded states, the clone's commands do the full pick and place.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The outputs were fine. The drift was the problem.** To prove it, I fed the network the script's exact recorded states and replayed its commands. Full pick and place. Same network, same commands, only the feedback loop removed. So the copy knows the path. It just can't get back to it once it slips."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "File: `artifacts/so_arm101_v2/oracle_distillation/diagnostics/fixed_action_replay_v1/report.json`."
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "The runs are deterministic and the replay isolates the cause. It is one seed, one start and one recording, in sim with privileged inputs.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "All three closed-loop repeats were deterministic and identical.",
+                "ok": true
+              },
+              {
+                "text": "The fixed-action replay isolates the cause: same network, same commands, only the feedback loop removed.",
+                "ok": true
+              },
+              {
+                "text": "One training seed, one start position, one recorded episode.",
+                "ok": false
+              },
+              {
+                "text": "The log says the joints are \"half a degree off\" by step 74. The source gives 0.01 ACT units, not degrees, and I use the ACT figure here.",
+                "ok": false
+              },
+              {
+                "text": "Simulation only, with privileged inputs (the cube's true position) that a real arm does not have.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "A perfect fit on training data says nothing about what happens once the model's own mistakes change its inputs.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "A perfect fit on training data says nothing about what happens once the model's own mistakes change its inputs (called covariate shift). A policy that only copied a perfect path has never seen a mistake, so it can't fix one."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Teach recovery: a few recovery examples first, then more inputs, then corrections from the clone's own mistakes.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Can a few recovery examples teach the clone to get back? (experiment 03)",
+                "why": "The clone drifts and has never seen how to get back."
+              },
+              {
+                "title": "Does the clone need more inputs? (experiment 05)",
+                "why": "It sees no velocities or contact, so it may not be able to tell where it is."
+              }
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The plan after that: corrections from the clone's own mistakes (experiment 06). Experiment 04 tries lighter weights on the recovery examples."
+          }
+        ]
+      },
+      {
+        "name": "How it ran",
+        "gist": "Finished over Aug 1 to 2. The early fits missed the bar and the closed-loop test failed; both diagnostics ran.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                        result\nre-run old policies          ok       165 matched rollouts, zero success\ncapture the teacher          ok       450 rows, re-captured with a smoother retreat\noffline fit                  trouble  width 128 missed the gate, 256 fixed rate missed MSE\nscheduled learning rate      ok       passed the 450-row gate at step 28,718\nclosed-loop evaluation       trouble  3 repeats, all pickup_incomplete\nfirst-divergence diagnosis   ok       error from action 0, contact split at 194\nfixed-action replay          ok       clone's commands on teacher states: full task"
+          },
+          {
+            "kind": "text",
+            "text": "Nothing went wrong with the tooling. The two failed stages are the experiment: early fits that missed the bar, and the real closed-loop failure."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Committed: `cba80a6` (distillation and diagnostics), `168454c` (evidence), `4b50dd9` (findings documented). Research-log entry committed in `87667eb` (entries 02 to 36). No replay command is recorded."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/research-log/02-oracle-clone.md",
+                "note": "the log entry"
+              },
+              {
+                "path": "notes/karpathy-style-rebuild-plan.md",
+                "note": "rebuild plan; its Progress status block has the numbers"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/oracle_distillation/clone_evaluations/943cf536710e3d84/policies/fixed_pick_place_v3.nominal/evaluation.json",
+                "note": "closed-loop report (3 rollouts, deterministic)"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/oracle_distillation/diagnostics/first_divergence_v1/report.json",
+                "note": "first-divergence report (cited by the plan, not opened)"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/oracle_distillation/diagnostics/fixed_action_replay_v1/report.json",
+                "note": "fixed-action replay report (cited by the plan, not opened)"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/act_gate.menagerie_a0f737b.json",
+                "note": "165-rollout decision for the old policies (cited, not opened)"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

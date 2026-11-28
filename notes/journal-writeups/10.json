@@ -259,5 +259,432 @@
       }
     ]
   },
-  "log": "**TL;DR:** Moving the cube 1.5 mm broke the first policy. Retraining on 5 cube\npositions made it almost work everywhere, but not quite anywhere.\n\n**Problem.** The policy from entry 08 learned from one recording of one cube\nposition. It might just be replaying it.\n\n*How we know:* its margins were razor thin: its gripper command came within\n0.0007 of the limit, and it used 74% of the fastest allowed step. I didn't know\nhow it handled anything new.\n\n**Experiment.** Run it with the cube shifted ±1.5 mm in x and y (5 starts × 3\ntries), plus starts from 8 states mid-task. Written down beforehand: if it only\nworks at the normal start, record the script on all 5 starts (2,250 rows) and\nretrain once with the exact same recipe.\n\n*What we hope to learn:* if it passes, move on to vision. If only the normal\nstart works, it's a recording.\n\n**Outcome.** It's a recording. Normal start 3/3, every shifted start failed\nwith 43 to 734 safety frames per try. The retrain flipped the picture:\n\n- It got 0/15 again, but in all 5 starts it grasped the cube, lifted it 42-45\n  mm, carried it and let go, and it finished 7 of 8 mid-task starts. It missed\n  on 1-2 clipped frames, or by holding the grasp 24-26 frames when 30 are\n  required.\n- It's underfit, not broken: 5x the data, same 30k steps, and its error came out\n  8x higher. Like studying five chapters in the time you used to spend on one.\n\n**Takeaway:** test a policy away from its training start before celebrating.\n\"Works in one place\" and \"almost works everywhere\" are different failures with\ndifferent fixes, and this one pointed at more training."
+  "log": "**TL;DR:** Moving the cube 1.5 mm broke the first policy. Retraining on 5 cube\npositions made it almost work everywhere, but not quite anywhere.\n\n**Problem.** The policy from entry 08 learned from one recording of one cube\nposition. It might just be replaying it.\n\n*How we know:* its margins were razor thin: its gripper command came within\n0.0007 of the limit, and it used 74% of the fastest allowed step. I didn't know\nhow it handled anything new.\n\n**Experiment.** Run it with the cube shifted ±1.5 mm in x and y (5 starts × 3\ntries), plus starts from 8 states mid-task. Written down beforehand: if it only\nworks at the normal start, record the script on all 5 starts (2,250 rows) and\nretrain once with the exact same recipe.\n\n*What we hope to learn:* if it passes, move on to vision. If only the normal\nstart works, it's a recording.\n\n**Outcome.** It's a recording. Normal start 3/3, every shifted start failed\nwith 43 to 734 safety frames per try. The retrain flipped the picture:\n\n- It got 0/15 again, but in all 5 starts it grasped the cube, lifted it 42-45\n  mm, carried it and let go, and it finished 7 of 8 mid-task starts. It missed\n  on 1-2 clipped frames, or by holding the grasp 24-26 frames when 30 are\n  required.\n- It's underfit, not broken: 5x the data, same 30k steps, and its error came out\n  8x higher. Like studying five chapters in the time you used to spend on one.\n\n**Takeaway:** test a policy away from its training start before celebrating.\n\"Works in one place\" and \"almost works everywhere\" are different failures with\ndifferent fixes, and this one pointed at more training.",
+  "post": {
+    "title": "10. Is the first passing policy a policy, or just a recording?",
+    "tldr": "A recording: it passed from its training start and broke when the cube moved 1.5 mm. Retrained on five cube starts, it did the whole task almost everywhere but passed nowhere, which points at too little training rather than a broken recipe.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "The first passing policy learned from one recording of one cube position and looks at the world about five times per episode. It might just be replaying the recording.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The policy from experiment 08 is a chunked clone: it copies a hand-written teacher script that reads exact simulator state, looks at the state once, and outputs the next 90 commands (a chunk), which the arm runs without looking again. It was promoted after passing from the normal start. But it learned from one recording of one cube position. It might just be replaying it."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* its margins were razor thin. Margins are how close a passing run came to failing: how far its commands stayed from the safe-range limit, and how much of the allowed per-step move it used. What I didn't know was how it handled anything new."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Margin on the normal-start pass",
+              ""
+            ],
+            "rows": [
+              [
+                "Closest command to the limit",
+                "within 0.0007"
+              ],
+              [
+                "Share of the allowed per-step move used",
+                "74%"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Margins are recorded, never used to pass or fail."
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "Run it with the cube shifted 1.5 mm each way, plus from mid-task states. If only the normal start works, record the teacher on all five starts and retrain once with the exact same recipe.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Two stages. Stage A: the normal start plus the cube moved 1.5 mm each way in x and y, three tries each. Stage B: mid-task starts, where the teacher runs the first part and the policy takes over. I wrote one branch down beforehand, allowed at most once. If the normal start passes and at least one shifted start fails (the memorization signature), record the teacher on all five starts, retrain with the exact same recipe, and run both stages again. No second retry."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if it passes, the next step is vision. If only the normal start works, it memorized one trajectory, and the retrain tests the simplest explanation: it never saw any other start."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Stage A",
+                "5 starts (normal, x and y each moved 1.5 mm both ways) x 3 tries = 15; pass is 15 of 15 with zero safety frames"
+              ],
+              [
+                "Stage B",
+                "8 mid-task starts; pass is 8 of 8; recorded only, never triggers a retrain"
+              ],
+              [
+                "Retrain trigger",
+                "normal start passes cleanly and at least one shifted start fails"
+              ],
+              [
+                "Five-start capture",
+                "the teacher on all 5 starts; must give exactly 2,250 rows"
+              ],
+              [
+                "Frozen recipe",
+                "30,000 steps, width 256, seed 101, same noise penalty"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Safety frames are steps where a guard tripped. Clipped: the command was outside the safe joint range. Limited: too large a move in one step. Unsafe: an unsafe contact. A try with any safety frame does not count, even if the cube ends up in place. A strict grasp has both jaw pads on opposite faces of the cube, and the task needs it held for 30 frames in a row. Offline MSE (training error against the teacher's commands) is recorded only."
+          }
+        ]
+      },
+      {
+        "name": "Predictions",
+        "gist": "Three bars were written down beforehand, and all three failed.",
+        "story": [
+          {
+            "kind": "predictions",
+            "items": [
+              {
+                "text": "The promoted policy passes all 15 Stage A tries with zero safety frames.",
+                "result": "failed"
+              },
+              {
+                "text": "The promoted policy finishes all 8 mid-task starts.",
+                "result": "failed"
+              },
+              {
+                "text": "After the retrain on five starts, it passes all 15 Stage A tries with zero safety frames.",
+                "result": "failed"
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Outcome",
+        "gist": "It's a recording: only the normal start worked. The retrain failed every try too, but now it did the whole task in every start and recovered from almost every mid-task start.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Both policies fail Stage A, but they fail in very different ways. The mid-task starts show it best:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 8,
+              "rows": [
+                {
+                  "label": "first policy, 1 start",
+                  "value": 1,
+                  "note": "450 rows",
+                  "tone": "grey"
+                },
+                {
+                  "label": "retrained, 5 starts",
+                  "value": 7,
+                  "note": "2,250 rows",
+                  "tone": "accent",
+                  "strong": true
+                }
+              ]
+            },
+            "caption": "**Retrained on five starts, it finishes 7 of 8 mid-task starts instead of 1.** Stage A, out of 15: the first policy 3 (the normal start only), the retrained one 0."
+          },
+          {
+            "kind": "text",
+            "text": "The status is `starts_not_resolved` and the single retry is spent. The remaining gap looks like too little optimization for five times the data, so the next proposal scales steps and network width on the same rows and changes nothing else (experiment 11). Vision stays unauthorized."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Cube start",
+              "First policy",
+              "Clipped / limited / unsafe",
+              "Retrained policy",
+              "Clipped / limited / unsafe"
+            ],
+            "rows": [
+              [
+                "normal",
+                "success",
+                "0 / 0 / 0",
+                "safety failure",
+                "1 / 0 / 0"
+              ],
+              [
+                "x - 1.5 mm",
+                "safety failure",
+                "180 / 187 / 16",
+                "safety failure",
+                "2 / 0 / 0"
+              ],
+              [
+                "x + 1.5 mm",
+                "safety failure",
+                "87 / 94 / 14",
+                "pickup incomplete",
+                "0 / 0 / 0"
+              ],
+              [
+                "y - 1.5 mm",
+                "safety failure",
+                "10 / 33 / 0",
+                "pickup incomplete",
+                "0 / 0 / 0"
+              ],
+              [
+                "y + 1.5 mm",
+                "safety failure",
+                "356 / 374 / 4",
+                "safety failure",
+                "1 / 15 / 2"
+              ],
+              [
+                "mid-task starts finished",
+                "1 of 8",
+                "",
+                "7 of 8",
+                ""
+              ]
+            ]
+          },
+          {
+            "kind": "table",
+            "head": [
+              "Policy",
+              "Training rows",
+              "Steps",
+              "Offline MSE",
+              "Stage A",
+              "Worst start, safety frames"
+            ],
+            "rows": [
+              [
+                "first policy (1 start)",
+                "450",
+                "30,000",
+                "2.37e-6",
+                "3 of 15",
+                "734"
+              ],
+              [
+                "retrained (5 starts)",
+                "2,250",
+                "30,000",
+                "1.94e-5",
+                "0 of 15",
+                "18"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Why · a recording",
+        "gist": "**The first policy didn't transfer even 1.5 mm.** The memorization signature fired exactly as written down.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The first policy didn't transfer even 1.5 mm.** The normal start passed and every shifted start failed on safety, which is exactly the memorization signature I wrote down. The thin margins said the same thing: the normal-start pass was always fragile. Passing from one start is not evidence of a policy."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Safety frames per try on the shifted starts ranged from 43 to 734. The three tries per start are byte-identical repeats."
+          }
+        ]
+      },
+      {
+        "name": "Why · underfit, not broken",
+        "gist": "**Five times the data on the same training budget left eight times the training error.** The retrained policy does the task everywhere and misses by a few frames.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Five times the data on the same training budget left eight times the training error.** Like studying five chapters in the time you used to spend on one. The retrained policy grasps, lifts, carries and releases in all five starts. It fails on one or two clipped frames, or by holding the grasp a few frames short of the required 30. That's underfit, not broken."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "policy",
+              "log": false,
+              "bars": [
+                {
+                  "label": "1 start, 450 rows",
+                  "value": 2.37e-06,
+                  "tone": "grey",
+                  "top": "3 of 15"
+                },
+                {
+                  "label": "5 starts, 2,250 rows",
+                  "value": 1.94e-05,
+                  "tone": "accent",
+                  "top": "0 of 15"
+                }
+              ],
+              "marks": []
+            },
+            "caption": "**Offline training error (MSE) after the same 30,000 steps.** The word above each bar is its Stage A score."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Retrained policy",
+              ""
+            ],
+            "rows": [
+              [
+                "Lift",
+                "42 to 45 mm, with a strict grasp, carry and release in all 5 starts"
+              ],
+              [
+                "How it fails",
+                "1 or 2 clipped frames, or a grasp held 24 to 26 frames when 30 are required"
+              ],
+              [
+                "Mid-task starts",
+                "7 of 8; the one miss, lift, by one clipped frame"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "Everything was written down first and the retrain changed only the data, on the pinned simulator. But 15 tries are 5 distinct results, the shifts are tiny, and it is one seed in simulation.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "The stages, the pass bars, the retrain trigger and the frozen recipe were all written down before the run.",
+                "ok": true
+              },
+              {
+                "text": "The retrain changed only the data. Recipe, seed and step count are the same as the promoted policy.",
+                "ok": true
+              },
+              {
+                "text": "It ran on the pinned MuJoCo 3.9.0. The first launch under 3.11 was quarantined and this is a fresh launch.",
+                "ok": true
+              },
+              {
+                "text": "The three tries per start are byte-identical repeats, so 15 tries are 5 distinct results.",
+                "ok": false
+              },
+              {
+                "text": "The shifts are only 1.5 mm, so this says nothing about larger moves of the cube.",
+                "ok": false
+              },
+              {
+                "text": "The mid-task starts only replay the normal-start beginning.",
+                "ok": false
+              },
+              {
+                "text": "One seed, simulation only, and the policy reads exact simulator state.",
+                "ok": false
+              },
+              {
+                "text": "The per-start counts come from the report; the 24 to 26 frame hold and the 42 to 45 mm lift are as the note and the log state them.",
+                "ok": true
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "Test a policy away from its training start before celebrating.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Test a policy away from its training start before celebrating. \"Works in one place\" and \"almost works everywhere\" are different failures with different fixes, and this one pointed at more training."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Scale training steps and network width on the five-start data, and change nothing else.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Does more training or a wider network close the gap on the five-start data?",
+                "why": "Training error is eight times higher at the same 30k steps, which points at optimization, not data. This is experiment 11."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "Finished on Aug 4, with the one allowed retrain spent. The first launch ran on the wrong MuJoCo version and was thrown away.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                            result   note\nfirst launch                     trouble  under MuJoCo 3.11 by accident; quarantined\nStage A, promoted policy         ok       normal 3 of 3, every shifted start fails\nmargins                          ok       headroom 0.0007, 74% of the per-step cap\nStage B, promoted policy         ok       1 of 8 mid-task starts, recorded only\nfive-start capture               ok       2,250 rows, teacher solves all 5 starts\nretrain                          ok       frozen recipe, 30,000 steps\nStage A + B, retrained policy    ok       0 of 15, full task everywhere, 7 of 8"
+          },
+          {
+            "kind": "text",
+            "text": "One thing went wrong: the first launch started under MuJoCo 3.11 during the version mix-up from experiment 09. I quarantined its partial outputs and relaunched from scratch on 3.9.0."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Status `starts_not_resolved`, retry budget spent. Report `broader_evaluations/68c56c66d2dd3bb9`. Committed in `2fff8a0`; research-log entry 10 in `87667eb`. Nothing missing."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/research-log/10-broader-evaluation.md",
+                "note": "the log entry"
+              },
+              {
+                "path": "notes/broader-evaluation-proposal.md",
+                "note": "the proposal and the result"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/oracle_distillation/broader_evaluations/68c56c66d2dd3bb9/report.json",
+                "note": "per-start results and safety counts"
+              },
+              {
+                "path": "notes/optimization-scaling-proposal.md",
+                "note": "restates the result and the two training errors"
+              },
+              {
+                "path": "commit 2fff8a0",
+                "note": "the broader-evaluation tranche"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
 }

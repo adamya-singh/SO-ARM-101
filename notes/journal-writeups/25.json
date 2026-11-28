@@ -227,5 +227,442 @@
         "note": "tranches 1 to 5 · results"
       }
     ]
+  },
+  "post": {
+    "title": "25. If every training episode gets a random look, does the policy stay calm on real frames and keep its sim score?",
+    "tldr": "Yes. Randomizing lighting, colours, textures and camera details kept the perfect held-out score in sim and passed a new check on a recorded real frame. This became the policy that ran on the real arm.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "On the real start frame the old policy panicked and drove the arm the wrong way, because it had only seen one rendered look of the scene.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "On the real start frame the policy panicked (experiment 24). It had trained on one rendered look of the scene, and its first chunk (the 90 joint commands it outputs at once) drove the arm the wrong way. At the start pose the right answer is to hold still."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* on the real frame its first chunk moved the shoulder 25 units and hit 23 safety holds (steps where the safety gate refuses the command and the arm stays put). On the sim frame it barely moved. What I didn't know was whether training on many looks would fix it without costing the sim score."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Experiment",
+        "gist": "I gave every training episode a random look and kept everything else the same. A new offline check, the real-frame gate, decides whether the policy is allowed near the arm.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Give every training episode a random look: lights and shadows, colours and tints, a speckled ground, a towel of random size and angle, small camera jitter, and random brightness, contrast, noise and blur. The task itself does not change. Same recipe otherwise. New rule before touching the arm: the real-frame gate, an offline check that feeds a recorded real start frame to the policy and requires the first chunk to hold still. I also ran a black-image ablation, basically the policy with a black image, to see how much it relies on the camera."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if it passes the real-frame gate and keeps its sim score, it's ready for the arm. If the gate cannot tell the old broken policy from a working one, passing it means nothing, so I checked that first."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Run",
+                "third bench run, W&B ytn3eygr"
+              ],
+              [
+                "Seed and steps",
+                "202, 120k, same recipe as the lens run"
+              ],
+              [
+                "Towel",
+                "random size 0.9 to 1.6 times, angle plus or minus 10 degrees"
+              ],
+              [
+                "Cube positions",
+                "still plus or minus 10 mm only"
+              ],
+              [
+                "Held-out score",
+                "10 poses never trained on, 3 tries each, out of 30"
+              ],
+              [
+                "Random-look evaluation",
+                "10 poses x 3 draws"
+              ],
+              [
+                "Gate pass bar",
+                "shoulder and elbow move at most 3 units, no holds, above the floor"
+              ],
+              [
+                "Scene",
+                "hash fcead5c7, teacher re-certified 15/15"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Predictions",
+        "gist": "One bar was written down before the run: the real-frame gate. It held.",
+        "story": [
+          {
+            "kind": "predictions",
+            "items": [
+              {
+                "text": "On the recorded real frame, the first chunk moves the shoulder and elbow at most 3 units, with no holds and staying above the floor.",
+                "result": "held"
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Outcome",
+        "gist": "It kept the perfect held-out score with zero safety frames, nearly matched it under random looks, and passed the real-frame gate that the old policy fails.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "It kept its sim score and passed the gate:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 30,
+              "rows": [
+                {
+                  "label": "Lens policy, one look",
+                  "value": 30,
+                  "note": "held-out",
+                  "tone": "grey"
+                },
+                {
+                  "label": "Random looks, held-out",
+                  "value": 30,
+                  "note": "0 safety frames",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "Random looks, held-out under random looks",
+                  "value": 29,
+                  "note": "1 miss",
+                  "tone": "accent"
+                },
+                {
+                  "label": "Random looks, black image",
+                  "value": 12,
+                  "note": "held-out",
+                  "tone": "soft"
+                }
+              ]
+            },
+            "caption": "**Same held-out score, now with a real-frame pass.** Held-out successes out of 30. The lens policy scored 0 of 33 blind (nominal plus held-out)."
+          },
+          {
+            "kind": "text",
+            "text": "This checkpoint became the policy that ran on the real arm in experiments 26 to 28. The gate became a standing rule: the pipeline runs it after evaluation, and the runner runs it live at the start pose and refuses the episode if it fails."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Policy",
+              "Nominal",
+              "Held-out",
+              "Held-out, random looks",
+              "Black image, held-out",
+              "Real frame: shoulder / elbow / holds"
+            ],
+            "rows": [
+              [
+                "lens policy, one look (exp. 23), baseline",
+                "3/3",
+                "30/30",
+                "",
+                "0/33 (nominal + held-out)",
+                "25.15 / 21.07 / 23, FAIL"
+              ],
+              [
+                "random looks (this run)",
+                "3/3",
+                "30/30",
+                "29/30",
+                "12/30",
+                "0.70 / 0.61 / 0, PASS"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "The one miss under random looks was a rollout with 50 safety frames. The checkpoint is 96bc418e of run ytn3eygr."
+          }
+        ]
+      },
+      {
+        "name": "Why · the gate works",
+        "gist": "**The gate catches the experiment 24 failure without moving the arm.** The old policy fails it on the real frame and passes on the sim frame. The new one passes on the real frame.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The gate catches the experiment 24 failure without moving the arm.** I calibrated it on the known failure first. The old policy fails it on the recorded real frame and passes it on the sim frame, so it tells broken from fine. The new policy barely moves on the real frame, about as still as the old one on its own sim frame. It also passed every brightness and contrast edit of the real frame I tried."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "first chunk, shoulder movement in units",
+              "log": true,
+              "bars": [
+                {
+                  "label": "old, real frame",
+                  "value": 25.15,
+                  "tone": "bad",
+                  "top": "FAIL"
+                },
+                {
+                  "label": "old, sim frame",
+                  "value": 0.47,
+                  "tone": "grey",
+                  "top": "PASS"
+                },
+                {
+                  "label": "new, real frame",
+                  "value": 0.7,
+                  "tone": "good",
+                  "top": "PASS"
+                }
+              ],
+              "marks": [
+                {
+                  "y": 3,
+                  "label": "the bar, 3 units"
+                }
+              ]
+            },
+            "caption": "**The new policy holds still on the real frame.** How far the first chunk moves the shoulder, log scale. The new policy passed 16 of 16 photometric edits of the real frame."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Policy, first chunk on",
+              "Shoulder moves",
+              "Elbow moves",
+              "Holds",
+              "Gate"
+            ],
+            "rows": [
+              [
+                "old lens policy, recorded real frame (episode 2)",
+                "25.15",
+                "21.07",
+                "23",
+                "FAIL"
+              ],
+              [
+                "old lens policy, simulated start frame",
+                "0.47",
+                "0.45",
+                "",
+                "PASS"
+              ],
+              [
+                "new policy, recorded real frame",
+                "0.70",
+                "0.61",
+                "0",
+                "PASS"
+              ],
+              [
+                "new policy, simulated start frame",
+                "0.22",
+                "0.25",
+                "",
+                ""
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "The research log rounds the old policy's sim-frame movement to 0.5 units; the notebook gives 0.47 / 0.45 for the old policy and 0.22 / 0.25 for the new one. Gate file: `real_frame_check_offline.json`."
+          }
+        ]
+      },
+      {
+        "name": "Why · keys on the task",
+        "gist": "**It can't rely on any particular look, so it keys on what stays the same.** Side effect: it leans more on its joint angles, since it now scores some poses with a black image.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**It can't rely on any particular look, so it keys on what stays the same: the cube and the square.** Like recognizing a friend in any lighting because you've seen them in lots of it. It still uses the pixels: with a black image it loses most of its held-out score, and every blind rollout piles up safety frames. But earlier runs scored nothing blind. So randomizing the look also made it lean more on its joint angles for these small cube offsets."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Black-image ablation",
+              "Nominal",
+              "Held-out",
+              "Safety frames"
+            ],
+            "rows": [
+              [
+                "lens policy, one look (baseline)",
+                "0/33 (nominal + held-out)",
+                "",
+                ""
+              ],
+              [
+                "random looks (this run)",
+                "3/3",
+                "12/30",
+                "672 each"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "The look is the only change in training and the gate was calibrated on the known failure. But it is one seed, one real frame, and part of the score no longer needs the camera.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "Same recipe, seed (202) and step count (120k) as the lens run, so the look is the only change in training.",
+                "ok": true
+              },
+              {
+                "text": "The gate was calibrated on the known failure before the run: the old policy fails it on the real frame and passes on the sim frame.",
+                "ok": true
+              },
+              {
+                "text": "With all randomization off, the scene renders byte-identical to the signed review images, and the teacher was re-certified 15/15 on the new scene.",
+                "ok": true
+              },
+              {
+                "text": "One training seed.",
+                "ok": false
+              },
+              {
+                "text": "The gate is one recorded real frame plus 16 photometric edits of it, so passing says the first chunk holds still, not that the grasp will work (see experiment 26).",
+                "ok": false
+              },
+              {
+                "text": "Blind success rose from 0/33 to 12/30, so part of the score no longer needs the camera.",
+                "ok": false
+              },
+              {
+                "text": "The research log says the sim-frame chunk moved 0.5 units, while the notebook gives 0.47 / 0.45 for the old policy and 0.22 / 0.25 for the new one.",
+                "ok": true
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "When real frames differ from sim, randomize everything that isn't the task, and gate on recorded real frames before touching hardware.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "When real frames differ from sim, randomize everything that isn't the task, and gate on recorded real frames before touching hardware. There was a cost too: the noisy frames defeat the compressed frame cache, so training got a lot slower."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Training ran at about 10.6 steps per second, 263 minutes of wall time, because the noisy frames defeat the zlib frame cache."
+          }
+        ]
+      },
+      {
+        "name": "What next",
+        "gist": "Try it live on the arm, and build a faster frame store for noisy frames.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Try the randomized-look policy live on the arm",
+                "why": "The gate passes, and the owner gave standing authorization on Sep 10. This became experiment 26."
+              },
+              {
+                "title": "A faster frame store for noisy frames",
+                "why": "Training dropped to about 10.6 steps per second. The next run used GPU-resident frames."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "Finished on Sep 10, nothing left. Every stage passed; the only cost was slow training on noisy frames.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                                       result  note\nAppearance regime, scene slots, applier     ok      five committed tranches; scene fcead5c7; teacher 15/15\nReal-frame gate built and calibrated        ok      old policy FAIL on episode 2 frame, PASS on sim frame\nCamera review re-signed                     ok      owner confirmed the regenerated scene\nTraining, 120k steps                        ok      about 10.6 steps/s; noise defeats the zlib frame cache\nEvaluation                                  ok      nominal 3/3, held-out 30/30, appearance 29/30, black 12/30\nReal-frame check                            ok      PASS: shoulder 0.70, elbow 0.61, 0 holds, 16/16 edits"
+          },
+          {
+            "kind": "text",
+            "text": "Nothing broke. The one surprise was speed: the random noise on every frame stops the compressed cache from saving anything, so the run took far longer than the lens run."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "command",
+            "text": "simulation_code/queue_bench_pipeline.sh <inspection/camera_review_20260910.json> experiments/seed202_120k_appearance_20260910 --appearance --workers 8"
+          },
+          {
+            "kind": "text",
+            "text": "Committed in `3eaf50d`, `91fa7f0`, `0d54493`, `158acc6`, `a47d533` (tranches 1 to 5), `3927de6` (review re-signed), `a6f9a7c` (results in docs). Written up in the notebook and in research-log entry 25. evaluation_summary.json matches: 3/3, 30/30 (0 safety frames), 29/30 (50), black 12/30 (672). Nothing missing. Watch: [W&B run ytn3eygr](https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/ytn3eygr)."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/research-log/25-appearance-randomization.md",
+                "note": "the research-log entry"
+              },
+              {
+                "path": "notes/vision-rung-notebook.md",
+                "note": "sections 'Appearance randomization tranche' and 'Third bench run, appearance recipe' (2026-09-10)"
+              },
+              {
+                "path": "memory/appearance-randomization-20260910.md",
+                "note": "project memory note: tranches, gate calibration, run result, queue command"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/seed202_120k_appearance_20260910/evaluation_summary.json",
+                "note": "success counts and safety frames"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/seed202_120k_appearance_20260910/real_frame_check_offline.json",
+                "note": "the gate result (numbers taken from the notebook)"
+              },
+              {
+                "path": "simulation_code/queue_bench_pipeline.sh",
+                "note": "the pipeline queue script"
+              },
+              {
+                "path": "commits 3eaf50d · 91fa7f0 · 0d54493 · 158acc6 · a47d533 · a6f9a7c",
+                "note": "tranches 1 to 5 · results"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

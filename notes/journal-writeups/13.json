@@ -299,5 +299,472 @@
         "note": "code, tests and notes for this tranche"
       }
     ]
+  },
+  "post": {
+    "title": "13. Does recording the teacher for the whole task make every seed pass?",
+    "tldr": "No. I extended the teacher's recording to all 480 steps and it fixed nothing, because that failure was already gone. The real problem is the gripper squeezing past its closed limit.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "My plan blamed the leftover failures on the teacher's recording stopping at step 450 while the task runs to 480.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The policy (the network that drives the arm) is trained to copy a teacher, a hand-written script that does the task using the cube's exact position from the simulator. It outputs a chunk: the next 90 commands at once. The teacher was recorded for 450 steps but the task runs 480. So the policy's last chunk covers steps the teacher never showed it, and it has to guess there. My plan blamed the leftover failures on that mismatch."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* in entry 11, 27 of 33 bad frames came after step 450. I didn't re-check that after entry 12."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "A safety frame is one step where the policy asks a joint to leave its allowed range (a clip) or to move faster than the per-step cap (a limit). A rollout is one full attempt, and a rollout with any safety frame does not count. Before this run the best recipe (width 512, 90,000 steps, cosine learning-rate schedule) scored 12, 12 and 3 out of 15 across seeds 101, 202 and 303. A seed is the random number that starts training."
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "I re-recorded the teacher for the full 480 steps by having it hold still at the end, and retrained three seeds on it with nothing else changed.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Re-record the teacher for the full 480 steps by holding still at its final pose, and retrain three seeds on it. Nothing else changed. Before training I checked the recording: no safety counts on any episode, and the held command is bit-constant over the tail. Then I ran the same Stage A test on each seed."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* my written prediction was 15/15 on all three seeds. If the last chunk is trained instead of guessed, the failures past step 450 should go away."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Teacher",
+                "holds still at its final pose from step 451 to 480"
+              ],
+              [
+                "Recording",
+                "5 episodes of 480 steps, 2,400 rows"
+              ],
+              [
+                "Recipe",
+                "width 512, 90,000 steps, cosine learning-rate schedule (unchanged)"
+              ],
+              [
+                "Seeds",
+                "101, 202, 303"
+              ],
+              [
+                "Test (Stage A)",
+                "5 scenarios (nominal cube and four positions shifted by 1.5 mm) x 3 repeats = 15 rollouts"
+              ],
+              [
+                "Pass",
+                "15 of 15 with zero safety frames, on every seed"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Predictions",
+        "gist": "One prediction, written before the run: every seed passes. It failed.",
+        "story": [
+          {
+            "kind": "predictions",
+            "items": [
+              {
+                "text": "All three seeds get 15 of 15 with zero safety frames.",
+                "result": "failed"
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Outcome",
+        "gist": "No seed passed. The spread between seeds got narrower, but two seeds got worse.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "No seed passed:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 15,
+              "rows": [
+                {
+                  "label": "seed 101, 450 steps",
+                  "value": 12,
+                  "note": "12 frames",
+                  "tone": "grey"
+                },
+                {
+                  "label": "seed 202, 450 steps",
+                  "value": 12,
+                  "note": "6 frames",
+                  "tone": "grey"
+                },
+                {
+                  "label": "seed 303, 450 steps",
+                  "value": 3,
+                  "note": "63 frames",
+                  "tone": "grey"
+                },
+                {
+                  "label": "seed 101, 480 steps",
+                  "value": 9,
+                  "note": "24 frames",
+                  "tone": "accent"
+                },
+                {
+                  "label": "seed 202, 480 steps",
+                  "value": 9,
+                  "note": "48 frames",
+                  "tone": "accent"
+                },
+                {
+                  "label": "seed 303, 480 steps",
+                  "value": 12,
+                  "note": "33 frames",
+                  "tone": "accent",
+                  "strong": true
+                }
+              ]
+            },
+            "caption": "**The full-length recording did not get any seed to 15.** Clean successes out of 15; the note is safety frames."
+          },
+          {
+            "kind": "text",
+            "text": "The gate ended as horizon_not_resolved. The horizon fix did what it was built for: the last 30 steps are now trained and produce no violations. It just was not the cause. Learning-rate schedule, step budget, width, seeds and teacher horizon are all measured now, so the plan says stop and write a new proposal aimed at the gripper."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Seed",
+              "Recording",
+              "Clean successes",
+              "Safety frames",
+              "Failing scenarios"
+            ],
+            "rows": [
+              [
+                "101",
+                "450 steps",
+                "12/15",
+                "12",
+                "nominal"
+              ],
+              [
+                "202",
+                "450 steps",
+                "12/15",
+                "6",
+                "cube_x_plus"
+              ],
+              [
+                "303",
+                "450 steps",
+                "3/15",
+                "63",
+                "four of five scenarios"
+              ],
+              [
+                "101",
+                "480 steps",
+                "9/15",
+                "24",
+                "nominal, cube_y_minus"
+              ],
+              [
+                "202",
+                "480 steps",
+                "9/15",
+                "48",
+                "nominal, cube_x_minus"
+              ],
+              [
+                "303",
+                "480 steps",
+                "12/15",
+                "33",
+                "cube_y_minus"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Why · already fixed",
+        "gist": "**The failure I was fixing was already gone.** The cosine runs of entry 12 had no bad frames past step 450 either.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The failure I was fixing was already gone.** This run had zero bad frames past step 450, but the cosine runs in entry 12 already had zero there. The figure that motivated the run came from an older analysis, from before the cosine schedule moved the failures. I ran the planned next step without reading my own latest failure analysis."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Why · gripper overshoot",
+        "gist": "**Every remaining bad frame is the gripper squeezing below its closed limit.** The policy's overshoot is bigger than any margin I could build into the training targets.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Every remaining bad frame is the gripper squeezing below its closed limit.** The teacher grips by commanding the gripper to within a hair of that limit, and the policy's copy overshoots below it. Like aiming for the very edge of a table: a tiny overshoot and you're off it. The overshoot is bigger than any safety margin I could build into the training targets, so retraining can't absorb it. Most of the findings land while setting the cube down."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 35,
+              "rows": [
+                {
+                  "label": "set_down",
+                  "value": 22,
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "release",
+                  "value": 7,
+                  "tone": "accent"
+                },
+                {
+                  "label": "traverse",
+                  "value": 6,
+                  "tone": "accent"
+                },
+                {
+                  "label": "past step 450",
+                  "value": 0,
+                  "tone": "grey"
+                }
+              ]
+            },
+            "caption": "**All 35 findings are the gripper, and none is past the end of the recording.** Findings by teacher stage, all three seeds; each bad frame is listed once."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Seed",
+              "Scenario",
+              "Steps",
+              "Joint and kind",
+              "Stage",
+              "Largest excess"
+            ],
+            "rows": [
+              [
+                "101",
+                "nominal",
+                "398 to 404",
+                "gripper, clip",
+                "set_down, released",
+                "+0.015336"
+              ],
+              [
+                "101",
+                "cube_y_minus",
+                "395",
+                "gripper, clip",
+                "set_down",
+                "+0.001228"
+              ],
+              [
+                "202",
+                "nominal",
+                "398 to 404",
+                "gripper, clip",
+                "set_down, released",
+                "+0.012238"
+              ],
+              [
+                "202",
+                "cube_x_minus",
+                "397 to 405",
+                "gripper, clip",
+                "set_down, released",
+                "+0.020366"
+              ],
+              [
+                "303",
+                "cube_y_minus",
+                "381 to 388",
+                "gripper, clip",
+                "traverse, set_down",
+                "+0.001264"
+              ],
+              [
+                "303",
+                "cube_y_minus",
+                "413 to 415",
+                "gripper, limit",
+                "released",
+                "+0.034808"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "The gripper's closed limit is 0.000472. The policy asks for values down to about -0.02. The teacher commands the gripper to within about 0.0035 of the limit, and any margin built into the targets would be under 0.0035, smaller than the overshoot of up to 0.02. The frame tool lists every bad frame with its joint, kind, excess and teacher stage; the three repeats of a scenario are byte-identical, so each is listed once."
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "The comparison changes only the recording, on the same test and seeds. But the motivating figure was stale, and the test covers five nearby positions in sim only.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "Same recipe as the baseline rows (width 512, 90,000 steps, cosine schedule); the only change is the 480-step recording.",
+                "ok": true
+              },
+              {
+                "text": "Same Stage A test, same pass rule and the same three seeds as the baseline.",
+                "ok": true
+              },
+              {
+                "text": "The frame tool recomputes clip and limit counts per rollout and errors if they differ from the evaluation report, so its frame lists match the gate's own numbers.",
+                "ok": true
+              },
+              {
+                "text": "I wrote down the prediction, the pass rule and the next step on failure before the run.",
+                "ok": true
+              },
+              {
+                "text": "The cosine runs of the previous experiment already had zero bad frames past step 450, so this run fixed a failure the latest policies no longer had.",
+                "ok": false
+              },
+              {
+                "text": "The 27 of 33 figure that motivated the run came from an older analysis and was not re-checked after the cosine schedule was adopted.",
+                "ok": false
+              },
+              {
+                "text": "The five scenarios sit within 1.5 mm of each other, it is simulation only, and the cube position is read from the simulator.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "Re-read the newest failure analysis before running the step your plan says comes next.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Re-read the newest failure analysis before running the step your plan says comes next. Plans go stale faster than you'd think. Mine was written before the cosine schedule changed where the failures were."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Clamp the gripper command at the policy output, or teach with a teacher that squeezes less hard.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Does clamping the gripper command to its limits fix the last failures?",
+                "why": "All 35 findings are on the gripper, and a clamp on that one channel needs no retraining. This was run next."
+              },
+              {
+                "title": "Does a teacher that squeezes less hard leave room for copying error?",
+                "why": "The teacher commands the gripper right at its limit, so any copying error crosses it. Named in the result as the alternative fix."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "It finished on Aug 6 in about 50 minutes. The first capture wobbled by one floating-point unit and was replaced before the gate.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                       result\nfirst 480-step capture      trouble  hold wobbled by one float unit, superseded\n480-step capture            ok       2,400 rows, zero safety counts, tail bit-constant\ngate: seeds 101, 202, 303   ok       horizon_not_resolved\nframe analysis              ok       one note per failing seed"
+          },
+          {
+            "kind": "text",
+            "text": "One thing went wrong. My first capture used an explicit hold stage that wobbled the output by one floating-point unit, so the tail was not constant. I replaced it with a capture whose tail command is bit-constant, and the gate only used that one."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "command",
+            "text": "bash simulation_code/queue_horizon_tranche_20260806.sh"
+          },
+          {
+            "kind": "text",
+            "text": "Capture `oracle/fixed_pick_place_v3/9f54b9e66c884855`; gate report `horizon_gates/704b7a9574e559db` (train, Stage A, margins and handoffs per seed). Committed in `ee16fc2`. Result section written into the proposal note, and research-log entry 13 exists. Nothing missing."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/research-log/13-horizon-alignment.md",
+                "note": "the log entry"
+              },
+              {
+                "path": "notes/horizon-alignment-proposal.md",
+                "note": "proposal, prediction, pass rule and the result table"
+              },
+              {
+                "path": "notes/horizon-seed101-failure-analysis.md",
+                "note": "bad frames for seed 101"
+              },
+              {
+                "path": "notes/horizon-seed202-failure-analysis.md",
+                "note": "bad frames for seed 202"
+              },
+              {
+                "path": "notes/horizon-seed303-failure-analysis.md",
+                "note": "bad frames for seed 303"
+              },
+              {
+                "path": "notes/precision-tranche-proposal.md",
+                "note": "baseline rows: seeds 12/15, 12/15, 3/15 on the 450-step recording"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/oracle_distillation/horizon_gates/704b7a9574e559db/report.json",
+                "note": "gate report: status and safety frames per seed"
+              },
+              {
+                "path": "simulation_code/queue_horizon_tranche_20260806.sh",
+                "note": "the queue: capture, then the gate"
+              },
+              {
+                "path": "memory/horizon-alignment.md",
+                "note": "project memory note: 27/33 past-horizon before, 22/35 in set_down after"
+              },
+              {
+                "path": "commit ee16fc2",
+                "note": "code, tests and notes for this tranche"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

@@ -326,5 +326,607 @@
         "note": "built and queued, job ids, analysis"
       }
     ]
+  },
+  "post": {
+    "title": "41. If the teacher makes an aiming mistake and corrects it, does the policy learn to correct its own aim?",
+    "tldr": "The CNN does learn to correct its aim on the second look, in two of three seeds, but successes didn't move. The SO-100's narrow gripper, not the aim, decided most rollouts, so this got no fair test on that arm model.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "Every training episode came from a teacher perfectly centred over the cube, so the policy never saw an off-centre view at its second look and never learned to fix one.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The policy looks at the cube a second time at step 180, close up. But every training episode came from a teacher that is perfectly centred over the cube there. So no training frame ever showed an off-centre cube at that point, together with its fix. An outside review chose \"train on the policy's own mistakes\" as the first of three next steps."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* the Sep 18 analysis (experiment 36) measured the sideways error at 11.4 mm before the second look and 11.2 mm at closure, against a grasp tolerance of about 8 mm. What I didn't know was whether showing the policy a mistake and its correction would teach it to correct."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "A policy is the network that drives the arm from the wrist camera image and the joint angles. It is trained by imitation: a scripted teacher, which knows where the cube is, solves the task in the simulator, and the policy learns to copy it. Each policy outputs a chunk, the next 90 joint commands at once. \"Execute 90\" runs the whole chunk before looking again; \"execute 30\" looks again after 30 commands and replaces the rest (replanning)."
+          },
+          {
+            "kind": "text",
+            "text": "Two kinds of policy here: a CNN (a small image network trained from scratch, always execute 90) and ACT (a transformer policy, fine-tuned). PPO is a reinforcement-learning method run on top of the ACT fine-tune. Held-out means 10 cube placements the policy never trained on, each tried 3 times, so scores are out of 30. The outside review was on 2026-11-05. The arm model in the simulator at this point is the SO-100, an older model with a narrow gripper."
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "I built a perturbed teacher that aims off on purpose and then recentres after the second look, captured 4800 placements with it, and retrained the CNN on three seeds and ACT on one.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The fix is a perturbed teacher. It shifts its first descent sideways by a random offset, then recentres over the cube after the second look. The rows where the teacher is deliberately wrong keep the clean label, so the policy never learns to copy the mistake. I captured 4800 placements with it, trained the CNN from scratch on three seeds, and fine-tuned ACT, then ran PPO on top. Then I measured how much the sideways error shrinks between step 179 (just before the second look) and step 250 (just before the jaws close)."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if the error shrinks between the two steps, the policy learned to use its second look. If successes rise too, aim was what held the score down."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Perturbation",
+                "random sideways offset inside a 15 mm disk on the first descent"
+              ],
+              [
+                "Recentring",
+                "after the second look, at 20 mm above the cube"
+              ],
+              [
+                "Labels",
+                "rows 90 to 179 (teacher deliberately wrong) keep the clean label"
+              ],
+              [
+                "Capture",
+                "4800 perturbed placements, suite seed 15, every 30th frame kept"
+              ],
+              [
+                "CNN",
+                "from scratch, the 4800-placement baseline recipe, seeds 202, 101, 303"
+              ],
+              [
+                "ACT fine-tune",
+                "4800 perturbed plus 2400 clean placements, same recipe as the baselines"
+              ],
+              [
+                "ACT PPO",
+                "on top of the fine-tune, actor learning rate 2e-7"
+              ],
+              [
+                "Measure",
+                "lateral rms over 30 held-out rollouts at steps 179 and 250 (tools/correction_report.py), not-descended, successes"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Lateral error is the sideways distance between the jaws and the cube. Not descended means the rollout never goes down for the cube."
+          }
+        ]
+      },
+      {
+        "name": "Predictions",
+        "gist": "I wrote three bars before the run: one for the CNN and two for ACT. All three failed.",
+        "story": [
+          {
+            "kind": "predictions",
+            "items": [
+              {
+                "text": "Pooled over three CNN seeds, the sideways error at step 250 is under 4 mm and below step 179, and every rollout descends.",
+                "result": "failed"
+              },
+              {
+                "text": "The ACT fine-tune beats its own baseline (20/30, 3.3 mm, 3 not descended): fewer not descended, lower error, more successes.",
+                "result": "failed"
+              },
+              {
+                "text": "ACT with PPO scores more than 24/30 at execute 90 with zero safety frames.",
+                "result": "failed"
+              }
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The ACT baselines already end under 4 mm, so the 4 mm bar means nothing for ACT; its bar was to beat its own baseline. The bars are in `tools/tranche_20261105.json`."
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "Two of three CNN seeds now correct their aim, but successes barely moved. ACT already corrected before and did not improve.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Better aim, same scores:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 30,
+              "rows": [
+                {
+                  "label": "CNN baseline, 4800",
+                  "value": 6,
+                  "note": "seed 202",
+                  "tone": "grey"
+                },
+                {
+                  "label": "CNN perturbed, seed 202",
+                  "value": 7,
+                  "note": "",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "CNN perturbed, seed 101",
+                  "value": 9,
+                  "note": "",
+                  "tone": "accent"
+                },
+                {
+                  "label": "CNN perturbed, seed 303",
+                  "value": 6,
+                  "note": "",
+                  "tone": "accent"
+                },
+                {
+                  "label": "ACT fine-tune, baseline",
+                  "value": 20,
+                  "note": "",
+                  "tone": "grey"
+                },
+                {
+                  "label": "ACT fine-tune, perturbed",
+                  "value": 18,
+                  "note": "",
+                  "tone": "blue"
+                },
+                {
+                  "label": "ACT + PPO, baseline",
+                  "value": 24,
+                  "note": "",
+                  "tone": "grey"
+                },
+                {
+                  "label": "ACT + PPO, perturbed",
+                  "value": 24,
+                  "note": "",
+                  "tone": "blue"
+                }
+              ]
+            },
+            "caption": "**The perturbed data did not raise the score.** Held-out successes out of 30, execute 90. The three-seed CNN baseline on 2400 placements got 33 of 90."
+          },
+          {
+            "kind": "text",
+            "text": "The data change does what it was built for, but the simulator's gripper decided most rollouts. So the decision on Nov 7 was to switch the base arm model to the SO-101 and re-run this experiment there with a three-seed baseline. What is still unknown here is why the perturbed ACT collapses when it replans every 30 steps."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "CNN",
+              "Lateral rms, step 179 to 250 (mm)",
+              "Not descended",
+              "Successes"
+            ],
+            "rows": [
+              [
+                "Baseline, 2400 placements, 3 seeds pooled",
+                "13.4 to 13.2",
+                "30 of 90",
+                "33 of 90"
+              ],
+              [
+                "Baseline, 4800 placements, seed 202",
+                "9.7 to 8.1",
+                "6 of 30",
+                "6 of 30"
+              ],
+              [
+                "Perturbed, seed 202",
+                "9.4 to 4.8",
+                "3 of 30",
+                "7 of 30"
+              ],
+              [
+                "Perturbed, seed 101",
+                "17.4 to 17.7",
+                "6 of 30",
+                "9 of 30"
+              ],
+              [
+                "Perturbed, seed 303",
+                "9.8 to 5.3",
+                "3 of 30",
+                "6 of 30"
+              ],
+              [
+                "Perturbed, 3 seeds pooled",
+                "12.7 to 11.0",
+                "12 of 90",
+                ""
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Why \u00b7 correcting safely",
+        "gist": "**A sideways correction right next to the cube knocks it.** Recentring a little higher works almost every time, so the capture recentres at 20 mm.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**A sideways correction right next to the cube knocks it.** The teacher is open-loop: it follows planned waypoints, so the correction has to be planned in. I scanned 10 placements and 8 offset directions at 15 mm, with the recentring done at different heights. An attempt counts if the full episode succeeds with no safety violation. At the clean pre-grasp height it hits the cube in some directions. Think of parallel parking with the kerb right under you."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 80,
+              "rows": [
+                {
+                  "label": "8 mm, clean height",
+                  "value": 48,
+                  "note": "",
+                  "tone": "grey"
+                },
+                {
+                  "label": "20 mm",
+                  "value": 79,
+                  "note": "used",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "30 mm",
+                  "value": 79,
+                  "note": "",
+                  "tone": "soft"
+                },
+                {
+                  "label": "40 mm",
+                  "value": 79,
+                  "note": "",
+                  "tone": "soft"
+                }
+              ]
+            },
+            "caption": "**Recentring at 20 mm or higher is safe.** Attempts admitted out of 80 (10 placements x 8 directions), by recentring height above the cube."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "File: `perturbed_teacher_20261105/feasibility_scan.json`."
+          }
+        ]
+      },
+      {
+        "name": "Why \u00b7 the CNN's second look",
+        "gist": "**The CNN's second look now corrects, in two of three seeds.** Pooled, it is still far from the 4 mm bar, because one seed didn't correct at all.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The CNN's second look now corrects, in two of three seeds.** The CNN was the policy that ignored its second look. Now seeds 202 and 303 each shrink their error by about 4.5 mm between the two steps. Seed 101 didn't correct; the notebook says its survey chunk failed. Pooled over the three seeds, the error is still far from the bar, and some rollouts still don't descend."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "lines",
+              "x": "episode step",
+              "log": false,
+              "series": [
+                {
+                  "name": "baseline, 2400, 3 seeds",
+                  "tone": "grey",
+                  "thin": true,
+                  "points": [
+                    [
+                      179,
+                      13.4
+                    ],
+                    [
+                      250,
+                      13.2
+                    ]
+                  ]
+                },
+                {
+                  "name": "baseline, 4800, seed 202",
+                  "tone": "grey",
+                  "points": [
+                    [
+                      179,
+                      9.7
+                    ],
+                    [
+                      250,
+                      8.1
+                    ]
+                  ],
+                  "end": "8.1"
+                },
+                {
+                  "name": "perturbed, seed 202",
+                  "tone": "accent",
+                  "points": [
+                    [
+                      179,
+                      9.4
+                    ],
+                    [
+                      250,
+                      4.8
+                    ]
+                  ],
+                  "end": "4.8"
+                },
+                {
+                  "name": "perturbed, seed 101",
+                  "tone": "blue",
+                  "dashed": true,
+                  "points": [
+                    [
+                      179,
+                      17.4
+                    ],
+                    [
+                      250,
+                      17.7
+                    ]
+                  ],
+                  "end": "17.7"
+                },
+                {
+                  "name": "perturbed, seed 303",
+                  "tone": "soft",
+                  "points": [
+                    [
+                      179,
+                      9.8
+                    ],
+                    [
+                      250,
+                      5.3
+                    ]
+                  ],
+                  "end": "5.3"
+                }
+              ],
+              "marks": [
+                {
+                  "y": 4,
+                  "label": "the bar, 4 mm"
+                }
+              ]
+            },
+            "caption": "**Two perturbed seeds slope down; the baselines stay flat.** Lateral rms in mm at step 179 (before the second look) and step 250 (before closing), 30 held-out rollouts each. Pooled perturbed: 12.7 to 11.0 mm."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Not descended: 12 of 90 pooled for the perturbed CNN, against 30 of 90 for the 2400-placement baseline. File: `perturbed_teacher_20261105/correction.json`."
+          }
+        ]
+      },
+      {
+        "name": "Why \u00b7 ACT already corrected",
+        "gist": "**ACT already corrected its aim before, so the perturbed data had nothing to add.** And when it replans every 30 steps, the perturbed ACT collapses to zero.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**ACT already corrected its aim before, so the perturbed data had nothing to add.** Its baselines already end under the 4 mm bar. With the perturbed data, there's no gain at execute 90. When replanning every 30 steps, both perturbed ACT policies score zero. The collapse was not diagnosed here; experiment 46 later traced it to missing training examples at chunk starts 120 and 150."
+          },
+          {
+            "kind": "table",
+            "head": [
+              "ACT policy",
+              "Lateral rms, step 179 to 250 (mm)",
+              "Not descended",
+              "Execute 90",
+              "Execute 30"
+            ],
+            "rows": [
+              [
+                "Fine-tune, baseline",
+                "6.0 to 3.3",
+                "3 of 30",
+                "20 of 30",
+                "20 of 30"
+              ],
+              [
+                "Fine-tune, perturbed data",
+                "6.7 to 3.8",
+                "3 of 30",
+                "18 of 30",
+                "0 of 30"
+              ],
+              [
+                "Fine-tune + PPO, baseline",
+                "6.6 to 3.8",
+                "0 of 30",
+                "24 of 30",
+                "7 of 30"
+              ],
+              [
+                "Fine-tune + PPO, perturbed data",
+                "6.8 to 3.9",
+                "0 of 30",
+                "24 of 30",
+                "0 of 30"
+              ]
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The execute 30 results come from the notebook and memory note, not from `correction.json`."
+          }
+        ]
+      },
+      {
+        "name": "Why \u00b7 the gripper hides it",
+        "gist": "**The SO-100's narrow gripper punishes even well-aimed grasps.** So better aim could not show up as more successes on this arm model.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The SO-100's narrow gripper punishes even well-aimed grasps.** Perturbed CNN seed 202 halved its aim error and gained one success. The Nov 7 analysis sorted its rollouts by sideways error and by failure reason. Of its 9 rollouts within 3 mm, it won 1. Most of its failures were unsafe contact, a safety rule that ends the rollout. It's like fixing your aim and then shooting at a goal that's too narrow for the ball."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "18 of seed 202's failures were unsafe contact. The analysis compared with the SO-101 arm model from experiment 43 and says step 1 did not get a fair test on this arm model. Source: `notes/vision-rung-notebook.md`, \"Steps 1-3 ... analysed together (2026-11-07)\"."
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "Every policy and baseline used the same held-out placements, and the CNN has three seeds. But the three-seed baseline is on fewer placements, ACT has one seed, and the gripper masks the effect.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "Every policy and baseline uses the same 10 held-out placements, 3 tries each.",
+                "ok": true
+              },
+              {
+                "text": "The step-179 metric uses the step-250 reference and reproduces the 2026-09-18 numbers exactly (memory note).",
+                "ok": true
+              },
+              {
+                "text": "The CNN has three seeds, and the baselines are in the same correction.json.",
+                "ok": true
+              },
+              {
+                "text": "The three-seed CNN baseline is on 2400 placements, while the 4800-placement baseline has one seed.",
+                "ok": false
+              },
+              {
+                "text": "There is one seed for each ACT policy.",
+                "ok": false
+              },
+              {
+                "text": "Simulation only, on the SO-100 arm model whose gripper masks the effect.",
+                "ok": false
+              },
+              {
+                "text": "The execute 30 results come from the notebook and memory note, not from correction.json.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "A fix can work and still not show in the headline score if a different failure sits downstream of it. Measure the thing the fix targets.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "A fix can work and still not show in the headline score if a different failure sits downstream of it. Measure the thing the fix targets (here, aim in mm) as well as success. Here a CNN trained on the perturbed data does use its second look. It just didn't matter while the gripper decided the outcome."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Re-run on the SO-101 with a three-seed baseline, and find why the perturbed ACT scores zero when it replans every 30 steps. Both were done in experiment 46.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Does the perturbed teacher help on the SO-101 arm model, with a three-seed baseline?",
+                "why": "Done as experiment 46. The CNN passes there: 74 of 90 against 59 of 90."
+              },
+              {
+                "title": "Why does the perturbed ACT score 0 of 30 at execute 30?",
+                "why": "Done in experiment 46: chunk starts 120 and 150 are missing from the training set."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "Finished: queued Nov 5, results Nov 6, analysed Nov 7. All seven jobs ran and nothing went wrong.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                    result   note\ncapture                  ok       4800 perturbed placements, every 30th frame\nCNN seeds 202, 101, 303  ok       7, 9 and 6 of 30\nACT fine-tune            ok       perturbed 4800 + clean 2400, 18 of 30\nACT PPO                  ok       actor lr 2e-7, 24 of 30\ncorrection report        ok       wrote correction.json"
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Queued Nov 5 at 22:25. Committed in `10c91d7` (capture and tranche), `5a91bce` (job ids), `38d9fa5` (analysis). Analysed in `notes/vision-rung-notebook.md`, section dated 2026-11-07. Missing: a research-log entry."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/handoff-20261105.md",
+                "note": "why the experiment was chosen, the 4 mm target"
+              },
+              {
+                "path": "tools/tranche_20261105.json",
+                "note": "the bars written before the run"
+              },
+              {
+                "path": "simulation_code/queue_perturbed_teacher_20261105.sh",
+                "note": "the queue"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/perturbed_teacher_20261105/correction.json",
+                "note": "lateral rms and not-descended, every policy"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/perturbed_teacher_20261105/feasibility_scan.json",
+                "note": "admitted counts per recentring height"
+              },
+              {
+                "path": "notes/vision-rung-notebook.md",
+                "note": "\"Steps 1-3 ... analysed together (2026-11-07)\": successes, execute 30, masking"
+              },
+              {
+                "path": "~/.claude/projects/-home-win10ubuntu-projects-SO-ARM-101/memory/perturbed-teacher-20261105.md",
+                "note": "design facts, baselines, results"
+              },
+              {
+                "path": "~/.claude/projects/-home-win10ubuntu-projects-SO-ARM-101/memory/steps-1-3-analysis-20261107.md",
+                "note": "the analysis in short"
+              },
+              {
+                "path": "commits 10c91d7, 5a91bce, 38d9fa5",
+                "note": "built and queued, job ids, analysis"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

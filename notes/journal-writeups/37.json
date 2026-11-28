@@ -234,5 +234,481 @@
         "note": "lane built and queued · result"
       }
     ]
+  },
+  "post": {
+    "title": "37. Does a big pretrained model aim better than our small CNN when the cube can be anywhere?",
+    "tldr": "Yes on aim, not yet on the task. pi0.5 has the best held-out loss of any placement policy and lands about twice as close as the CNN, but it still fails half the placements, now mostly on bad grips.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "The CNN policy lands about 10 mm off against an 8 mm tolerance, and its second look at the cube corrects nothing. I wanted to know if a big pretrained model fixes the aim.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The last experiment showed the CNN policy can't aim well enough. It lands about 10 mm off against a grasp that tolerates about 8 mm, and its later looks at the cube correct nothing. pi0.5 is a VLA (vision-language-action model): a 3.38 billion parameter network pretrained on a lot of robot data. If the aim problem is about seeing, all that pretraining might fix it."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* experiment 36 measured the CNN's jaw position at closing on every held-out rollout and got about 10 mm of sideways scatter. What I didn't know was whether a much bigger, pretrained model sees the cube any better."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "A policy is the network that drives the arm: it reads the wrist camera and the joint angles and outputs joint commands, a chunk of the next 90 in one go. A teacher is a scripted controller that knows where the cube is and solves the task in simulation; we record its episodes and train the policy to copy them. Held-out means placements kept out of training, used only for testing."
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "I fine-tuned pi0.5 on the same teacher captures as the CNN runs, then scored it on the same 10 held-out placements, both on loss and in rollouts.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "I fine-tuned pi0.5 (fine-tuning is basically continuing to train a pretrained model on our own data) on the teacher captures the CNN runs used. Then I scored it two ways on the same 10 held-out placements. Held-out loss is the cheap test of perception: the error of its predicted actions at step 90. Rollouts are the real test: the policy drives the simulated arm itself, at execute 90 (runs all 90 commands before looking again) and execute 30 (looks again every 30 steps)."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if pi0.5's loss and jaw error drop well below the CNN's, pretraining fixes perception. If the rollouts still fail, something other than aim is the limit."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Model",
+                "pi0.5, 3.38B parameters"
+              ],
+              [
+                "Trained",
+                "LoRA rank 16 (small trainable adapters) on the vision and language part, plus the full 300M action part: 458M parameters"
+              ],
+              [
+                "Steps",
+                "10,000 at batch 32"
+              ],
+              [
+                "Data",
+                "the 4800-placement and 2400-placement teacher captures, 141,600 frames"
+              ],
+              [
+                "Augmentation",
+                "images shifted randomly by up to 12 pixels"
+              ],
+              [
+                "Seed",
+                "202, one seed"
+              ],
+              [
+                "Held-out curve",
+                "loss at chunk start 90 every 500 steps, same units as the CNN runs"
+              ],
+              [
+                "Compute",
+                "12.9 hours on one RTX 3090"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "pi0.5 succeeds on 4 of 10 held-out placements, or 5 of 10 when it replans every 30 steps. That ties the best CNN seed, with about half the sideways error.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "On count, pi0.5 ties the best CNN seed:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 10,
+              "rows": [
+                {
+                  "label": "CNN, 2400, seed 202",
+                  "value": 5,
+                  "note": "",
+                  "tone": "grey"
+                },
+                {
+                  "label": "CNN, 2400, seed 101",
+                  "value": 2,
+                  "note": "",
+                  "tone": "grey"
+                },
+                {
+                  "label": "CNN, 2400, seed 303",
+                  "value": 4,
+                  "note": "",
+                  "tone": "grey"
+                },
+                {
+                  "label": "CNN, 4800",
+                  "value": 2,
+                  "note": "",
+                  "tone": "grey"
+                },
+                {
+                  "label": "pi0.5, execute 90",
+                  "value": 4,
+                  "note": "12/30",
+                  "tone": "accent"
+                },
+                {
+                  "label": "pi0.5, execute 30",
+                  "value": 5,
+                  "note": "15/30",
+                  "tone": "accent",
+                  "strong": true
+                }
+              ]
+            },
+            "caption": "**pi0.5 equals the best CNN seed and beats the CNN mean of 3.7.** Held-out placements succeeded, out of 10. One seed each for pi0.5."
+          },
+          {
+            "kind": "text",
+            "text": "On one seed that is not a decisive win. The clearer change is the aim, and the limit has moved from where the jaws land to how well they grip. What I still don't know is how it does on the real arm, or on a second seed."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Policy",
+              "Placements succeeded",
+              "Closure error (median)",
+              "Within 8 mm",
+              "Never descended"
+            ],
+            "rows": [
+              [
+                "CNN, 2400 placements, seeds 202/101/303 (baseline)",
+                "5, 2, 4 of 10",
+                "10.0, 11.9, 9.4 mm",
+                "",
+                "4, 3, 3"
+              ],
+              [
+                "CNN, 4800 placements (baseline)",
+                "2 of 10",
+                "5.1 mm",
+                "",
+                "2"
+              ],
+              [
+                "pi0.5, execute 90",
+                "4 of 10 (12/30)",
+                "4.0 mm",
+                "7/10",
+                "1"
+              ],
+              [
+                "pi0.5, execute 30",
+                "5 of 10 (15/30)",
+                "4.4 mm",
+                "7/10",
+                "0"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Execute 90: 12 successes, 6 safety invalidations, 12 incomplete pickups out of 30. Execute 30: 15 successes, 6 safety invalidations, 9 incomplete pickups."
+          }
+        ]
+      },
+      {
+        "name": "Why · held-out loss",
+        "gist": "**pi0.5 has the best held-out loss of any placement policy, with no memorization.** It is still about 100 times the working fixed-place policy.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**pi0.5 has the best held-out loss of any placement policy, with no memorization.** If a model can't tell where the cube is, this number stays high no matter how long it trains. Fine-tuning takes pi0.5 from far off the scale down below every CNN run. Its training sample scores worse than held-out, so it is not memorizing. But it is still about 100 times the policy that works with the cube in one fixed place."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "policy",
+              "log": true,
+              "bars": [
+                {
+                  "label": "working, fixed place",
+                  "value": 2.5e-06,
+                  "tone": "grey",
+                  "top": "reference"
+                },
+                {
+                  "label": "CNN, 4800",
+                  "value": 0.00036,
+                  "tone": "grey",
+                  "top": "CNN best"
+                },
+                {
+                  "label": "pi0.5 base",
+                  "value": 0.14,
+                  "tone": "grey",
+                  "top": "untrained"
+                },
+                {
+                  "label": "pi0.5 fine-tuned",
+                  "value": 0.00025,
+                  "tone": "accent",
+                  "top": "step 10k"
+                }
+              ]
+            },
+            "caption": "**Held-out loss at chunk start 90, log scale.** CNN placement runs range from 3.4e-4 to 6e-4. pi0.5's per-placement median is 1.5e-4, and 6 of 10 placements are under 2.5e-4."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Policy",
+              "Held-out loss at start 90",
+              "Note"
+            ],
+            "rows": [
+              [
+                "Working policy, cube in one fixed place (baseline)",
+                "2.5e-6",
+                "reference: what a policy that works scores"
+              ],
+              [
+                "CNN placement runs (baseline)",
+                "3.4e-4 to 6e-4",
+                "CNN on 4800 placements: 3.6e-4"
+              ],
+              [
+                "pi0.5 before fine-tuning (baseline)",
+                "1.4e-1",
+                "the pretrained base"
+              ],
+              [
+                "pi0.5 fine-tuned, step 10k",
+                "2.5e-4",
+                "per-placement median 1.5e-4; 6/10 under 2.5e-4"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "The training sample scores 1e-3, above held-out. Files: `pi05_lora16_10k_20261002/heldout_curve.jsonl`, `pi05_result.json`."
+          }
+        ]
+      },
+      {
+        "name": "Why · aim",
+        "gist": "**pi0.5 lands about twice as close as the CNN.** 7 of 10 placements land inside the 8 mm tolerance.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**pi0.5 lands about twice as close as the CNN.** I measured the sideways jaw error at closing with the same closure tool as experiment 36. The CNN medians sit at or above the tolerance. pi0.5 sits well inside it at both schedules. Replanning every 30 steps also fixed the one placement where the arm stalled above the cube."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "policy",
+              "log": false,
+              "bars": [
+                {
+                  "label": "CNN 2400 s202",
+                  "value": 10.0,
+                  "tone": "grey",
+                  "top": "5/10"
+                },
+                {
+                  "label": "CNN 2400 s101",
+                  "value": 11.9,
+                  "tone": "grey",
+                  "top": "2/10"
+                },
+                {
+                  "label": "CNN 2400 s303",
+                  "value": 9.4,
+                  "tone": "grey",
+                  "top": "4/10"
+                },
+                {
+                  "label": "CNN 4800",
+                  "value": 5.1,
+                  "tone": "grey",
+                  "top": "2/10"
+                },
+                {
+                  "label": "pi0.5 exec 90",
+                  "value": 4.0,
+                  "tone": "accent",
+                  "top": "4/10"
+                },
+                {
+                  "label": "pi0.5 exec 30",
+                  "value": 4.4,
+                  "tone": "accent",
+                  "top": "5/10"
+                }
+              ],
+              "marks": [
+                {
+                  "y": 8,
+                  "label": "tolerance, about 8 mm"
+                }
+              ]
+            },
+            "caption": "**Median sideways jaw error at closure, in mm**, labelled with placements succeeded out of 10."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Why · the failures left",
+        "gist": "**Most remaining failures are bad grips, not bad aim.** Only one placement is a real aim miss.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Most remaining failures are bad grips, not bad aim.** I read the failed placements one by one. Several lift the cube 30 mm without a proper grasp, with the jaws catching an edge, while the sideways error is under 5 mm. Two are stopped by safety rules (a clipped command, an unsafe contact). Only one, pose_005, is a real aim miss, at 10 to 11 mm. It's like a goalkeeper who now reaches the ball but can't hold on to it."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "pose_001 and pose_008 have fine sideways error but fail the grasp, so yaw or height at closure is the suspect. Read from the rollout rows in `pi05_result.json`."
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "The comparison uses the same placements, units and closure tool as the CNN runs. But it is one seed, effectively 10 test placements, simulation only, and pi0.5 trained on both captures.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "Same 10 held-out placements, same loss units and the same closure tool as the CNN runs, and the closure tool reproduces experiment 36's numbers exactly.",
+                "ok": true
+              },
+              {
+                "text": "The training target and the 7-number joint state are bit-identical to the CNN lane, checked by a test.",
+                "ok": true
+              },
+              {
+                "text": "One seed. The CNN recipe swings between 2 and 5 placements of 10 across seeds, so a 1-placement lead is inside the noise.",
+                "ok": false
+              },
+              {
+                "text": "It is effectively 10 test placements, not 30, because the three repeats are identical.",
+                "ok": false
+              },
+              {
+                "text": "Simulation only. The first real-arm run of this checkpoint is experiment 38, and it went wrong.",
+                "ok": false
+              },
+              {
+                "text": "pi0.5 trained on both captures (4800 + 2400 placements), while each CNN row trained on one of them.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "Check whether your repeats are really independent: three identical repeats meant \"15 of 30\" was 5 of 10 all along.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The pretrained model fixes part of the perception problem: lower held-out loss, about half the sideways error, and it descends on every placement when it replans. It does not fix the task. And check whether your repeats are really independent. The simulator and the policy are deterministic, so the three repeats of each placement were identical. Every \"N of 30\" in this project is really a count over 10 placements, times 3."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Run it on the real arm, improve it with RL in simulation, run a second seed, and read closure on the two placements that aim well but fail to grip.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Does the pi0.5 policy work on the real arm?",
+                "why": "Done the next day as experiment 38. The arm pressed on the table; the replanning schedule that helped here is what broke there."
+              },
+              {
+                "title": "Can RL in the simulator improve it?",
+                "why": "Done in experiment 40 (ReinFlow on this checkpoint): 12/30 became 21/30 at execute 90."
+              },
+              {
+                "title": "A second seed of this recipe",
+                "why": "Needed before saying pi0.5 beats the CNN on count. Not found in the sources as run."
+              },
+              {
+                "title": "Read closure on pose_001 and pose_008",
+                "why": "Their sideways error is fine but the grasp fails, so yaw or height at closure is the suspect."
+              }
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The plan after this run also kept the capture where the teacher corrects from a bad start, the lever recorded in experiment 36."
+          }
+        ]
+      },
+      {
+        "name": "How it ran",
+        "gist": "Finished: one training run plus two rollout evaluations, queued Oct 2 and done Oct 3. Nothing went wrong.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                  result   note\nfine-tune              ok       10k steps, batch 32, LoRA 16 + action expert\nrollouts, execute 90   ok       12 success, 6 safety, 12 incomplete pickup\nrollouts, execute 30   ok       15 success, 6 safety, 9 incomplete pickup"
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Committed in `61d3b94` (the fine-tune lane) and `1cc1b3d` (the result). Written up in `notes/vision-rung-notebook.md`. Missing: a research-log entry. Run: [W&B c07me9rl](https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/c07me9rl), held-out curve every 500 steps and rollouts at execute 90 and 30."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/vision-rung-notebook.md",
+                "note": "section \"pi0.5 fine-tune (2026-10-02/03)\": the write-up and the comparison table"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/pi05_lora16_10k_20261002/pi05_result.json",
+                "note": "the numbers: held-out loss, rollouts, closure"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/pi05_lora16_10k_20261002/heldout_curve.jsonl",
+                "note": "held-out curve during training"
+              },
+              {
+                "path": "tools/pi05_finetune.py",
+                "note": "the training tool"
+              },
+              {
+                "path": "memory: pi05-finetune-20261002.md",
+                "note": "setup facts and the result summary"
+              },
+              {
+                "path": "commits 61d3b94 · 1cc1b3d",
+                "note": "lane built and queued · result"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

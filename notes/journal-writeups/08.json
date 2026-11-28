@@ -240,5 +240,412 @@
       }
     ]
   },
-  "log": "**TL;DR:** Training on noisy inputs with a penalty for impossible commands gave\nthe first learned policy to pass: 3/3, full pick and place, zero safety frames.\n\n**Problem.** The 90-step chunk policy could grasp, but it saturated: it asked\nfor commands past the arm's limits.\n\n*How we know:* 150 clipped, 82 limited and 20 unsafe frames per try (entry 07).\nI didn't know which fix would work, or if the correction data would help here.\n\n**Experiment.** Five versions of the 90-step policy, all run to the end instead\nof stopping at the first pass: a hard decoder that physically can't output\nout-of-bounds commands; a soft penalty (add noise to the inputs while training,\nand penalize any predicted command outside the safe range or moving too fast);\nthe correction data alone; and two combinations.\n\n*What we hope to learn:* running all five tells me which ingredient matters,\nnot just whether something passes.\n\n**Outcome.** The soft penalty alone passed: 3/3, full pick and place through\nrelease and retreat, 32.4 mm lift, zero safety frames, about 10 minutes of\ntraining.\n\n- The noise shows the network what to do slightly off its training states, and\n  the penalty keeps those answers in bounds. Like practicing a route with\n  guardrails on both sides.\n- The hard decoder never clipped and failed anyway: the safety check compares\n  against the arm's measured position, and servo lag tripped it. I'd written\n  that risk down beforehand.\n- The correction data hurt every version it was in. Over 90 steps, nearly\n  identical states have totally different futures.\n\nAfter the MuJoCo mix-up (entry 09) I re-ran this on the right version: same\nwinner, byte-identical checkpoint.\n\n**Takeaway:** run every arm of an ablation. Five answers taught way more than\none pass, and a soft penalty beat a hard guarantee."
+  "log": "**TL;DR:** Training on noisy inputs with a penalty for impossible commands gave\nthe first learned policy to pass: 3/3, full pick and place, zero safety frames.\n\n**Problem.** The 90-step chunk policy could grasp, but it saturated: it asked\nfor commands past the arm's limits.\n\n*How we know:* 150 clipped, 82 limited and 20 unsafe frames per try (entry 07).\nI didn't know which fix would work, or if the correction data would help here.\n\n**Experiment.** Five versions of the 90-step policy, all run to the end instead\nof stopping at the first pass: a hard decoder that physically can't output\nout-of-bounds commands; a soft penalty (add noise to the inputs while training,\nand penalize any predicted command outside the safe range or moving too fast);\nthe correction data alone; and two combinations.\n\n*What we hope to learn:* running all five tells me which ingredient matters,\nnot just whether something passes.\n\n**Outcome.** The soft penalty alone passed: 3/3, full pick and place through\nrelease and retreat, 32.4 mm lift, zero safety frames, about 10 minutes of\ntraining.\n\n- The noise shows the network what to do slightly off its training states, and\n  the penalty keeps those answers in bounds. Like practicing a route with\n  guardrails on both sides.\n- The hard decoder never clipped and failed anyway: the safety check compares\n  against the arm's measured position, and servo lag tripped it. I'd written\n  that risk down beforehand.\n- The correction data hurt every version it was in. Over 90 steps, nearly\n  identical states have totally different futures.\n\nAfter the MuJoCo mix-up (entry 09) I re-ran this on the right version: same\nwinner, byte-identical checkpoint.\n\n**Takeaway:** run every arm of an ablation. Five answers taught way more than\none pass, and a soft penalty beat a hard guarantee.",
+  "post": {
+    "title": "8. Which fix stops the 90-command policy from asking for impossible moves?",
+    "tldr": "Noisy inputs plus a penalty for infeasible commands, on the original recording, gave the first learned policy in the project to pass. The hard guarantee failed anyway, and the correction data hurt every version it was in.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "The 90-command policy can grasp the cube, but it saturates: it asks for commands outside the safe range or moves too big for one step.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The policy is a chunked clone: it copies a hand-written teacher script, reads the state once, and outputs the next 90 commands (a chunk), which the arm runs without looking again. In experiment 07 it grasped the cube and then saturated: it asked for commands past the arm's limits. Every command in the training data is safe, so saturation is the network guessing badly in states it never trained on, and the plain copy loss never sees it."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* every try in experiment 07 was full of clipped, limited and unsafe frames. What I didn't know was which fix would work, or whether the correction data would help here."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Safety frames per try, experiment 07",
+                "150 clipped / 82 limited / 20 unsafe"
+              ],
+              [
+                "Training commands",
+                "at least 0.004 inside the safe range, steps 6.3x under the per-step cap"
+              ],
+              [
+                "Clipped",
+                "the command was outside the safe joint range"
+              ],
+              [
+                "Limited",
+                "the command asked for too large a move in one step"
+              ],
+              [
+                "Unsafe",
+                "an unsafe contact"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "Five versions of the 90-command policy, all run to the end instead of stopping at the first pass: a hard decoder, a soft noise penalty, the correction data, and two mixes.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "I tried two mechanisms. The hard one is a bounded decoder: each command is built as a limited step from the previous one and clamped into the safe range, so it physically can't output an out-of-range command. The soft one is a noise penalty: add noise to the inputs while training, and penalize any predicted command outside the safe range or moving too fast. Correction data is the extra rows showing the teacher steering back from off-track states. I trained five versions and ran all of them to the end."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* stopping at the first pass would only say that something works. Running all five says which ingredient does the work."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Versions",
+                "decoder only; corrections + decoder; noise penalty only; corrections + noise penalty; corrections only"
+              ],
+              [
+                "Network",
+                "90-command chunks, width 256, seed 101, 30,000 steps"
+              ],
+              [
+                "Noise penalty",
+                "Gaussian noise, sigma 0.05, on the 10 inputs; penalty weight 1.0"
+              ],
+              [
+                "Data",
+                "450 rows, or 450 + 4,818 correction rows"
+              ],
+              [
+                "Tries",
+                "3 from the normal start, in simulation"
+              ],
+              [
+                "Pass",
+                "3 of 3 with zero safety frames"
+              ],
+              [
+                "Reference",
+                "the unprotected policy from experiment 07, not re-run"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Experiment 07's side check is what allowed the correction data to be tried here."
+          }
+        ]
+      },
+      {
+        "name": "Predictions",
+        "gist": "Both things I wrote down beforehand held: one version passed, and the hard decoder tripped the step limiter as I feared.",
+        "story": [
+          {
+            "kind": "predictions",
+            "items": [
+              {
+                "text": "Some version passes all three tries with zero safety frames.",
+                "result": "held"
+              },
+              {
+                "text": "Risk: the hard decoder can still trip the step limiter, because that check compares against the measured pose, which lags behind.",
+                "result": "held"
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Outcome",
+        "gist": "Only the noise penalty alone passed: the full pick and place, three for three, zero safety frames. It is the first learned policy in the project to pass, and it was promoted.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "One version passed. It did the full pick and place through release and retreat, with zero safety frames, after about ten minutes of training:"
+          },
+          {
+            "kind": "table",
+            "head": [
+              "Version",
+              "Data",
+              "Result",
+              "What went wrong"
+            ],
+            "rows": [
+              [
+                "no protection (experiment 07)",
+                "450 rows",
+                "failed",
+                "150 clipped / 82 limited / 20 unsafe per try"
+              ],
+              [
+                "bounded decoder only",
+                "450 rows",
+                "failed",
+                "0 clipped, 71 limited + 5 unsafe"
+              ],
+              [
+                "corrections + bounded decoder",
+                "450 + 4,818 rows",
+                "failed",
+                "262 limited + 13 unsafe"
+              ],
+              [
+                "noise penalty only",
+                "450 rows",
+                "PASSED 3/3",
+                "zero safety frames, 32.4 mm peak lift"
+              ],
+              [
+                "corrections + noise penalty",
+                "450 + 4,818 rows",
+                "failed",
+                "180 clipped / 182 limited / 3 unsafe, 2.9 mm lift"
+              ],
+              [
+                "corrections only",
+                "450 + 4,818 rows",
+                "failed",
+                "184 clipped + 136 limited, 0.2 mm lift"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "The project now has its first promoted policy. The only follow-up the proposal allowed is a broader test of it: five start positions, then mid-task starts (experiment 10). What I still don't know is whether it works anywhere but its training start."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Promoted checkpoint: `models/chunked_h90/2b6195d619ab531b`. Gate status `promoted_noise_penalty_only`. The corrections + noise penalty row is from the 3.9.0 re-run; the other failure rows are from the note's table of the first run (see Can I trust it?)."
+          }
+        ]
+      },
+      {
+        "name": "Why · noise penalty",
+        "gist": "**The noise shows the network what to do slightly off its training states, and the penalty keeps those answers in bounds.**",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The noise shows the network what to do slightly off its training states, and the penalty keeps those answers in bounds.** Like practicing a route with guardrails on both sides. By the end of training the penalty term was zero: the network had learned to keep its commands feasible in a small neighbourhood around every training state. It was also the cheapest version to train."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Penalty term at the end: 0.0. Training time about 10 minutes. Training max error 0.046."
+          }
+        ]
+      },
+      {
+        "name": "Why · hard decoder",
+        "gist": "**The hard decoder never clipped and failed anyway.** The step limiter compares against the arm's measured position, and servo lag tripped it.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The hard decoder never clipped and failed anyway.** It did exactly what it was built to do: no command ever left the safe range. But the step limiter compares each command against the arm's measured position, which lags behind the command. So a step that is small relative to the last command can still be too big relative to where the arm actually is. I'd written that risk down beforehand."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Why · correction data",
+        "gist": "**The correction data hurt every version it was in.** Over 90 commands, nearly identical states have completely different futures.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The correction data hurt every version it was in.** It puts nearly identical states next to completely different 90-step futures. You can see it in the training error: the versions with corrections end far above the winner. So corrections are the wrong supplement for a 90-command policy."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              "Training max error"
+            ],
+            "rows": [
+              [
+                "versions with correction data",
+                "0.86 to 1.08"
+              ],
+              [
+                "winner (noise penalty only)",
+                "0.046"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Why · the re-runs",
+        "gist": "**The winner survives the right simulator.** Re-run on the pinned MuJoCo 3.9.0 and again under GPU training, it picks the same winner with a byte-identical checkpoint.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The winner survives the right simulator.** The first run of this gate used MuJoCo 3.11 by accident (experiment 09). A decision later work depends on has to hold on the pinned version, so I re-ran the whole gate under 3.9.0 with the correction data re-captured, and again after training moved to the GPU. Same winner every time. The 3.9.0 re-run is the authoritative record."
+          },
+          {
+            "kind": "table",
+            "head": [
+              "Gate run",
+              "Simulator / training",
+              "Status",
+              "Winning checkpoint"
+            ],
+            "rows": [
+              [
+                "1a78ec8affead704 (Aug 3)",
+                "MuJoCo 3.11, CPU",
+                "promoted_noise_penalty_only",
+                "models/chunked_h90/2b6195d619ab531b"
+              ],
+              [
+                "46de62c4f6d1b78f (Aug 4)",
+                "MuJoCo 3.9.0, CPU",
+                "promoted_noise_penalty_only",
+                "byte-identical"
+              ],
+              [
+                "32f8972f7996b5f6 (Aug 6)",
+                "MuJoCo 3.9.0, GPU regime v2",
+                "promoted_noise_penalty_only",
+                "same attribution per version"
+              ]
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "The comparison is fair and pre-registered, and it reproduces on the pinned simulator. It is one start, one seed, in simulation, from exact state.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "All five versions share the horizon, network width, seed, optimizer and step count. Only the data and the mechanism change.",
+                "ok": true
+              },
+              {
+                "text": "The candidates, the pass rule and the promotion order were written down before the run, and all five ran to the end.",
+                "ok": true
+              },
+              {
+                "text": "Re-run on the pinned MuJoCo 3.9.0, it gives the same attribution and a byte-identical promoted checkpoint.",
+                "ok": true
+              },
+              {
+                "text": "The two runs disagree on how corrections + noise penalty fails. Under 3.11 it was safe but did nothing (0.3 mm lift, pickup_incomplete); under 3.9.0 it fails on safety. The table uses the 3.9.0 run for that row and the first run for the other failure rows.",
+                "ok": false
+              },
+              {
+                "text": "One start position and one seed. The policy trained on one episode and looks at the world about five times per episode.",
+                "ok": false
+              },
+              {
+                "text": "Simulation only, and the policy reads exact simulator state, not a camera.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "Run every arm of an ablation: five answers taught far more than one pass, and a soft penalty beat a hard guarantee.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Run every arm of an ablation. Five answers taught far more than one pass would have, and a soft penalty beat a hard guarantee."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Test the promoted policy away from its training start, because it may just be replaying the recording.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Test the promoted policy away from its training start",
+                "why": "It passed on one start only, so it may just be replaying the recording. This is experiment 10."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "Finished. The first run used the wrong MuJoCo version by accident, so the whole gate was re-run on the pinned one, then once more under GPU training.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                              result   note\nfive trainings                     ok       30,000 steps each; the winner took about 10 min\nfive evaluations                   ok       3 deterministic rollouts each, normal start\ngate decision                      ok       promoted_noise_penalty_only\nre-run under MuJoCo 3.9.0          trouble  needed: the first run used 3.11 by accident\nre-run under numerics regime v2    ok       same status and attribution"
+          },
+          {
+            "kind": "text",
+            "text": "One thing went wrong: the first gate ran on MuJoCo 3.11 because of the version mix-up in experiment 09. The 3.9.0 re-run gave the same winner and a byte-identical checkpoint. The record marks that stage as trouble even though it reproduced the result."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Aug 3, 2026; re-run under 3.9.0 on Aug 4 and under GPU training on Aug 6. Gate reports: `saturation_gates/1a78ec8affead704` (first), `46de62c4f6d1b78f` (3.9.0), `32f8972f7996b5f6` (regime v2). Committed in `54f5e43`; research-log entry 08 in `87667eb`. The first gate report is quarantined with the 3.11 artifacts; the 3.9.0 re-run is the active record. Nothing missing."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/research-log/08-first-promoted-policy.md",
+                "note": "the log entry"
+              },
+              {
+                "path": "notes/saturation-attribution-proposal.md",
+                "note": "the proposal, the result table, both addenda"
+              },
+              {
+                "path": "notes/parallel-execution-infrastructure.md",
+                "note": "the 3.9.0 re-run and the byte-identical checkpoint"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/oracle_distillation/saturation_gates/46de62c4f6d1b78f/report.json",
+                "note": "authoritative gate report (3.9.0)"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/oracle_distillation/saturation_gates/32f8972f7996b5f6/report.json",
+                "note": "the regime-v2 confirmation"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/quarantine_mujoco_3_11_0/oracle_distillation/saturation_gates/1a78ec8affead704/report.json",
+                "note": "the first, quarantined gate report"
+              },
+              {
+                "path": "commit 54f5e43",
+                "note": "saturation attribution and promotion"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
 }

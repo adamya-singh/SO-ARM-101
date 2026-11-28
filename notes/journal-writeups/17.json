@@ -338,5 +338,595 @@
         "note": "sweep · 120k queue · prefetch"
       }
     ]
+  },
+  "post": {
+    "title": "17. Is the policy just short of data, and does the score climb with more training positions?",
+    "tldr": "Yes. More random positions alone took the state policy to a perfect 30/30, and vision reached 24 to 30 of 30 once training time grew with the data. Pixels can replace the cube position in this simulator, but the recipe is not yet robust to the seed.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "At 25 training positions, the state policy got 18 of 30 unseen rollouts and vision got none. I didn't know if that was a shortage of data.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "At 25 training positions, the state policy (one that reads the cube's exact position from the simulator) got 18 of 30 held-out rollouts, and the vision policy got none. Held-out positions are test positions never used in training. The vision policy gets only inputs a real arm has: the wrist camera image, the joint commands and a progress clock."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* the state policy failed exactly where the 25 positions left gaps (entry 16). I didn't know if vision would follow."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "A policy is the network that drives the arm, trained to copy a teacher (a hand-written script that uses the cube's exact position). It outputs a chunk: the next 90 commands at once. A seed is the random number that starts training. A safety frame is a step where the policy asks a joint to leave its allowed range or to move faster than the per-step cap; a rollout with safety frames does not count. The gripper clamp clips the gripper command to its limits at run time, and from this experiment on the vision policy carries it too."
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "Same recipe, same ten test positions, training on 50, 100, 200 and 400 positions. Then a probe of training length, and vision at 400 positions with training scaled up, on three seeds.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Same recipe, same ten test positions, training on 50, 100, 200 and 400 positions. Each size gets a new screened set of positions, so the teacher can finish every one. Vision ran first at a fixed number of steps. Then a probe: the same 200 positions, trained three times longer. Then vision at 400 positions with training scaled to match, on three seeds."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if it's a data problem, the curve climbs."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Test set",
+                "the same 10 held-out positions x 3 repeats = 30 rollouts, frozen and never tuned on"
+              ],
+              [
+                "Training sizes",
+                "50 (suite seed 9), 100, 200, 400 positions, each recorded with frames"
+              ],
+              [
+                "State policy",
+                "width 512, 90,000 steps, with the clamp"
+              ],
+              [
+                "Vision policy, sweep",
+                "20,000 steps, with the clamp"
+              ],
+              [
+                "Probe",
+                "vision on 200 positions, 60,000 steps"
+              ],
+              [
+                "Vision at 400",
+                "120,000 steps, seeds 101, 202, 303 (roughly 40 epochs, about the same as the probe)"
+              ],
+              [
+                "Mode",
+                "exploratory: nothing registered before the run"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "An epoch is one pass over the training data. At a fixed number of steps, more data means fewer passes over each example."
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "The state policy reached a perfect score at 400 positions, the first in the project. Vision with scaled training got there on one seed of three.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Both gaps were about scale:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 30,
+              "rows": [
+                {
+                  "label": "state + clamp, 400",
+                  "value": 30,
+                  "note": "0 frames",
+                  "tone": "grey"
+                },
+                {
+                  "label": "vision, 400, 20k steps",
+                  "value": 18,
+                  "note": "642 frames",
+                  "tone": "grey"
+                },
+                {
+                  "label": "vision, 400, 120k, seed 101",
+                  "value": 24,
+                  "note": "0 frames",
+                  "tone": "accent"
+                },
+                {
+                  "label": "vision, 400, 120k, seed 202",
+                  "value": 30,
+                  "note": "0 frames",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "vision, 400, 120k, seed 303",
+                  "value": 24,
+                  "note": "3 frames",
+                  "tone": "accent"
+                }
+              ]
+            },
+            "caption": "**With training scaled to the data, vision matches the state policy on one seed.** Held-out successes out of 30 at 400 training positions; the note is safety frames. Seed 202 is the first perfect held-out score from camera input alone."
+          },
+          {
+            "kind": "text",
+            "text": "So the core question of the vision rung, whether pixels can replace the privileged cube position, is answered yes in this simulator. It is a promising recipe and not a finished one: two of three seeds stop short. A formal claim on either perfect score needs a pre-registered gate first."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Training positions",
+              "State + clamp",
+              "Vision + clamp, 20k steps",
+              "Safety frames (state / vision)"
+            ],
+            "rows": [
+              [
+                "25 (previous experiment)",
+                "18/30",
+                "0/30 (no clamp)",
+                "57 / 848"
+              ],
+              [
+                "50",
+                "27/30",
+                "6/30",
+                "0 / 396"
+              ],
+              [
+                "100",
+                "27/30",
+                "14/30",
+                "9 / 31"
+              ],
+              [
+                "200",
+                "27/30",
+                "9/30",
+                "6 / 9"
+              ],
+              [
+                "400",
+                "30/30",
+                "18/30",
+                "0 / 642"
+              ]
+            ]
+          },
+          {
+            "kind": "table",
+            "head": [
+              "Vision + clamp on 400 positions",
+              "Held-out",
+              "Safety frames",
+              "Failure mix",
+              "Training MSE"
+            ],
+            "rows": [
+              [
+                "20,000 steps",
+                "18/30",
+                "642",
+                "3 pickup_incomplete, 3 not_settled, 6 safety_invalidation",
+                ""
+              ],
+              [
+                "120,000 steps, seed 101",
+                "24/30",
+                "0",
+                "6 pickup_incomplete",
+                "2.03e-6"
+              ],
+              [
+                "120,000 steps, seed 202",
+                "30/30",
+                "0",
+                "none",
+                "2.18e-6"
+              ],
+              [
+                "120,000 steps, seed 303",
+                "24/30",
+                "3",
+                "3 pickup_incomplete, 3 safety_invalidation",
+                "2.21e-6"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Why · coverage",
+        "gist": "**For the state policy, data coverage was the whole story.** More positions filled the gaps with no change to the recipe.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**For the state policy, data coverage was the whole story.** It climbed, sat on a plateau where a different single position failed each time, then hit a perfect score with zero safety frames at the largest size. Vision at fixed steps goes up and down instead, which more data alone does not explain."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "lines",
+              "x": "training positions",
+              "log": false,
+              "series": [
+                {
+                  "name": "state + clamp",
+                  "tone": "grey",
+                  "points": [
+                    [
+                      25,
+                      18
+                    ],
+                    [
+                      50,
+                      27
+                    ],
+                    [
+                      100,
+                      27
+                    ],
+                    [
+                      200,
+                      27
+                    ],
+                    [
+                      400,
+                      30
+                    ]
+                  ],
+                  "end": "state 30/30"
+                },
+                {
+                  "name": "vision, 20k steps",
+                  "tone": "accent",
+                  "points": [
+                    [
+                      25,
+                      0
+                    ],
+                    [
+                      50,
+                      6
+                    ],
+                    [
+                      100,
+                      14
+                    ],
+                    [
+                      200,
+                      9
+                    ],
+                    [
+                      400,
+                      18
+                    ]
+                  ],
+                  "end": "vision 18/30"
+                }
+              ]
+            },
+            "caption": "**State climbs to perfect; vision at fixed steps zigzags.** Held-out successes out of 30. The 25-position vision point has no gripper clamp."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Why · training length",
+        "gist": "**Vision was starved of training, not of data.** Three times the steps on the same data nearly tripled the score.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Vision was starved of training, not of data.** With steps fixed, each example is seen less often as the data grows, so the vision curve mixed two effects. Fixed steps with more data means fewer passes over each example, and vision needs more of them. Like doubling the reading list without more study time. The rule from here on: training steps scale with the size of the dataset."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 30,
+              "rows": [
+                {
+                  "label": "20,000 steps",
+                  "value": 9,
+                  "note": "9 frames",
+                  "tone": "grey"
+                },
+                {
+                  "label": "60,000 steps",
+                  "value": 24,
+                  "note": "51 frames",
+                  "tone": "accent",
+                  "strong": true
+                }
+              ]
+            },
+            "caption": "**The probe: vision on the same 200 positions.** Held-out successes out of 30; the note is safety frames. Training error went from 2.0e-5 to 2.9e-6."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Vision + clamp on 200 positions",
+              "Held-out",
+              "Safety frames",
+              "Training error (MSE)"
+            ],
+            "rows": [
+              [
+                "20,000 steps",
+                "9/30",
+                "9",
+                "2.0e-5"
+              ],
+              [
+                "60,000 steps",
+                "24/30",
+                "51",
+                "2.9e-6"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Why · unsafe when undertrained",
+        "gist": "**Undertrained vision is unsafe vision.** At 400 positions the short run flooded the guards, and the scaled runs barely touched them.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Undertrained vision is unsafe vision.** The short run on 400 positions tripped the safety guards hundreds of times. With training scaled up, the three seeds barely tripped them at all. Their remaining failures are mostly pickups that did not complete."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "vision on 400 positions",
+              "log": false,
+              "bars": [
+                {
+                  "label": "20k steps",
+                  "value": 642,
+                  "tone": "grey",
+                  "top": "18/30"
+                },
+                {
+                  "label": "120k, 101",
+                  "value": 0,
+                  "tone": "accent",
+                  "top": "24/30"
+                },
+                {
+                  "label": "120k, 202",
+                  "value": 0,
+                  "tone": "accent",
+                  "top": "30/30"
+                },
+                {
+                  "label": "120k, 303",
+                  "value": 3,
+                  "tone": "accent",
+                  "top": "24/30"
+                }
+              ]
+            },
+            "caption": "**Safety frames over 30 held-out rollouts.** The label on top is successes."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Why · infrastructure",
+        "gist": "**The sweep forced two fixes:** streaming writes for frame files larger than RAM, and frame prefetching that made vision training 3.2 times faster.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The sweep forced two pieces of infrastructure.** At 400 positions the frames file was too big to hold in memory, so publishing it crashed until I switched to a streaming write. And vision training was bound by disk reads, so I added frame prefetching (loading the next frames ahead of time). It made training much faster with bitwise-identical results."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Frames file at 400 positions",
+                "38 GB, hit a MemoryError at publish; fixed with a streaming write"
+              ],
+              [
+                "Prefetch speed-up",
+                "3.2 times faster, bitwise-identical results"
+              ],
+              [
+                "Seed 101 speed",
+                "about 11k steps/h, disk-bound before the prefetch fix, about 11 h"
+              ],
+              [
+                "Seeds 202 and 303",
+                "about 3.5 h each"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "The test set was frozen and only the data changed. But each size is a single run, the test is ten positions, and the simulator later turned out to be wrong.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "Every row used the same frozen 10 held-out positions (30 rollouts), never tuned on.",
+                "ok": true
+              },
+              {
+                "text": "The state recipe is unchanged across all sizes; only the amount of teacher data changes.",
+                "ok": true
+              },
+              {
+                "text": "The probe changes only the number of steps on the same 200-position data.",
+                "ok": true
+              },
+              {
+                "text": "The success counts and safety frames in the tables match the sweep logs (SWEEP_LOG.txt and VISION_N400_LOG.txt).",
+                "ok": true
+              },
+              {
+                "text": "One state policy and one vision policy per data size, so the plateau and the vision zigzag each rest on single runs.",
+                "ok": false
+              },
+              {
+                "text": "The 25-position vision row has no gripper clamp; the other vision rows do.",
+                "ok": false
+              },
+              {
+                "text": "Only 10 test positions, so one failing position moves the score by 3 of 30, and all of them are positions the teacher can solve.",
+                "ok": false
+              },
+              {
+                "text": "Exploratory mode: nothing registered before the run, and the note says a promotion claim on either perfect score needs a pre-registered gate first.",
+                "ok": false
+              },
+              {
+                "text": "All of August ran on a simulator whose joint map and camera later turned out to be wrong (entries 20 and 21), so these numbers do not transfer to the real arm. The lessons do.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "Scale training steps with the data.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Scale training steps with the data. A curve drawn at fixed steps can make more data look useless when the model is only undertrained. And one perfect seed with the others short of it is a promising recipe, not a solved one."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Make the vision recipe robust across seeds, put the perfect scores through a pre-registered gate, and add checkpoints for long trainings.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Can the vision recipe be made robust across seeds?",
+                "why": "24, 30, 24: one perfect seed is not a solved recipe. The note names more data or more training per seed."
+              },
+              {
+                "title": "Do the perfect scores hold up under a pre-registered gate?",
+                "why": "These are exploratory numbers. The project's rule is that a promotion claim needs a prediction on record first."
+              },
+              {
+                "title": "Add scratch checkpoints to long vision trainings",
+                "why": "Training could not resume mid-run, because a checkpoint is written only at the end. Noted as a gap before longer runs."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "It finished on Aug 8. The largest size crashed writing its frames file and was retried, and one vision seed ran as two W&B runs.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                              result\n50 positions                       ok       state 27/30 (0), vision 6/30 (396)\n100 positions                      ok       state 27/30 (9), vision 14/30 (31)\n200 positions                      ok       state 27/30 (6), vision 9/30 (9)\nprobe: 200 positions, 60k steps    ok       vision 24/30 (51)\n400 positions                      trouble  MemoryError at publish, retried: state 30/30 (0), vision 18/30 (642)\nvision 400, 120k, seed 101         ok       24/30, disk-bound before prefetch\nvision 400, 120k, seed 202         trouble  30/30, two W&B runs, resume script exists\nvision 400, 120k, seed 303         ok       24/30 (3), finished Aug 8 08:17"
+          },
+          {
+            "kind": "text",
+            "text": "Two things went wrong. The 38 GB frames file at 400 positions ran out of memory when it was published, so I switched to a streaming write and retried that size. And seed 202's log shows two W&B runs, and a resume queue script exists for the 120k seeds. The notes don't say what interrupted it."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "command",
+            "text": "bash simulation_code/queue_scaling_curve_20260807.sh"
+          },
+          {
+            "kind": "text",
+            "text": "Overnight sweep of four sizes (about 15 h), one probe, then three 120k vision seeds: [seed 101](https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/g4ffymz6), [seed 202](https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/tk261t1v) (after `x3s8mzyh`), [seed 303](https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/4p7rxads). Committed in `64b77bd` (sweep), `691dc24` (120k queue), `2050fd1` (prefetch). Written up in the vision-rung notebook, and research-log entry 17 exists. Missing: no pre-registered gate was run for either 30/30."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/research-log/17-data-scaling.md",
+                "note": "the log entry"
+              },
+              {
+                "path": "notes/vision-rung-notebook.md",
+                "note": "sections Data-scaling curve and Vision n400 @120k: all three tables"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/randomized_scaling/SWEEP_LOG.txt",
+                "note": "per-size summaries: successes, safety frames, failure types"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/randomized_scaling/VISION_N400_LOG.txt",
+                "note": "the three 120k seeds, W&B addresses, finish time"
+              },
+              {
+                "path": "memory/data-scaling-curve.md",
+                "note": "project memory note: results and infrastructure"
+              },
+              {
+                "path": "simulation_code/queue_scaling_curve_20260807.sh",
+                "note": "the overnight sweep queue"
+              },
+              {
+                "path": "simulation_code/queue_n400_retry_20260807.sh",
+                "note": "retry of the 400-position size after the publish fix"
+              },
+              {
+                "path": "simulation_code/queue_vision_n400_20260807.sh",
+                "note": "queue for the 120k vision seeds"
+              },
+              {
+                "path": "simulation_code/queue_vision_n400_resume_20260808.sh",
+                "note": "resume queue for the 120k vision seeds"
+              },
+              {
+                "path": "commits 64b77bd · 691dc24 · 2050fd1",
+                "note": "sweep · 120k queue · prefetch"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

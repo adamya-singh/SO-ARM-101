@@ -327,5 +327,639 @@
         "note": "strided frames · result"
       }
     ]
+  },
+  "post": {
+    "title": "35. Does doubling the placements again, to 4800, keep paying?",
+    "tldr": "Memorizing was fully gone, but held-out loss stayed inside the 2400 band and closed loop fell to 6 of 30, with half the placements catching the cube by an edge. My first reading of why was wrong: the loss was still far above the policy that works.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "Going from 1200 to 2400 placements paid, so the obvious next step was more of them. I didn't know if the trend kept going.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "A policy is the network that drives the arm. Ours watches the wrist camera and outputs the next 90 joint commands at once, a chunk. A placement is one position and angle of the square and cube on the table. Placements were the axis that paid (experiment 33), so the obvious next step was more of them."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* going from 1200 to 2400 placements took the gap between held-out and training loss from 15x to 3 to 6x, and the score pooled over three seeds to 33 of 90. I didn't know if that trend kept going."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The task is to pick a 20 mm cube off a square target, lift it and put it back, in simulation. We train by imitation: a scripted teacher that knows the cube's exact position solves the task, and the network learns to copy it from images alone. The loss is the mean squared difference between the network's chunk and the teacher's. Held-out means ten placements the network never trained on. Closed loop means the network drives the simulated arm: ten held-out placements, three tries each, a score out of 30. The chunk that matters starts at step 90, from a survey pose looking down at the whole table, where the network must read where the cube is and plan the descent."
+          },
+          {
+            "kind": "text",
+            "text": "The recipe so far: a 12 px random shift of every training image so the network can't memorize exact images, 120k steps, 2400 placements. Three seeds of it gave held-out loss 3.4e-4 to 5.8e-4 and closed loop 15, 6 and 12 of 30 (experiment 34)."
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "Capture 4800 new placements, storing only every 30th camera frame to fit on disk, and train the same shift-12 recipe on them.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "I captured 4800 new placements and trained the same shift-12 recipe on them, scored on the same ten held-out placements. A full capture would not fit on disk, so this one stored only every 30th camera frame, since training never reads the rest. That is the frame stride. The day before, I wrote down a bar: held-out loss under the best 2400 seed."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if held-out loss drops below the best 2400 seed, data still pays. If not, something else is the limit."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Placements",
+                "4800 new screened placements, suite seed 14"
+              ],
+              [
+                "Frame stride",
+                "30 (16 stored rows per episode); the 2400 runs used 18 (27 rows)"
+              ],
+              [
+                "Capture size",
+                "76,800 stored frames, 15 GB (a full capture would be about 450 GB)"
+              ],
+              [
+                "Recipe",
+                "shift 12, 120k steps, training seed 202"
+              ],
+              [
+                "Held-out test",
+                "same ten placements, three tries each"
+              ],
+              [
+                "Bar",
+                "held-out loss under 3.4e-4, the best 2400 seed"
+              ],
+              [
+                "W&B",
+                "1vk19et1"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Predictions",
+        "gist": "The bar set the day before was held-out loss under the best 2400 seed. It was not met.",
+        "story": [
+          {
+            "kind": "predictions",
+            "items": [
+              {
+                "text": "Held-out loss lands under 3.4e-4, so it can be told apart from the 2400 recipe's best seed (bar set the day before).",
+                "result": "failed"
+              }
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "It landed at 3.6e-4, inside the 2400 seed band."
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "Memorizing was gone, but held-out loss sat inside the 2400 band and closed loop fell to 6 of 30. The step from 2400 to 4800 is not resolved at one seed.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The loss didn't beat the 2400 band, and the score dropped:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 30,
+              "rows": [
+                {
+                  "label": "2400, seed 202",
+                  "value": 15,
+                  "note": "stride 18",
+                  "tone": "grey"
+                },
+                {
+                  "label": "2400, seed 101",
+                  "value": 6,
+                  "note": "stride 18",
+                  "tone": "grey"
+                },
+                {
+                  "label": "2400, seed 303",
+                  "value": 12,
+                  "note": "stride 18",
+                  "tone": "grey"
+                },
+                {
+                  "label": "4800, seed 202",
+                  "value": 6,
+                  "note": "stride 30",
+                  "tone": "accent",
+                  "strong": true
+                }
+              ]
+            },
+            "caption": "**Twice the placements, the bottom of the 2400 range.** Successes out of 30 on the same ten held-out placements. Held-out loss: 3.6e-4 for 4800, against 3.4e-4 to 5.8e-4 for the three 2400 seeds."
+          },
+          {
+            "kind": "text",
+            "text": "Memorizing is no longer the problem, and more data alone didn't lift closed loop. The per-placement profile is the flattest yet, with no placement far above the rest. The decision I wrote on Sep 13 was to build a jaw-versus-cube measurement at closing, then a square localiser. The measurement got made on Sep 18 and pointed to a perturbed-teacher capture before any localiser. The base recipe kept: shift 12, 120k steps, 2400 to 4800 placements."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Run",
+              "Train loss",
+              "Held-out loss",
+              "Ratio",
+              "Per-placement median",
+              "Worst placement",
+              "Placements <= 2.5e-4",
+              "Closed loop"
+            ],
+            "rows": [
+              [
+                "2400, stride 18, seed 202",
+                "9.8e-5",
+                "5.7e-4",
+                "5.8x",
+                "3.0e-4",
+                "1.9e-3",
+                "3/10",
+                "15/30"
+              ],
+              [
+                "2400, stride 18, seed 101",
+                "1.3e-4",
+                "5.8e-4",
+                "4.4x",
+                "4.0e-4",
+                "1.5e-3",
+                "2/10",
+                "6/30"
+              ],
+              [
+                "2400, stride 18, seed 303",
+                "1.1e-4",
+                "3.4e-4",
+                "3.3x",
+                "2.6e-4",
+                "7.9e-4",
+                "5/10",
+                "12/30"
+              ],
+              [
+                "4800, stride 30, seed 202",
+                "2.2e-4",
+                "3.6e-4",
+                "1.6x",
+                "3.2e-4",
+                "8.9e-4",
+                "3/10",
+                "6/30"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Losses are on the step-90 chunk. No 4800 placement is above 1e-3."
+          }
+        ]
+      },
+      {
+        "name": "Why · fitting, not memorizing",
+        "gist": "**The network now learns the rule instead of the examples, but it hasn't finished fitting.** Held-out tracks training the whole run, and training loss is higher than at 2400 and still falling.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The network now learns the rule instead of the examples, but it hasn't finished fitting.** Held-out loss tracks training loss for the whole run, so memorizing is solved here. But training loss itself is higher than at 2400 and still falling at the end. Twice the scenes with the same steps means each scene gets seen half as often. Like a class twice the size with the same hours of teaching."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "lines",
+              "x": "training steps",
+              "log": true,
+              "series": [
+                {
+                  "name": "4800, held-out",
+                  "tone": "accent",
+                  "points": [
+                    [
+                      5000,
+                      0.00485
+                    ],
+                    [
+                      45000,
+                      0.000745
+                    ],
+                    [
+                      85000,
+                      0.000434
+                    ],
+                    [
+                      120000,
+                      0.000365
+                    ]
+                  ],
+                  "end": "3.65e-4"
+                },
+                {
+                  "name": "4800, training",
+                  "tone": "accent",
+                  "dashed": true,
+                  "points": [
+                    [
+                      5000,
+                      0.00419
+                    ],
+                    [
+                      45000,
+                      0.00076
+                    ],
+                    [
+                      85000,
+                      0.000327
+                    ],
+                    [
+                      120000,
+                      0.000186
+                    ]
+                  ],
+                  "end": "1.86e-4"
+                },
+                {
+                  "name": "2400 seed 202, held-out",
+                  "tone": "grey",
+                  "points": [
+                    [
+                      5000,
+                      0.0058
+                    ],
+                    [
+                      45000,
+                      0.00103
+                    ],
+                    [
+                      85000,
+                      0.000629
+                    ],
+                    [
+                      120000,
+                      0.00057
+                    ]
+                  ],
+                  "end": "5.70e-4"
+                },
+                {
+                  "name": "2400 seed 202, training",
+                  "tone": "grey",
+                  "dashed": true,
+                  "points": [
+                    [
+                      5000,
+                      0.00428
+                    ],
+                    [
+                      45000,
+                      0.00047
+                    ],
+                    [
+                      85000,
+                      0.000195
+                    ],
+                    [
+                      120000,
+                      0.000104
+                    ]
+                  ],
+                  "end": "1.04e-4"
+                }
+              ],
+              "marks": [
+                {
+                  "y": 0.00034,
+                  "label": "the bar, 3.4e-4"
+                }
+              ]
+            },
+            "caption": "**Held-out against training loss on the step-90 chunk, log scale.** At the end the ratio is 2.0x for 4800 and 5.5x for 2400. Training loss at 4800 ends about 2x higher."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Step",
+              "4800: held-out / train / ratio",
+              "2400 seed 202: held-out / train / ratio"
+            ],
+            "rows": [
+              [
+                "5k",
+                "4.85e-3 / 4.19e-3 / 1.2x",
+                "5.80e-3 / 4.28e-3 / 1.4x"
+              ],
+              [
+                "45k",
+                "7.45e-4 / 7.60e-4 / 1.0x",
+                "1.03e-3 / 4.70e-4 / 2.2x"
+              ],
+              [
+                "85k",
+                "4.34e-4 / 3.27e-4 / 1.3x",
+                "6.29e-4 / 1.95e-4 / 3.2x"
+              ],
+              [
+                "120k",
+                "3.65e-4 / 1.86e-4 / 2.0x",
+                "5.70e-4 / 1.04e-4 / 5.5x"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "The end-of-run summary gives 1.6x for 4800; the curve's last point gives 2.0x. File: `augmentation_shift12_4800_20260912/analysis_4800.txt`."
+          }
+        ]
+      },
+      {
+        "name": "Why · edge lifts",
+        "gist": "**Half the placements catch the cube by an edge.** The descent finds the cube but closes off-centre, more often than any 2400 seed.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Half the placements catch the cube by an edge.** The loss improved and the outcome didn't, which needed an explanation before the next run. I sorted the first try at each placement by what happened to the cube. Edge-caught lifts went up and misses went away. The failures are precision failures at closing."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 10,
+              "rows": [
+                {
+                  "label": "2400, seed 202",
+                  "value": 2,
+                  "note": "5 successes",
+                  "tone": "grey"
+                },
+                {
+                  "label": "2400, seed 101",
+                  "value": 3,
+                  "note": "2 successes",
+                  "tone": "grey"
+                },
+                {
+                  "label": "2400, seed 303",
+                  "value": 1,
+                  "note": "4 successes",
+                  "tone": "grey"
+                },
+                {
+                  "label": "4800, seed 202",
+                  "value": 5,
+                  "note": "2 successes",
+                  "tone": "accent",
+                  "strong": true
+                }
+              ]
+            },
+            "caption": "**Placements whose first try lifted the cube by an edge, out of ten.**"
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Run",
+              "Success",
+              "Lifted by an edge",
+              "Collision",
+              "Miss",
+              "Grasped then lost"
+            ],
+            "rows": [
+              [
+                "2400 seed 202",
+                "5",
+                "2",
+                "1",
+                "2",
+                "0"
+              ],
+              [
+                "2400 seed 101",
+                "2",
+                "3",
+                "2",
+                "2",
+                "1"
+              ],
+              [
+                "2400 seed 303",
+                "4",
+                "1",
+                "2",
+                "2",
+                "1"
+              ],
+              [
+                "4800 seed 202",
+                "2",
+                "5",
+                "2",
+                "0",
+                "1"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Why · my misreading",
+        "gist": "**I first wrote that the loss had stopped predicting success. That was wrong.** It was still about 150x above the policy that actually works.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**I first wrote that the loss had \"stopped predicting success\". That was wrong.** I thought every placement was already within a few times of the working policy, so a low loss with failing rollouts looked like a broken metric. Turns out the working fixed-square policy is about 150x lower. At this loss the jaw lands about 10 mm off, and the grasp only tolerates about 8 mm. The loss and the outcome agree (experiment 36)."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "held-out loss, step-90 chunk",
+              "log": true,
+              "bars": [
+                {
+                  "label": "working policy",
+                  "value": 2.5e-06,
+                  "tone": "good",
+                  "top": "2.5e-6"
+                },
+                {
+                  "label": "4800 run",
+                  "value": 0.00036,
+                  "tone": "accent",
+                  "top": "3.6e-4"
+                }
+              ]
+            },
+            "caption": "**The 4800 run is about 150x above the policy that works, log scale.** A loss of 3e-4 is about 3 degrees of joint error, about 10 mm at the jaw, against a grasp tolerance of about 8 mm."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The first reading assumed every placement was within 2 to 4x of the working policy. The original 'ruled out' line and decision in the notebook are marked corrected and superseded on 2026-09-18."
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "Same recipe, seed and test, with the bar written first. But the frame stride changed too, it is one seed, and two notes disagree on the capture time.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "Same recipe, same seed (202) and same ten held-out placements as the 2400 runs.",
+                "ok": true
+              },
+              {
+                "text": "The bar (held-out loss under 3.4e-4) was written down before the run.",
+                "ok": true
+              },
+              {
+                "text": "Confound: frame stride 30 against 18 changes the rows per episode (16 against 27), and the 2400-placement run at stride 30 that would separate 'twice the scenes' from 'fewer rows per scene' was not run.",
+                "ok": false
+              },
+              {
+                "text": "One seed at 4800, while counts out of 30 spread from 6 to 15 across seeds at 2400, and each count is ten placements times three identical tries.",
+                "ok": false
+              },
+              {
+                "text": "The original 'ruled out' line and decision in the notebook are marked corrected and superseded on 2026-09-18.",
+                "ok": false
+              },
+              {
+                "text": "The capture time disagrees: the research log says about 11 hours of CPU, the notebook 14.3 h including a 4 h pause.",
+                "ok": false
+              },
+              {
+                "text": "Simulation only.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "When the metric improves and the outcome doesn't, compare the metric against a system that works before you decide it broke.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "When the metric improves and the outcome doesn't, don't decide the metric broke until you've compared it against a system that works."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Measure the jaw-to-cube error at closing, run the stride control, and try cheap fitting checks at 4800.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "How far is the jaw from the cube at closing, in millimetres? (experiment 36)",
+                "why": "The failing thing is where the jaw is at one moment, which a loss averaged over 90 steps and 6 joints does not show directly."
+              },
+              {
+                "title": "Does 2400 placements at stride 30 score like the stride-18 runs?",
+                "why": "The control for the stride confound. Recorded as not run."
+              },
+              {
+                "title": "Do 240k steps or the bigger v3 encoder help at 4800 placements?",
+                "why": "Cheap fitting checks now that the ratio is 1.6x. Moved behind the perturbed-teacher capture on Sep 18."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "Finished on Sep 13. Everything ran; what went wrong was my first reading of the result, corrected on Sep 18.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                      result\nstrided capture tooling    ok       store every Nth frame; loader refuses unstored rows\ncapture 4800 placements    ok       stride 30, 15 GB; 14.3 h CPU incl. a 4 h pause\ntrain shift 12 on 4800     ok       120k steps, seed 202, 1533 s\nscore and rollouts         ok       held-out fit and 30 rollouts\nfirst reading              trouble  'loss no longer predicts the outcome', corrected Sep 18"
+          },
+          {
+            "kind": "text",
+            "text": "The runs were fine. The thing that went wrong was my first reading of them. I wrote that the loss no longer predicted the outcome, and that was corrected in place on Sep 18, once the comparison against the working policy was made."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Sep 13, 2026; capture queued Sep 12, then one training run. W&B 1vk19et1. Committed in `41d8fb7` (strided frames) and `de9090f` (result). The notebook entry carries the 2026-09-18 corrections in place; research-log entry 35 written. Nothing missing."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/research-log/35-placements-4800.md",
+                "note": "the log entry"
+              },
+              {
+                "path": "notes/vision-rung-notebook.md",
+                "note": "entry '4800 placements (2026-09-13)' with its corrections"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/augmentation_shift12_4800_20260912/analysis_4800.txt",
+                "note": "per-placement table, taxonomy, held-out curves"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/placements4800_20260912/",
+                "note": "the capture"
+              },
+              {
+                "path": "notes/placement-generalisation-explained.md",
+                "note": "intern explanation with the corrected reading"
+              },
+              {
+                "path": "~/.claude/projects/-home-win10ubuntu-projects-SO-ARM-101/memory/augmentation-run-20260912.md",
+                "note": "memory note, 4800 paragraph"
+              },
+              {
+                "path": "~/.claude/projects/-home-win10ubuntu-projects-SO-ARM-101/memory/strided-sidecars-disk-20260912.md",
+                "note": "memory note: stride and disk sizes"
+              },
+              {
+                "path": "~/.claude/projects/-home-win10ubuntu-projects-SO-ARM-101/memory/tranche-analysis-20260918.md",
+                "note": "memory note: the correction"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

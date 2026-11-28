@@ -8,10 +8,22 @@
       "why": "If a high skill is built on a low one, learning the low one first could make the high one cheaper to learn. If so, a curriculum is worth building. If not, only which data the policy sees matters, not when.",
       "did": "Queued three arms, two seeds each. low_first: A only, then A and B together. high_first: B only, then A and B together. mixed: A and B together in both halves. Same data, same schedules, same second half. Experiment 58's test policy (A and B together, 40,000 steps in one run) is the long-run reference.",
       "predictions": [
-        {"text": "low_first beats high_first by at least 10 successes of 100 on the soft scene.", "result": "open"},
-        {"text": "low_first beats mixed by at least 10 on the soft scene (held weakly).", "result": "open"},
-        {"text": "All three arms keep at least 60 successes of 100 on the stiff scene.", "result": "open"},
-        {"text": "Decision rule. Order helps: low_first at least 10 above both mixed and high_first. Order hurts: low_first at least 10 below mixed. Otherwise no order effect. If all three are under 20 on the soft scene, the rule is read on the stiff scene.", "result": "open"}
+        {
+          "text": "low_first beats high_first by at least 10 successes of 100 on the soft scene.",
+          "result": "open"
+        },
+        {
+          "text": "low_first beats mixed by at least 10 on the soft scene (held weakly).",
+          "result": "open"
+        },
+        {
+          "text": "All three arms keep at least 60 successes of 100 on the stiff scene.",
+          "result": "open"
+        },
+        {
+          "text": "Decision rule. Order helps: low_first at least 10 above both mixed and high_first. Order hurts: low_first at least 10 below mixed. Otherwise no order effect. If all three are under 20 on the soft scene, the rule is read on the stiff scene.",
+          "result": "open"
+        }
       ],
       "conclusion": "Not run yet."
     },
@@ -20,40 +32,329 @@
       "why": "The toy experiments (experiment 54) said a ladder of skills only holds when the earlier stage keeps being replayed. This checks it on the arm.",
       "did": "Queued low_then_high, two seeds: A only, then B only. Not in the decision.",
       "predictions": [
-        {"text": "low_then_high is at least 15 below low_first on the soft scene and within 10 of it on the stiff scene.", "result": "open"}
+        {
+          "text": "low_then_high is at least 15 below low_first on the soft scene and within 10 of it on the stiff scene.",
+          "result": "open"
+        }
       ],
       "conclusion": "Not run yet."
     }
   ],
   "trust": [
-    {"text": "The three arms in the decision share the data, the two learning-rate schedules and the second half. They differ only in what the first half saw.", "ok": true},
-    {"text": "The decision rule and the margin were written in the note before any run.", "ok": true},
-    {"text": "Two seeds per arm, simulation only. Two seeds of 100 placements give a standard error of about 5 on a difference, so the margin of 10 is about two standard errors.", "ok": false},
-    {"text": "One training length only (20,000 steps). An order effect that shows only earlier or later would be missed.", "ok": false},
-    {"text": "The 40,000-step reference trained in one run with one schedule, so it is a guide, not a matched arm.", "ok": false}
+    {
+      "text": "The three arms in the decision share the data, the two learning-rate schedules and the second half. They differ only in what the first half saw.",
+      "ok": true
+    },
+    {
+      "text": "The decision rule and the margin were written in the note before any run.",
+      "ok": true
+    },
+    {
+      "text": "Two seeds per arm, simulation only. Two seeds of 100 placements give a standard error of about 5 on a difference, so the margin of 10 is about two standard errors.",
+      "ok": false
+    },
+    {
+      "text": "One training length only (20,000 steps). An order effect that shows only earlier or later would be missed.",
+      "ok": false
+    },
+    {
+      "text": "The 40,000-step reference trained in one run with one schedule, so it is a guide, not a matched arm.",
+      "ok": false
+    }
   ],
   "run": {
     "state": "Running: waiting behind the pi0.5 run and experiment 58",
     "line": "Queued Nov 27 as tsp 25 to 49: rehearsal, 6 first halves, 8 second halves each followed by its evaluation, report, analysis.",
     "command": "bash simulation_code/queue_training_order_20261127.sh",
     "stages": [
-      {"name": "Rehearsal (tsp 25)", "note": "A first half on cut-off data, a second half started from it, 3 placements on both scenes, report. Gates everything else.", "state": "waiting"},
-      {"name": "First halves, seed 202 (tsp 26, 27, 28)", "note": "A only, B only, A and B together. 10,000 steps each.", "state": "waiting"},
-      {"name": "low_first, seed 202 (tsp 29, 30)", "note": "Second half, then 100 placements on both scenes.", "state": "waiting"},
-      {"name": "high_first, seed 202 (tsp 31, 32)", "note": "", "state": "waiting"},
-      {"name": "mixed, seed 202 (tsp 33, 34)", "note": "", "state": "waiting"},
-      {"name": "low_then_high, seed 202 (tsp 35, 36)", "note": "Extra arm, not in the decision.", "state": "waiting"},
-      {"name": "First halves, seed 101 (tsp 37, 38, 39)", "note": "", "state": "waiting"},
-      {"name": "low_first, seed 101 (tsp 40, 41)", "note": "", "state": "waiting"},
-      {"name": "high_first, seed 101 (tsp 42, 43)", "note": "", "state": "waiting"},
-      {"name": "mixed, seed 101 (tsp 44, 45)", "note": "", "state": "waiting"},
-      {"name": "low_then_high, seed 101 (tsp 46, 47)", "note": "Extra arm, not in the decision.", "state": "waiting"},
-      {"name": "Report and analysis (tsp 48, 49)", "note": "", "state": "waiting"}
+      {
+        "name": "Rehearsal (tsp 25)",
+        "note": "A first half on cut-off data, a second half started from it, 3 placements on both scenes, report. Gates everything else.",
+        "state": "waiting"
+      },
+      {
+        "name": "First halves, seed 202 (tsp 26, 27, 28)",
+        "note": "A only, B only, A and B together. 10,000 steps each.",
+        "state": "waiting"
+      },
+      {
+        "name": "low_first, seed 202 (tsp 29, 30)",
+        "note": "Second half, then 100 placements on both scenes.",
+        "state": "waiting"
+      },
+      {
+        "name": "high_first, seed 202 (tsp 31, 32)",
+        "note": "",
+        "state": "waiting"
+      },
+      {
+        "name": "mixed, seed 202 (tsp 33, 34)",
+        "note": "",
+        "state": "waiting"
+      },
+      {
+        "name": "low_then_high, seed 202 (tsp 35, 36)",
+        "note": "Extra arm, not in the decision.",
+        "state": "waiting"
+      },
+      {
+        "name": "First halves, seed 101 (tsp 37, 38, 39)",
+        "note": "",
+        "state": "waiting"
+      },
+      {
+        "name": "low_first, seed 101 (tsp 40, 41)",
+        "note": "",
+        "state": "waiting"
+      },
+      {
+        "name": "high_first, seed 101 (tsp 42, 43)",
+        "note": "",
+        "state": "waiting"
+      },
+      {
+        "name": "mixed, seed 101 (tsp 44, 45)",
+        "note": "",
+        "state": "waiting"
+      },
+      {
+        "name": "low_then_high, seed 101 (tsp 46, 47)",
+        "note": "Extra arm, not in the decision.",
+        "state": "waiting"
+      },
+      {
+        "name": "Report and analysis (tsp 48, 49)",
+        "note": "",
+        "state": "waiting"
+      }
     ],
     "files": [
-      {"path": "notes/training-order-20261127.md", "note": "the note with the registered decision rule"},
-      {"path": "simulation_code/queue_training_order_20261127.sh", "note": "the queue"},
-      {"path": "tools/training_order_report.py", "note": "reads the cells into report.json"}
+      {
+        "path": "notes/training-order-20261127.md",
+        "note": "the note with the registered decision rule"
+      },
+      {
+        "path": "simulation_code/queue_training_order_20261127.sh",
+        "note": "the queue"
+      },
+      {
+        "path": "tools/training_order_report.py",
+        "note": "reads the cells into report.json"
+      }
+    ]
+  },
+  "post": {
+    "title": "59. Is it more efficient to train the low skill first?",
+    "tldr": "Not run yet. It will tell us whether order matters when the pick-up is built on the approach. If learning the approach first gets further on the same data and steps, a curriculum is worth building; if not, only which data the policy sees matters, not when.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "An earlier order test found no order effect, but its two skills did not depend on each other. Here the pick-up is built on the approach, so learning the approach first might make the pick-up cheaper.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "If a high skill is built on a low one, learning the low one first could make the high one cheaper to learn. Then a curriculum, a fixed order of what to train first, is worth building. If not, only which data the policy sees matters, not when it sees it."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* experiment 53 tested order and found no effect, but its two skills did not need each other. What I didn't know was whether order matters when one skill is built on the other, like the pick-up on the approach."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Experiment",
+        "gist": "Same data as experiment 58, same number of steps, only the order changes: approach first, pick-up first, or everything at once. Every arm trains in two halves with the same second half.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "A policy is the network that maps the camera image and joint angles to joint commands; ours is ACT (Action Chunking Transformer), which copies a scripted teacher. I take experiment 58's data and change only the order. A is the approach-only demonstrations, cut off before the jaws close, recorded across servo strengths from soft to stiff. B is the whole pick-and-replace demonstrations, recorded on stiff servos only. Every arm (one training recipe) trains in two halves, and the second half starts from the first half's weights with a fresh learning-rate schedule. Training is kept to half of experiment 58's length on purpose, so it has not levelled off. One extra arm drops A from the second half, to check whether the approach is forgotten if it is not replayed."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if approach-first beats both other orders, order helps and a curriculum is worth building. If it falls behind everything-at-once, order hurts. Otherwise there is no order effect. The extra arm checks the toy's finding (experiment 54) that a ladder of skills only holds when the earlier stage keeps being replayed."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Arm",
+              "First half",
+              "Second half"
+            ],
+            "rows": [
+              [
+                "low_first",
+                "A only",
+                "A and B together"
+              ],
+              [
+                "high_first",
+                "B only",
+                "A and B together"
+              ],
+              [
+                "mixed",
+                "A and B together",
+                "A and B together"
+              ],
+              [
+                "low_then_high (extra, not in the decision)",
+                "A only",
+                "B only"
+              ]
+            ]
+          },
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Data A",
+                "4,800 approach-only demonstrations, servo strength from soft to stiff"
+              ],
+              [
+                "Data B",
+                "2,400 whole demonstrations, stiff servos only"
+              ],
+              [
+                "Training",
+                "20,000 steps in two halves of 10,000; fresh learning-rate schedule for the second half"
+              ],
+              [
+                "Seeds",
+                "202 and 101 for every arm"
+              ],
+              [
+                "Headline",
+                "successes of 100 placements on the soft scene, replanning every 30 actions, mean of two seeds"
+              ],
+              [
+                "Also counted",
+                "successes on the stiff scene, and A successes (jaws within 10 mm of the teacher's closing pose at action 250)"
+              ],
+              [
+                "Margin",
+                "a difference of 10 counts; smaller is noise"
+              ],
+              [
+                "Long-run reference",
+                "experiment 58's test policy: A and B together, 40,000 steps in one run"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Predictions",
+        "gist": "I wrote down five predictions and the decision rule before any run. All of them are open.",
+        "story": [
+          {
+            "kind": "predictions",
+            "items": [
+              {
+                "text": "low_first beats high_first by at least 10 successes of 100 on the soft scene.",
+                "result": "open"
+              },
+              {
+                "text": "low_first beats mixed by at least 10 on the soft scene (held weakly).",
+                "result": "open"
+              },
+              {
+                "text": "All three arms keep at least 60 successes of 100 on the stiff scene.",
+                "result": "open"
+              },
+              {
+                "text": "Decision rule. Order helps if low_first is at least 10 above both mixed and high_first. Order hurts if low_first is at least 10 below mixed. Otherwise there is no order effect. If all three are under 20 on the soft scene, the rule is read on the stiff scene.",
+                "result": "open"
+              },
+              {
+                "text": "Without replay, low_then_high lands at least 15 below low_first on the soft scene and within 10 of it on the stiff scene.",
+                "result": "open"
+              }
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The last prediction is about the extra arm and is not in the decision. The rule and the margin are written in `notes/training-order-20261127.md`."
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "The three arms in the decision differ only in what the first half saw, and the rule was written first. It is two seeds at one training length in simulation, and the margin is only about two standard errors.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "The three arms in the decision share the data, the two learning-rate schedules and the second half. They differ only in what the first half saw.",
+                "ok": true
+              },
+              {
+                "text": "The decision rule and the margin were written in the note before any run.",
+                "ok": true
+              },
+              {
+                "text": "Two seeds per arm, simulation only. Two seeds of 100 placements give a standard error of about 5 on a difference, so the margin of 10 is about two standard errors.",
+                "ok": false
+              },
+              {
+                "text": "One training length only (20,000 steps). An order effect that shows only earlier or later would be missed.",
+                "ok": false
+              },
+              {
+                "text": "The 40,000-step reference trained in one run with one schedule, so it is a guide, not a matched arm.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "Not started. It is queued behind the pi0.5 run and experiment 58, and a short rehearsal gates every other job.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                                     result    note\nRehearsal (tsp 25)                        waiting   A first half, a second half from it, 3 placements on both scenes; gates the rest\nFirst halves, seed 202 (tsp 26, 27, 28)   waiting   A only, B only, A and B together; 10,000 steps each\nlow_first, seed 202 (tsp 29, 30)          waiting   second half, then 100 placements on both scenes\nhigh_first, seed 202 (tsp 31, 32)         waiting\nmixed, seed 202 (tsp 33, 34)              waiting\nlow_then_high, seed 202 (tsp 35, 36)      waiting   extra arm, not in the decision\nFirst halves, seed 101 (tsp 37, 38, 39)   waiting\nlow_first, seed 101 (tsp 40, 41)          waiting\nhigh_first, seed 101 (tsp 42, 43)         waiting\nmixed, seed 101 (tsp 44, 45)              waiting\nlow_then_high, seed 101 (tsp 46, 47)      waiting   extra arm, not in the decision\nReport and analysis (tsp 48, 49)          waiting"
+          }
+        ],
+        "detail": [
+          {
+            "kind": "command",
+            "text": "bash simulation_code/queue_training_order_20261127.sh"
+          },
+          {
+            "kind": "text",
+            "text": "Queued Nov 27 as tsp 25 to 49: rehearsal, 6 first halves, 8 second halves each followed by its evaluation, report, analysis."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/training-order-20261127.md",
+                "note": "the note with the registered decision rule"
+              },
+              {
+                "path": "simulation_code/queue_training_order_20261127.sh",
+                "note": "the queue"
+              },
+              {
+                "path": "tools/training_order_report.py",
+                "note": "reads the cells into report.json"
+              }
+            ]
+          }
+        ]
+      }
     ]
   }
 }

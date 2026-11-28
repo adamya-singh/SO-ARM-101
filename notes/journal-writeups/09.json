@@ -200,5 +200,329 @@
       }
     ]
   },
-  "log": "**TL;DR:** A stray pip install silently swapped the physics engine mid-project,\nso 34 results came from a different simulator than the rest.\n\n**Problem.** I was speeding up the evaluation code, and to check nothing\nchanged, I re-ran old results expecting identical bytes. Some didn't match.\n\n*How we know:* the Aug 1 preflight only reproduced with one environment setting,\nand everything from Aug 2-3 only reproduced without it. I didn't know which\nruns were which, or why.\n\n**Experiment.** Re-run every result into a copy and compare it byte for byte,\nunder each setting, to sort the runs into two groups and find the cause.\n\n*What we hope to learn:* exactly which experiments are affected, and whether\nany decision rests on bad numbers.\n\n**Outcome.** On Aug 2 at 19:03, a `pip install --user` put MuJoCo 3.11 in my\nuser folder, and Python checks that folder before the project's environment, so\nit quietly replaced the pinned 3.9:\n\n- The two versions differ in the last decimal place on step 1, and once the\n  jaw touches the cube that grows into a visibly different run. Like two\n  calculators that round slightly differently.\n- 34 results were affected, covering entries 03-08. None of my checks could\n  see it, because they hashed the inputs, not the simulator.\n\nFix: pinned 3.9.0, turned off the user folder in the environment, and added a\ncheck that refuses to run on any other version. The 34 results went into\nquarantine. I re-ran what later work depended on (entry 08's gate: same\nresult). Entries 03-07 were not re-run, so their numbers are 3.11 numbers.\n\n**Takeaway:** pin your simulator version in code, not just in a requirements\nfile, and re-run old results bit for bit now and then. That's the only check\nthat catches this."
+  "log": "**TL;DR:** A stray pip install silently swapped the physics engine mid-project,\nso 34 results came from a different simulator than the rest.\n\n**Problem.** I was speeding up the evaluation code, and to check nothing\nchanged, I re-ran old results expecting identical bytes. Some didn't match.\n\n*How we know:* the Aug 1 preflight only reproduced with one environment setting,\nand everything from Aug 2-3 only reproduced without it. I didn't know which\nruns were which, or why.\n\n**Experiment.** Re-run every result into a copy and compare it byte for byte,\nunder each setting, to sort the runs into two groups and find the cause.\n\n*What we hope to learn:* exactly which experiments are affected, and whether\nany decision rests on bad numbers.\n\n**Outcome.** On Aug 2 at 19:03, a `pip install --user` put MuJoCo 3.11 in my\nuser folder, and Python checks that folder before the project's environment, so\nit quietly replaced the pinned 3.9:\n\n- The two versions differ in the last decimal place on step 1, and once the\n  jaw touches the cube that grows into a visibly different run. Like two\n  calculators that round slightly differently.\n- 34 results were affected, covering entries 03-08. None of my checks could\n  see it, because they hashed the inputs, not the simulator.\n\nFix: pinned 3.9.0, turned off the user folder in the environment, and added a\ncheck that refuses to run on any other version. The 34 results went into\nquarantine. I re-ran what later work depended on (entry 08's gate: same\nresult). Entries 03-07 were not re-run, so their numbers are 3.11 numbers.\n\n**Takeaway:** pin your simulator version in code, not just in a requirements\nfile, and re-run old results bit for bit now and then. That's the only check\nthat catches this.",
+  "post": {
+    "title": "9. Which results came from the wrong simulator, and does any decision rest on them?",
+    "tldr": "A stray pip --user install silently swapped the physics engine mid-project, so a batch of results came from a different simulator than the rest. The one decision later work depends on, the first promotion, was re-made on the pinned version with the same outcome.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "I re-ran old results to prove a speed-up changed nothing, expecting identical bytes. Some didn't match.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "I was making the evaluation code parallel (several rollouts at once, a rollout being one simulated try). To prove that changed nothing, I re-ran old results into a copy and expected identical bytes. The project treats a result as evidence only if it reproduces bit for bit, and the file writer refuses to overwrite a file with different bytes, so any difference fails loudly. Some old results didn't match."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* the Aug 1 preflight only reproduced with one environment setting, and everything from Aug 2 to 3 only reproduced without it. What I didn't know was which runs were which, or why."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "MuJoCo is the physics engine that simulates the arm. Results are stored as immutable files with a hash. A gate is a pre-written pass or fail test that decides whether a policy (the network that drives the arm) is promoted; the saturation gate from experiment 08 promoted the first policy."
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "Re-run every stored result into a copy, once with Python's user folder off and once with it on, and let the byte-for-byte guard sort them into two groups.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "I copied each stored result, deleted the derived reports, and re-ran it under each setting. The setting is `PYTHONNOUSERSITE=1`, which turns off Python's user folder (`~/.local`). The immutability guard then compares the bytes. A result belongs to the setting under which it reproduces."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* exactly which experiments are affected, and whether any decision rests on bad numbers."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Setting A",
+                "PYTHONNOUSERSITE=1, user folder off"
+              ],
+              [
+                "Setting B",
+                "user folder on"
+              ],
+              [
+                "Test",
+                "re-run into a copy; the guard raises on any differing byte"
+              ],
+              [
+                "Verdict",
+                "a result belongs to the setting under which it reproduces"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "A pip --user install on Aug 2 at 19:03 put MuJoCo 3.11.0 in the user folder, where it replaced the pinned 3.9.0. Everything simulated until the next afternoon used it. The project is now pinned to 3.9.0 in code.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Each result reproduces under exactly one setting, and the split lines up with one install:"
+          },
+          {
+            "kind": "table",
+            "head": [
+              "Result",
+              "Created",
+              "On 3.9.0 (user folder off)",
+              "On 3.11.0 (user folder on)"
+            ],
+            "rows": [
+              [
+                "preflight fixed_pick_place_v3",
+                "Aug 1 20:34",
+                "yes, bit for bit",
+                "no"
+              ],
+              [
+                "clone evaluation e67ba4433d3aa98c",
+                "Aug 2 19:16",
+                "no",
+                "yes, bit for bit"
+              ],
+              [
+                "saturation gate 1a78ec8affead704 + its 5 evaluations",
+                "Aug 3 02:23 to 11:59",
+                "no",
+                "yes, bit for bit"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "I standardized on MuJoCo 3.9.0 and enforced the pin twice: a conda activation hook turns the user folder off, and the simulator command line refuses to run on any other MuJoCo version. The affected results went into quarantine. Experiment 10, the broader test of the promoted policy, had started under 3.11; its partial outputs were quarantined and it was relaunched from scratch."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Cause",
+                "pip --user install, Aug 2 19:03, put MuJoCo 3.11.0 in ~/.local"
+              ],
+              [
+                "Affected window",
+                "everything simulated between Aug 2 19:03 and Aug 3 13:41"
+              ],
+              [
+                "Affected folders",
+                "34, moved to artifacts/so_arm101_v2/quarantine_mujoco_3_11_0/"
+              ],
+              [
+                "Training",
+                "not affected: torch was 2.7.1 either way"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Why · user folder wins",
+        "gist": "**Python checks the user folder before the project's environment.** So a package installed with pip --user beats the version the environment pins.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Python checks the user folder before the project's environment.** It looks for packages in `~/.local` before the project's own conda environment. So a package installed with `pip --user` wins over the version the environment pins, with no warning. That's how one install quietly replaced the simulator for every run that followed."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Why · a tiny difference grows",
+        "gist": "**The two versions differ in the last decimal place on the first action.** Once the jaw touches the cube, that grows into a visibly different run.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The two versions differ in the last decimal place on the first action.** Like two calculators that round slightly differently. Once the jaw touches the cube, the difference grows into a visibly different run. None of my checks could see it, because they hashed the inputs and outputs, not the simulator."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "After contact the gap grows to about 2e-2 relative in the joint positions."
+          }
+        ]
+      },
+      {
+        "name": "Why · the promotion stands",
+        "gist": "**The first promotion survives.** Re-run on 3.9.0 with its data re-captured, the saturation gate gives the same winner and a byte-identical checkpoint.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The first promotion survives.** The gate that promoted the first policy ran under 3.11 while consuming a 3.9-era preflight that was checked by hash only, so its evidence chain mixed two simulators. I pinned 3.9.0, re-captured the correction data and the recovery set under it, and re-ran the whole gate. Same attribution, same winner, byte-identical checkpoint. The 3.11 gate is kept as history only."
+          },
+          {
+            "kind": "table",
+            "head": [
+              "Saturation gate",
+              "Simulator",
+              "Status",
+              "Promoted checkpoint"
+            ],
+            "rows": [
+              [
+                "1a78ec8affead704",
+                "MuJoCo 3.11.0",
+                "promoted_noise_penalty_only",
+                "models/chunked_h90/2b6195d619ab531b"
+              ],
+              [
+                "46de62c4f6d1b78f",
+                "MuJoCo 3.9.0",
+                "promoted_noise_penalty_only",
+                "byte-identical"
+              ]
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Re-captured under 3.9.0",
+              ""
+            ],
+            "rows": [
+              [
+                "corrections 53ad45590cfb60c0",
+                "4,818 rows, all 11 sites accepted"
+              ],
+              [
+                "recovery d52b460b4ab3a683",
+                "8 rows"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "The sorting is exact, not a tolerance, and nothing was deleted. But only what later work depended on was re-run.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "The comparison is bitwise, not a tolerance: the guard raises on any differing byte.",
+                "ok": true
+              },
+              {
+                "text": "The parallel code itself is neutral: old and new code give identical telemetry under the same MuJoCo.",
+                "ok": true
+              },
+              {
+                "text": "Nothing was deleted. The affected folders were moved unchanged into quarantine, and each still verifies against its own hash.",
+                "ok": true
+              },
+              {
+                "text": "Only what later work depended on was re-run. The research log says the numbers of entries 03 to 07 are still 3.11 numbers.",
+                "ok": false
+              },
+              {
+                "text": "The three policies from experiment 08 that used correction data had been trained on 3.11-era correction data, so they were retrained.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "Pin the simulator version in code, not only in a requirements file, and re-run old results bit for bit now and then.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Pin the simulator version in code, not only in a requirements file, and re-run old results bit for bit now and then. That is the only check that catches a silent swap."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Relaunch the broader evaluation of the promoted policy under the pin.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Relaunch the broader evaluation under the pinned simulator",
+                "why": "It was running under 3.11 when the swap was found. This is experiment 10."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "Found and decided on Aug 3, gate re-run and notes amended on Aug 4. Every stage finished and nothing is left.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                                result   note\nparity check of the parallel code    ok       re-running old results exposed the mismatch\nsort results by simulator            ok       each re-run with and without PYTHONNOUSERSITE=1\npin 3.9.0                            ok       conda hook + version guard in the simulator CLI\nquarantine                           ok       34 folders moved\nre-capture                           ok       corrections (4,818 rows), recovery (8 rows)\nre-run the saturation gate           ok       same status, byte-identical checkpoint"
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Committed in `5b32fd9` (standardize on the pinned MuJoCo 3.9.0), `57431e3` (parallel rollouts) and `a8b3549` (atomic writes); research-log entry 09 in `87667eb`. Quarantine README written; the affected notes carry a 2026-08-04 addendum. The full test suite (180 tests) passes under the pin, per the infrastructure note. Nothing missing."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/research-log/09-mujoco-version.md",
+                "note": "the log entry"
+              },
+              {
+                "path": "notes/parallel-execution-infrastructure.md",
+                "note": "the finding, the reproduction table, the actions taken"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/quarantine_mujoco_3_11_0/README.md",
+                "note": "what is quarantined and why (34 folders)"
+              },
+              {
+                "path": "notes/chunked-promotion-proposal.md",
+                "note": "the 2026-08-04 addendum on re-captures and the gate re-run"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/oracle_distillation/saturation_gates/46de62c4f6d1b78f/report.json",
+                "note": "the gate re-run under 3.9.0"
+              },
+              {
+                "path": "memory: mujoco-user-site-shadow-fork.md",
+                "note": "project memory note with the verified facts"
+              },
+              {
+                "path": "commits 5b32fd9 · 57431e3 · a8b3549",
+                "note": "pin · parallel rollouts · atomic writes"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
 }

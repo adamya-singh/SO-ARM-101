@@ -151,5 +151,268 @@
     "note": "reads the cells into report.json"
    }
   ]
+ },
+ "post": {
+  "title": "58. Does the whole pick-up work on soft servos if only the approach was trained there?",
+  "tldr": "Not run yet. It will tell us whether a skill built on another works wherever the one underneath works. If it does, low skills can be trained on broad cheap data and high skills on narrow expensive data.",
+  "sections": [
+   {
+    "name": "Problem",
+    "gist": "A policy trained on stiff servos does well there and fails on the real arm's soft servos. Whole demonstrations on every servo strength help a lot. I want to know if the approach alone is enough.",
+    "story": [
+     {
+      "kind": "text",
+      "text": "A policy is the network that maps the camera image and joint angles to joint commands. Ours is ACT (Action Chunking Transformer), which copies a scripted teacher. The stiff scene is the stock SO-101 simulation. The soft scene has the real arm's measured servos, whose elbow settles short of its target. A policy trained on stiff servos only does well on the stiff scene and gets nothing on the soft one. Whole demonstrations on every servo strength help a lot on the soft scene."
+     },
+     {
+      "kind": "text",
+      "text": "*How we know:* the floor and ceiling policies below were already trained and scored. What I didn't know was whether the approach alone, trained across servo strengths, is enough to carry the whole pick-up onto soft servos."
+     },
+     {
+      "kind": "figure",
+      "figure": {
+       "type": "bars",
+       "of": 100,
+       "rows": [
+        {
+         "label": "stiff only, replan 30",
+         "value": 0,
+         "note": "87 on stiff",
+         "tone": "grey"
+        },
+        {
+         "label": "stiff only, replan 90",
+         "value": 18,
+         "note": "87 on stiff",
+         "tone": "grey"
+        },
+        {
+         "label": "all strengths, replan 30",
+         "value": 76,
+         "note": "60 on stiff",
+         "tone": "grey",
+         "strong": true
+        },
+        {
+         "label": "all strengths, replan 90",
+         "value": 58,
+         "note": "66 on stiff",
+         "tone": "grey"
+        }
+       ]
+      },
+      "caption": "**Stiff-only training gets nothing on soft servos when it replans every 30 actions; whole demonstrations on every strength get most of them.** Successes of 100 placements on the soft scene, whole demonstrations in every row."
+     }
+    ],
+    "detail": [
+     {
+      "kind": "table",
+      "head": [
+       "Policy",
+       "Replan",
+       "Stiff: A / pickups / successes",
+       "Soft: A / pickups / successes"
+      ],
+      "rows": [
+       [
+        "Floor: whole demonstrations, stiff only",
+        "30",
+        "90 / 87 / 87",
+        "1 / 0 / 0"
+       ],
+       [
+        "Floor: whole demonstrations, stiff only",
+        "90",
+        "91 / 87 / 87",
+        "63 / 20 / 18"
+       ],
+       [
+        "Ceiling: whole demonstrations, all strengths",
+        "30",
+        "72 / 67 / 60",
+        "90 / 82 / 76"
+       ],
+       [
+        "Ceiling: whole demonstrations, all strengths",
+        "90",
+        "72 / 73 / 66",
+        "65 / 63 / 58"
+       ]
+      ]
+     },
+     {
+      "kind": "text",
+      "text": "Replan is how many actions the policy runs before it plans again. An A success means the jaws end the approach within 10 mm of the teacher's closing pose at action 250. The floor and ceiling were trained on 7,200 and 7,143 whole demonstrations."
+     }
+    ]
+   },
+   {
+    "name": "Experiment",
+    "gist": "The test policy gets whole demonstrations on stiff servos plus approach-only demonstrations across all servo strengths. The control gets the same amounts, all stiff. Both are scored on soft servos.",
+    "story": [
+     {
+      "kind": "text",
+      "text": "Split the task in two. Skill A is the approach: the first part of a demonstration, ending just before the jaws close. Skill B is the whole pick, carry and set-down. The test policy gets whole demonstrations from stiff servos only, plus cut-off demonstrations (A only) from a capture where the servo strength is drawn per episode from soft to stiff. The steps a cut-off demonstration does not have are left out of the training loss. The control gets the same amounts with all of it from stiff servos, so the two differ only in where the approach data came from."
+     },
+     {
+      "kind": "text",
+      "text": "*What we hope to learn:* if the test policy picks up on soft servos and the control does not, the whole pick-up inherits where the approach works. If the test policy also fails, the high skill needs its own data on every servo strength."
+     }
+    ],
+    "detail": [
+     {
+      "kind": "table",
+      "head": [
+       "",
+       ""
+      ],
+      "rows": [
+       [
+        "Policy",
+        "ACT, 40,000 training steps"
+       ],
+       [
+        "Test data",
+        "2,400 whole demonstrations on stiff servos + 4,800 approach-only across soft to stiff"
+       ],
+       [
+        "Control data",
+        "the same amounts, all on stiff servos"
+       ],
+       [
+        "Seeds",
+        "202 and 101 for test and control"
+       ],
+       [
+        "Extra run",
+        "every placement there is: 7,200 whole and 7,143 approach-only, seed 202; not in the decision"
+       ],
+       [
+        "Approach (A)",
+        "actions 0 to 249 of a demonstration"
+       ],
+       [
+        "Scoring",
+        "100 placements on both scenes, replanning every 30 and every 90 actions"
+       ],
+       [
+        "Headline",
+        "successes of 100 on the soft scene, replanning every 30"
+       ],
+       [
+        "Also counted",
+        "A successes (jaws within 10 mm of the teacher's closing pose at action 250) and pickups"
+       ]
+      ]
+     },
+     {
+      "kind": "text",
+      "text": "The extra counts check whether success of B equals c times success of A, the relation the note writes down."
+     }
+    ]
+   },
+   {
+    "name": "Predictions",
+    "gist": "I wrote down five predictions and the decision rule before any run. All of them are open.",
+    "story": [
+     {
+      "kind": "predictions",
+      "items": [
+       {
+        "text": "The test policy gets at least 60 A successes of 100 on the soft scene, and the control fewer than 20.",
+        "result": "open"
+       },
+       {
+        "text": "The test policy's pickups on the soft scene land within 15 of c times its A successes there.",
+        "result": "open"
+       },
+       {
+        "text": "Decision rule. Supported if the test policy gets at least 38 successes of 100 on the soft scene and the control fewer than 20. Refuted if the test policy gets fewer than 20.",
+        "result": "open"
+       },
+       {
+        "text": "The test policy keeps at least 70 successes of 100 on the stiff scene.",
+        "result": "open"
+       },
+       {
+        "text": "The run with every placement scores at least as high as the test policy on the soft scene.",
+        "result": "open"
+       }
+      ]
+     }
+    ],
+    "detail": [
+     {
+      "kind": "text",
+      "text": "A partial result is a live outcome: the stiff-only floor at replan 90 already reaches the right place in 63 placements on the soft scene and picks up only 20. The rule and the 10 mm tolerance are written in `notes/inherited-generalization-20261127.md`."
+     }
+    ]
+   },
+   {
+    "name": "Can I trust it?",
+    "gist": "Test and control are matched except for the servos of the approach data, and the rule was written first. It is two seeds in simulation, and the floor and ceiling are not matched to the test.",
+    "story": [
+     {
+      "kind": "checks",
+      "items": [
+       {
+        "text": "Test and control use the same number of placements, the same frames per episode and the same settings. Only the servos of the approach-only data differ.",
+        "ok": true
+       },
+       {
+        "text": "The decision rule and the 10 mm approach tolerance were written in the note before any run.",
+        "ok": true
+       },
+       {
+        "text": "Two seeds per condition, simulation only.",
+        "ok": false
+       },
+       {
+        "text": "The floor and ceiling were trained on 7,200 and 7,143 whole demonstrations and test and control on 2,400, so they bracket the result but are not matched to it.",
+        "ok": false
+       }
+      ]
+     }
+    ],
+    "detail": []
+   },
+   {
+    "name": "How it ran",
+    "gist": "Not started. It is queued behind the pi0.5 run, and a short rehearsal gates every other job.",
+    "story": [
+     {
+      "kind": "listing",
+      "text": "stage                                    result    note\nRehearsal (tsp 12)                       waiting   40 steps on cut-off data, 3 placements on both scenes, report; gates the rest\ntest, seed 202 (tsp 13, 14)              waiting   train, then 100 placements on both scenes at replan 30 and 90\ncontrol, seed 202 (tsp 15, 16)           waiting\ntest, seed 101 (tsp 17, 18)              waiting\ncontrol, seed 101 (tsp 19, 20)           waiting\nevery placement, seed 202 (tsp 21, 22)   waiting   extra run, not in the decision\nReport and analysis (tsp 23, 24)         waiting   report.json, then OpenClaw's write-up (not reviewed until a session checks it)"
+     }
+    ],
+    "detail": [
+     {
+      "kind": "command",
+      "text": "bash simulation_code/queue_inherited_generalization_20261127.sh"
+     },
+     {
+      "kind": "text",
+      "text": "Queued Nov 27 as tsp 12 to 24: rehearsal, 5 trainers each followed by its evaluation, report, analysis."
+     },
+     {
+      "kind": "files",
+      "files": [
+       {
+        "path": "notes/inherited-generalization-20261127.md",
+        "note": "the note with the registered decision rule"
+       },
+       {
+        "path": "simulation_code/queue_inherited_generalization_20261127.sh",
+        "note": "the queue"
+       },
+       {
+        "path": "tools/inherited_generalization_report.py",
+        "note": "reads the cells into report.json"
+       }
+      ]
+     }
+    ]
+   }
+  ]
  }
 }

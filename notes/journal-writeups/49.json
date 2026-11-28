@@ -150,5 +150,291 @@
         "note": "tool switch and result"
       }
     ]
+  },
+  "post": {
+    "title": "49. Do our latest policies really use the camera?",
+    "tldr": "Yes. With a black image both ACT and the CNN drop to zero and reach about 11 cm off, so when a grasp misses, the question is what the policy reads from the image, not whether it reads it.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "A policy could look like it finds the cube while really just reaching for the average spot. A success count cannot tell those apart.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The policy reads a wrist-camera frame, the six joint angles and a clock, and outputs the next 90 joint commands. The cube can be anywhere in a 14 x 10 inch area, so the only honest way to find it is to look. But a policy could also learn an average reach and get lucky. A success count alone cannot tell the difference."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* I last checked this in August (experiment 22), on older policies. The question came back after I read another SO-101 project whose README says its end-to-end CNN \"barely saw the real ball\", with no method given. What I didn't know was whether today's policies still need the camera."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "We have two kinds of policy. ACT is a transformer with 51.6 M parameters (34.2 M at run time). The CNN is a small convolutional network with 2.71 M parameters. Held-out placements are cube positions the policy never trained on."
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "I ran each policy on the same held-out placements twice: once with real images and once with every frame replaced by black.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "This is an ablation: take one input away and see what breaks. I added a black-image switch to the evaluation tool for ACT (the CNN path already had one). Then I ran the same held-out placements with real images and with black ones, for the latest ACT and the latest CNN."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if the score stays up without images, the policy is not reading the cube from the camera, and everything we concluded about perception is wrong. If it collapses, the camera is doing the work."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "ACT",
+                "high-lift ACT (experiment 48), execute 30, servo scene"
+              ],
+              [
+                "CNN",
+                "perturbed-teacher CNN, seed 202, nominal SO-101 scene"
+              ],
+              [
+                "Test",
+                "10 held-out placements x 3 repeats"
+              ],
+              [
+                "Black image",
+                "every frame replaced by zeros"
+              ],
+              [
+                "Lateral median",
+                "sideways distance in mm between jaws and cube just before the jaws close"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "Both policies need the image. Each one goes from 21 of 30 to nothing when it sees only black.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Take the image away and both policies score zero:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 30,
+              "rows": [
+                {
+                  "label": "ACT, real images",
+                  "value": 21,
+                  "note": "servo scene",
+                  "tone": "grey"
+                },
+                {
+                  "label": "ACT, black images",
+                  "value": 0,
+                  "note": "servo scene",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "CNN, real images",
+                  "value": 21,
+                  "note": "nominal scene",
+                  "tone": "grey"
+                },
+                {
+                  "label": "CNN, black images",
+                  "value": 0,
+                  "note": "nominal scene",
+                  "tone": "accent",
+                  "strong": true
+                }
+              ]
+            },
+            "caption": "**Without the camera neither policy succeeds once.** Successes out of 30 held-out rollouts. The two policies ran on different scenes, so compare each with itself."
+          },
+          {
+            "kind": "text",
+            "text": "So the worry that our policies ignore the camera is ruled out in simulation. When a grasp misses, the image is being used, and the open question is what the policy reads from it."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Policy, scene, images",
+              "Successes",
+              "Lateral median",
+              "How it fails"
+            ],
+            "rows": [
+              [
+                "High-lift ACT, execute 30, servo scene, real",
+                "21/30",
+                "",
+                ""
+              ],
+              [
+                "High-lift ACT, execute 30, servo scene, black",
+                "0/30",
+                "113 mm",
+                "all safety invalidation, never descended"
+              ],
+              [
+                "Perturbed-teacher CNN seed 202, nominal scene, real",
+                "21/30",
+                "5.9 mm",
+                "24/30 within tolerance"
+              ],
+              [
+                "Perturbed-teacher CNN seed 202, nominal scene, black",
+                "0/30",
+                "112 mm",
+                "all pickup incomplete"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "The real-image rows are the baseline. The ACT real-image number is the existing evaluation from experiment 48."
+          }
+        ]
+      },
+      {
+        "name": "Why · blind reach",
+        "gist": "**Blind, each policy falls back to an average reach about 11 cm off.** They fail in different ways: ACT never descends, the CNN closes on nothing.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Blind, each policy falls back to an average reach about 11 cm off.** Both get the cube's position from the pixels, and without them they aim at roughly the same wrong spot. Like reaching for a light switch in the dark: you go where it usually is. They fail differently. ACT never descends and trips the safety gate. The CNN descends and closes its jaws on nothing."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Lateral median with black images: ACT 113.09 mm, CNN 112 mm. With real images the CNN is at 5.9 mm. Safety invalidation means the simulator's gate rejected a command and the episode was thrown out. Pickup incomplete means the jaws closed without lifting the cube."
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "Each policy is fairly compared with itself. It does not compare ACT with the CNN, and it says nothing about real camera frames.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "Each policy's real and black runs used the same 30 held-out placements and the same evaluation tool.",
+                "ok": true
+              },
+              {
+                "text": "The ACT real-image score of 21 of 30 is an existing evaluation from experiment 48, not a fresh run.",
+                "ok": false
+              },
+              {
+                "text": "The two policies ran on different scenes (the high-lift servo scene for ACT, the nominal SO-101 scene for the CNN), so this compares each policy with itself, not ACT with the CNN.",
+                "ok": false
+              },
+              {
+                "text": "It is one checkpoint of each kind, and 30 rollouts are 10 placements run 3 times, in simulation only.",
+                "ok": false
+              },
+              {
+                "text": "It says nothing about reading real camera frames correctly. The real-frame gate and the live runs test that.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "A success count cannot tell you which input a policy relies on. Remove the input and count again.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "A success count cannot tell you which input a policy relies on. Remove the input and count again. Here it rules out a whole class of explanations for the misses."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Compare the CNN and ACT on equal terms, and probe whether the policies keep looking after the first frame.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Is the CNN as good as ACT on equal terms?",
+                "why": "Both use the image and both score 21 of 30 here, but on different scenes and different data. Experiment 50."
+              },
+              {
+                "title": "Do the policies keep looking after the first frame?",
+                "why": "A black image shows the camera is needed. It does not show whether later frames are used. Experiment 52 probes it."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "Both stages finished on Nov 18 with nothing going wrong.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                       result\nACT, black images           ok       high-lift ACT, execute 30, servo scene: 0/30\nCNN, real and black images  ok       perturbed-teacher CNN seed 202, nominal scene: 21/30 and 0/30"
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Committed in `8ef33e8` (the black-image switch for ACT evaluations, and the result). Written up in `notes/pixel-reliance-ablation-20261118.md`. Missing: a research-log entry."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/pixel-reliance-ablation-20261118.md",
+                "note": "the write-up, the table and the parameter counts"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/high_lift_20261112/evals/lift_act_ft_exec30__servo__black_image/result.json",
+                "note": "ACT black: 0/30, lateral median 113.09 mm"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/high_lift_20261112/evals/lift_act_ft_exec30__servo/result.json",
+                "note": "ACT real: 21/30"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/perturbed_so101_20261108/evals/cnn_s202__so101__{normal,black}/result.json",
+                "note": "CNN real 21/30 and black 0/30"
+              },
+              {
+                "path": "~/.claude/projects/-home-win10ubuntu-projects-SO-ARM-101/memory/fair-cnn-20261118.md",
+                "note": "same-day summary of the ablation"
+              },
+              {
+                "path": "commit 8ef33e8",
+                "note": "tool switch and result"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

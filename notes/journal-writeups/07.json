@@ -205,5 +205,395 @@
       }
     ]
   },
-  "log": "**TL;DR:** Predicting 90 actions at a time got the first learned strict grasp\nin the project, and then the arm drove itself into its joint limits.\n\n**Problem.** Four fixes to the step-by-step clone failed (entries 03-06). It\nmakes 450 decisions per episode, and every one adds a little error.\n\n*How we know:* every version failed 0/3, with joint error building from step 1.\nI didn't know if fewer decisions would help.\n\n**Experiment.** Action chunking (the idea behind ACT): read the state once,\noutput the next H commands, and run them all without looking again. I tried\nH = 10, 30 and 90 on the original 450 rows. To pass: 3/3 with zero safety\nviolations.\n\n*What we hope to learn:* H = 1 is the failing clone and H = 450 is just\nreplaying the script, which works. Somewhere in between might pass.\n\n**Outcome.** None passed, but H = 90 got the first learned strict grasp and\nlifted the cube 60.7 mm through every lift milestone. Then it failed on safety:\n150 clipped, 82 limited and 20 unsafe frames per try.\n\n- Chunks help because 5 decisions drift far less than 450. Like navigating by a\n  few landmarks instead of second-guessing every step.\n- Near the end of a blind chunk, the network asks for things it never saw in\n  training: the gripper below its floor from step 281, the wrist to −5.2 rad\n  against a ±3.14 limit. Every training command was safe, and the loss never\n  punishes an impossible one.\n\n*Note:* on the wrong MuJoCo version (entry 09), not re-run; entry 08 was.\n\n**Takeaway:** changing the architecture fixed what four data fixes couldn't.\nAnd a loss on good examples tells you nothing about what the model does outside\nthem."
+  "log": "**TL;DR:** Predicting 90 actions at a time got the first learned strict grasp\nin the project, and then the arm drove itself into its joint limits.\n\n**Problem.** Four fixes to the step-by-step clone failed (entries 03-06). It\nmakes 450 decisions per episode, and every one adds a little error.\n\n*How we know:* every version failed 0/3, with joint error building from step 1.\nI didn't know if fewer decisions would help.\n\n**Experiment.** Action chunking (the idea behind ACT): read the state once,\noutput the next H commands, and run them all without looking again. I tried\nH = 10, 30 and 90 on the original 450 rows. To pass: 3/3 with zero safety\nviolations.\n\n*What we hope to learn:* H = 1 is the failing clone and H = 450 is just\nreplaying the script, which works. Somewhere in between might pass.\n\n**Outcome.** None passed, but H = 90 got the first learned strict grasp and\nlifted the cube 60.7 mm through every lift milestone. Then it failed on safety:\n150 clipped, 82 limited and 20 unsafe frames per try.\n\n- Chunks help because 5 decisions drift far less than 450. Like navigating by a\n  few landmarks instead of second-guessing every step.\n- Near the end of a blind chunk, the network asks for things it never saw in\n  training: the gripper below its floor from step 281, the wrist to −5.2 rad\n  against a ±3.14 limit. Every training command was safe, and the loss never\n  punishes an impossible one.\n\n*Note:* on the wrong MuJoCo version (entry 09), not re-run; entry 08 was.\n\n**Takeaway:** changing the architecture fixed what four data fixes couldn't.\nAnd a loss on good examples tells you nothing about what the model does outside\nthem.",
+  "post": {
+    "title": "7. Does the clone work if it decides less often, predicting a chunk of commands at once?",
+    "tldr": "None of the chunk sizes passed, but the 90-command version made the first learned strict grasp in the project and lifted the cube through every lift milestone. Then it drove the arm into its joint limits, which became the next problem to fix.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "The step-by-step clone makes a decision every step, every decision adds a little error, and the errors compound until it fails.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The clone is a small network trained to copy the teacher, a hand-written script that reads exact simulator state (the notes call it the oracle) and solves the task in 450 steps. The clone looks at the state every step and decides again. Each decision adds a small error, the arm drifts into states the recording never showed, and the errors compound. Four fixes to it had already failed (entries 03 to 06)."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* every version failed all three tries, with joint error building from step 1. What I didn't know was whether fewer decisions would help."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "A policy is the network that drives the arm: it reads the state and outputs joint commands. Replaying the teacher's 450 commands blind works, because nothing feeds back."
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "Action chunking: read the state once, output the next H commands and run them all without looking again. I tried three chunk sizes on the original recording, plus one side check on the correction-trained clone.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Action chunking is the idea behind ACT: the network reads the state once, outputs the next H commands (a chunk), and the arm runs all of them without looking again. H is the chunk horizon. I trained the same small network once per horizon on the same recording, and ran each from the normal start. The plan was to stop at the first one that passed. Side check: I also ran the earlier clone trained on correction data (extra rows showing how to get back on track), which had been blocked by an offline test, once in closed loop."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* one decision per step is the failing clone, and one chunk for the whole episode is just replaying the script, which works. Somewhere in between might pass. The side check decides whether correction data may go into a later chunked run."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Network",
+                "two hidden layers, width 256"
+              ],
+              [
+                "Training",
+                "30,000 steps, seed 101, same optimizer for every horizon"
+              ],
+              [
+                "Data",
+                "the same 450 rows"
+              ],
+              [
+                "Horizons",
+                "H = 10, 30 and 90 (H = 90 is about 5 decisions per episode)"
+              ],
+              [
+                "Tries",
+                "3 from the normal start, in simulation"
+              ],
+              [
+                "Pass",
+                "3 of 3 with zero safety frames"
+              ],
+              [
+                "Side check rule",
+                "behaviour moved if it reaches a milestone the plain clone never reached, or lifts at least 0.005 m more"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Safety frames are steps where a command tripped a guard. Clipped: outside the safe joint range, cut back. Limited: too large a move in one step. Unsafe: an unsafe contact. A strict grasp has both jaw pads on opposite faces of the cube, as checked by the grasp detector. Offline MSE (training error against the recording) is recorded but decides nothing."
+          }
+        ]
+      },
+      {
+        "name": "Predictions",
+        "gist": "I wrote down one bar before the run, and no horizon cleared it.",
+        "story": [
+          {
+            "kind": "predictions",
+            "items": [
+              {
+                "text": "Some chunk size passes all three tries with zero safety frames.",
+                "result": "failed"
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Outcome",
+        "gist": "None passed, but the 90-command version grasped the cube and lifted it through every lift milestone. Every failure was a safety invalidation, not a missed task.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "None passed, but the longest chunk got further than anything before it:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "chunk horizon H",
+              "log": true,
+              "bars": [
+                {
+                  "label": "H = 1",
+                  "value": 0.159,
+                  "tone": "grey",
+                  "top": "contact"
+                },
+                {
+                  "label": "H = 10",
+                  "value": 5.4,
+                  "tone": "accent",
+                  "top": "lift 5 mm"
+                },
+                {
+                  "label": "H = 30",
+                  "value": 1.6,
+                  "tone": "accent",
+                  "top": "both jaws"
+                },
+                {
+                  "label": "H = 90",
+                  "value": 60.7,
+                  "tone": "accent",
+                  "top": "strict grasp"
+                }
+              ],
+              "marks": []
+            },
+            "caption": "**H = 90 got the first learned strict grasp and lifted the cube 60.7 mm.** Maximum cube lift in mm, log scale; the word above each bar is the deepest milestone it reached. H = 1 is the step-by-step clone."
+          },
+          {
+            "kind": "text",
+            "text": "Then every version failed on safety. H = 90 grasped and lifted, then saturated during the carry: it asked for commands past the arm's limits. The stopping rule said not to tune inside this run, so the fix became its own proposal (experiment 08)."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Policy",
+              "Offline MSE",
+              "Max cube lift",
+              "Deepest milestone",
+              "Safety frames per try"
+            ],
+            "rows": [
+              [
+                "H = 1 (step-by-step clone)",
+                "",
+                "0.000159 m",
+                "first contact, no lift",
+                "0"
+              ],
+              [
+                "H = 10",
+                "4.02e-7",
+                "5.4 mm",
+                "lift_5mm",
+                "165 clipped / 39 limited / 6 unsafe"
+              ],
+              [
+                "H = 30",
+                "2.13e-6",
+                "1.6 mm",
+                "bilateral_interior_contact",
+                "128 clipped / 71 limited / 0 unsafe"
+              ],
+              [
+                "H = 90",
+                "2.33e-6",
+                "60.7 mm",
+                "strict_grasp_acquired + lift_20mm",
+                "150 clipped / 82 limited / 20 unsafe"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Status `closed_loop_not_resolved`: all three trained, none passed."
+          }
+        ]
+      },
+      {
+        "name": "Why · fewer decisions",
+        "gist": "**Chunks help because a handful of decisions drift far less than one per step.**",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Chunks help because a handful of decisions drift far less than one per step.** With H = 90 the network looks at the world about five times per episode instead of every step. It's like navigating by a few landmarks instead of second-guessing every step. Changing how often the policy decides did what four data fixes could not: a learned policy grasped the cube."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Why · impossible commands",
+        "gist": "**Near the end of a blind chunk, the network asks for commands it never saw.** Every training command was safe, so the copy loss never punished an impossible one.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Near the end of a blind chunk, the network asks for commands it never saw.** The gripper goes below its floor and the wrist is sent far past its bound. Every training command was well inside the limits, so the plain copy loss never punishes an impossible command. It only grades the network on good examples, and says nothing about what it does outside them."
+          },
+          {
+            "kind": "table",
+            "head": [
+              "Where it saturates",
+              "What it asked for"
+            ],
+            "rows": [
+              [
+                "gripper",
+                "below its floor from action 281"
+              ],
+              [
+                "wrist",
+                "-5.2 rad against a -3.14 bound"
+              ]
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "From `notes/saturation-attribution-proposal.md`. The research-log entry states the wrist limit as plus or minus 3.14."
+          }
+        ]
+      },
+      {
+        "name": "Why · correction data",
+        "gist": "**Correction data moved behaviour too, and failed the same way.** The correction-trained clone lifted the cube, with more safety frames, not fewer.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Correction data moved behaviour too, and failed the same way.** The correction-trained step-by-step clone reached three milestones the plain clone never did and lifted the cube over a hundred times higher. But it got worse on safety. So both levers, corrections and chunks, move the task forward, and both fail on saturated commands."
+          },
+          {
+            "kind": "table",
+            "head": [
+              "Policy",
+              "Max cube lift",
+              "New milestones",
+              "Safety frames per try"
+            ],
+            "rows": [
+              [
+                "plain clone",
+                "0.000159 m",
+                "none",
+                "0"
+              ],
+              [
+                "correction-trained clone",
+                "0.01847 m",
+                "cube_supported, lift_5mm, lift_10mm",
+                "326 clipped / 43 limited / 27 unsafe"
+              ]
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Result: `behavior_moved`, `safety_regressed` (116x the lift). Three rollouts from the normal start."
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "Only the horizon changed, and the bar was written first. But it ran on the wrong MuJoCo version, on one seed and one start, so it is really one sample per horizon.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "All three horizons used the same 450 rows, network size, optimizer and seed. Only H changed.",
+                "ok": true
+              },
+              {
+                "text": "Every rollout was deterministic across its three repeats.",
+                "ok": true
+              },
+              {
+                "text": "The pass bar and the list of horizons were written down before the run.",
+                "ok": true
+              },
+              {
+                "text": "It ran on the wrong MuJoCo version (3.11 instead of the pinned 3.9, see experiment 09) and was not re-run. The report sits in the quarantine folder.",
+                "ok": false
+              },
+              {
+                "text": "One seed, one start position, simulation only, and the policy reads exact simulator state.",
+                "ok": false
+              },
+              {
+                "text": "Three repeats of a deterministic rollout are one sample, not three.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "Changing the architecture fixed what four data fixes couldn't, and a loss on good examples tells you nothing about what the model does outside them.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "A loss on good examples tells you nothing about what the model does outside them. And when data fixes keep failing, try changing the architecture."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Stop the 90-command policy asking for impossible moves.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Stop the 90-command policy asking for impossible moves",
+                "why": "Saturation is the only thing between H = 90 and a pass. This is experiment 08."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "Finished in one day: the correction probe and all three horizons ran. It was on the wrong MuJoCo version and was never re-run.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage              result   note\ncorrection probe   ok       3 rollouts: behavior_moved, safety_regressed\nH = 10             ok       trained and evaluated, failed on safety\nH = 30             ok       trained and evaluated, failed on safety\nH = 90             ok       first strict grasp, then failed on safety"
+          },
+          {
+            "kind": "text",
+            "text": "Every stage ran, but under MuJoCo 3.11 instead of the pinned 3.9.0. The results were quarantined and not re-run; experiment 08 was."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Aug 3, 2026, two experiments in one proposal. Committed in `60b69c0` (the chunked clone lane and its gate); research-log entry 07 in `87667eb`. Missing: a re-run under 3.9.0."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/research-log/07-action-chunks.md",
+                "note": "the log entry"
+              },
+              {
+                "path": "notes/chunked-promotion-proposal.md",
+                "note": "the proposal, both results and the table"
+              },
+              {
+                "path": "notes/saturation-attribution-proposal.md",
+                "note": "where the saturation starts (action 281, wrist -5.2 rad)"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/quarantine_mujoco_3_11_0/oracle_distillation/chunked_gates/591f0686e94d27fd/report.json",
+                "note": "the gate report (quarantined)"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/quarantine_mujoco_3_11_0/README.md",
+                "note": "why the report is in quarantine"
+              },
+              {
+                "path": "commit 60b69c0",
+                "note": "chunked-action clone lane and promotion gate"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
 }

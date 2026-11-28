@@ -314,5 +314,646 @@
         "note": "queue, re-queue, analysis"
       }
     ]
+  },
+  "post": {
+    "title": "46. On the SO-101, does training on the teacher's corrected mistakes raise the score?",
+    "tldr": "Yes for the CNN: it scores higher and aims better. No for ACT, but not because the idea is wrong: its training set had a hole at exactly the moments replanning asks about. So the fix is in the data, not the method.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "Experiment 41 taught the policy to correct its aim, but the old SO-100 gripper did not reward better aim, so successes stayed flat.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The perturbed teacher aims wrong on purpose on its first descent, then recentres above the cube after the second look. The hope is that the policy learns to correct its own aim. In experiment 41 this ran on the SO-100 arm model: aim improved, successes did not. Experiment 43 then showed the SO-101's gripper is more tolerant, and experiment 44 made the SO-101 the base. So this is the same recipe again, on an arm that should reward the better aim."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* on the SO-100, aim improved while successes did not move, and the SO-101 gripper turned out to forgive grasps the SO-100 one rejected. What I didn't know was whether the gain shows up once the gripper stops hiding it."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The perturbed teacher aims up to 15 mm wrong, then recentres 20 mm above the cube after the second look at step 180. Its rows from step 90 to 179 are half-finished and have no correct answer to copy, so the training code drops every chunk that starts on steps 91 to 179 of a perturbed episode."
+          },
+          {
+            "kind": "table",
+            "head": [
+              "Term",
+              "Meaning"
+            ],
+            "rows": [
+              [
+                "Policy",
+                "The network that drives the arm from the wrist camera image and the joint angles"
+              ],
+              [
+                "Teacher",
+                "A scripted program that knows where the cube is and solves the task; the policy learns to copy it"
+              ],
+              [
+                "Chunk",
+                "The next 90 joint commands, output at once"
+              ],
+              [
+                "Execute 90 / execute 30",
+                "Run the whole chunk before looking again / look again after 30 commands and replace the rest"
+              ],
+              [
+                "CNN",
+                "A small image network trained from scratch, always execute 90"
+              ],
+              [
+                "ACT",
+                "A transformer policy, fine-tuned"
+              ],
+              [
+                "PPO",
+                "A reinforcement-learning method, run on top of the ACT fine-tune"
+              ],
+              [
+                "Held-out",
+                "10 cube placements the policy never trained on, 3 tries each, so scores are out of 30"
+              ],
+              [
+                "Chunk start",
+                "The step at which a chunk begins; frames are stored every 30 steps, so 0, 30, 60, 90, 120, 150, 180 ..."
+              ],
+              [
+                "Lateral rms",
+                "Sideways jaw-to-cube error, rms, at step 179 (before the second look) and step 250 (before the jaws close)"
+              ],
+              [
+                "Not descended",
+                "Rollouts that never go down for the cube"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "I captured perturbed demos on the SO-101, trained three CNN seeds and one ACT on them, and compared with a three-seed clean baseline.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "I captured perturbed demos on the SO-101, trained three CNN seeds on them, and trained three on clean data for the baseline. Then I fine-tuned ACT on the perturbed data only, with no clean episodes mixed in. Everything was scored on the same held-out placements, and I measured the miss before and after the second look."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if the perturbed policies miss by less and succeed more than the baseline, training on corrected mistakes carries forward. If not, the idea does not pay even when the gripper rewards aim."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Arm model",
+                "SO-101 (the base since experiment 44)"
+              ],
+              [
+                "Perturbed capture",
+                "7200 placements"
+              ],
+              [
+                "Feasibility scan",
+                "Recentring at 20 mm: the teacher completes 77 of 80"
+              ],
+              [
+                "CNN",
+                "Seeds 202, 101, 303 on perturbed data; baseline seeds 202 (existing), 101, 303 on the clean 4800-placement capture"
+              ],
+              [
+                "ACT",
+                "Fine-tuned on perturbed data only"
+              ],
+              [
+                "Miss",
+                "tools/correction_report.py"
+              ],
+              [
+                "CNN bar",
+                "Pooled step-250 lateral rms below, and pooled successes above, the baseline pool"
+              ],
+              [
+                "ACT bar",
+                "At least 25 of 30 at both execute 90 and execute 30"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Predictions",
+        "gist": "I wrote down three bars before the run. Both CNN bars held. The ACT bar failed.",
+        "story": [
+          {
+            "kind": "predictions",
+            "items": [
+              {
+                "text": "The CNN, pooled over three seeds, misses by less sideways just before the jaws close than the SO-101 baseline pool.",
+                "result": "held"
+              },
+              {
+                "text": "The CNN, pooled over three seeds, succeeds more often than the SO-101 baseline pool.",
+                "result": "held"
+              },
+              {
+                "text": "ACT scores at least 25 of 30 at both execute 90 and execute 30.",
+                "result": "failed"
+              }
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The bars are written in `simulation_code/queue_perturbed_so101_20261108.sh`. The SO-101 baseline ACT scores 27 and 25."
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "The CNN gains on both bars. The perturbed ACT drops, and at execute 30 it never goes down for the cube at all.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The CNN gains:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 90,
+              "rows": [
+                {
+                  "label": "CNN, SO-101 baseline",
+                  "value": 59,
+                  "note": "3 seeds",
+                  "tone": "grey"
+                },
+                {
+                  "label": "CNN, perturbed teacher",
+                  "value": 74,
+                  "note": "3 seeds",
+                  "tone": "accent",
+                  "strong": true
+                }
+              ]
+            },
+            "caption": "**The perturbed CNN wins more.** Held-out successes pooled over three seeds, out of 90."
+          },
+          {
+            "kind": "text",
+            "text": "ACT does not:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 30,
+              "rows": [
+                {
+                  "label": "ACT baseline, execute 90",
+                  "value": 27,
+                  "note": "",
+                  "tone": "grey"
+                },
+                {
+                  "label": "ACT baseline, execute 30",
+                  "value": 25,
+                  "note": "",
+                  "tone": "grey"
+                },
+                {
+                  "label": "Perturbed ACT, execute 90",
+                  "value": 15,
+                  "note": "",
+                  "tone": "accent"
+                },
+                {
+                  "label": "Perturbed ACT, execute 30",
+                  "value": 0,
+                  "note": "all hover",
+                  "tone": "bad",
+                  "strong": true
+                }
+              ]
+            },
+            "caption": "**The perturbed ACT falls, and collapses when it replans.** Held-out successes out of 30; the bar was at least 25 at both."
+          },
+          {
+            "kind": "text",
+            "text": "Training on corrected mistakes carries forward for the CNN. For ACT the recipe is not refuted: the dataset was missing two moments of the task. The decision was to retrain the perturbed ACT with clean SO-101 episodes mixed in, so those moments exist. It is judged by its held-out loss at those chunk starts, within three times the baseline's, and at least 25 of 30 at both execute 90 and 30."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "CNN, 3 seeds",
+              "Perturbed teacher",
+              "SO-101 baseline"
+            ],
+            "rows": [
+              [
+                "Successes per seed",
+                "21, 24, 29",
+                "15, 21, 23"
+              ],
+              [
+                "Successes pooled, of 90",
+                "74",
+                "59"
+              ],
+              [
+                "Lateral rms, step 179 to 250 (mm)",
+                "9.6 to 6.4",
+                "9.6 to 8.5"
+              ],
+              [
+                "Not descended, of 90",
+                "4",
+                "22"
+              ]
+            ]
+          },
+          {
+            "kind": "table",
+            "head": [
+              "ACT",
+              "Execute 90",
+              "Execute 30",
+              "Not descended at execute 30"
+            ],
+            "rows": [
+              [
+                "SO-101 baseline",
+                "27 of 30",
+                "25 of 30",
+                "2 of 30"
+              ],
+              [
+                "Perturbed data only",
+                "15 of 30",
+                "0 of 30",
+                "30 of 30"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "The clean episodes for the retrain are the 4800-placement capture from experiment 43."
+          }
+        ]
+      },
+      {
+        "name": "Why \u00b7 CNN correction",
+        "gist": "**The second look now actually fixes the CNN's aim.** Both start equally far off, and the perturbed CNN removes much more of the error before the jaws close.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The second look now actually fixes the CNN's aim.** Both CNNs arrive at the second look equally far off. The perturbed one removes much more of that error before the jaws close, and far fewer of its rollouts fail to go down for the cube. Basically it learned what the teacher was showing it: notice you are off, then move over."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "lines",
+              "x": "step",
+              "log": false,
+              "series": [
+                {
+                  "name": "SO-101 baseline CNN",
+                  "tone": "grey",
+                  "points": [
+                    [
+                      179,
+                      9.6
+                    ],
+                    [
+                      250,
+                      8.5
+                    ]
+                  ],
+                  "end": "8.5 mm"
+                },
+                {
+                  "name": "Perturbed CNN",
+                  "tone": "accent",
+                  "points": [
+                    [
+                      179,
+                      9.6
+                    ],
+                    [
+                      250,
+                      6.4
+                    ]
+                  ],
+                  "end": "6.4 mm"
+                }
+              ]
+            },
+            "caption": "**Lateral rms before the second look (step 179) and before the jaws close (step 250), in mm, pooled over three seeds.** The perturbed CNN removes 3.1 mm against the baseline's 1.1 mm. Not descended: 4 of 90 against 22 of 90."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "File: `perturbed_so101_20261108/correction.json`."
+          }
+        ]
+      },
+      {
+        "name": "Why \u00b7 missing chunk starts",
+        "gist": "**The perturbed ACT hovers because its training set has no chunks starting at steps 120 and 150,** and replanning asks for exactly those.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The perturbed ACT hovers because its training set has no chunks starting at steps 120 and 150.** I split the held-out loss by chunk start. It is normal everywhere except those two starts, where it is huge. Every episode is perturbed, so the drop rule removes those starts completely. Replanning every 30 steps asks the model for a chunk exactly there. It is like an exam on the two chapters you skipped. The model descends too slowly and stalls well above the grasp height. The CNN never starts a chunk at those steps, so it never hit the hole."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "lines",
+              "x": "chunk start (step)",
+              "log": true,
+              "series": [
+                {
+                  "name": "Baseline ACT",
+                  "tone": "grey",
+                  "points": [
+                    [
+                      90,
+                      0.00013
+                    ],
+                    [
+                      120,
+                      2.2e-05
+                    ],
+                    [
+                      150,
+                      5.6e-06
+                    ],
+                    [
+                      180,
+                      6.1e-06
+                    ],
+                    [
+                      210,
+                      1.4e-05
+                    ]
+                  ]
+                },
+                {
+                  "name": "Perturbed ACT",
+                  "tone": "accent",
+                  "points": [
+                    [
+                      90,
+                      0.00015
+                    ],
+                    [
+                      120,
+                      0.034
+                    ],
+                    [
+                      150,
+                      0.029
+                    ],
+                    [
+                      180,
+                      0.00017
+                    ],
+                    [
+                      210,
+                      9.2e-05
+                    ]
+                  ]
+                }
+              ],
+              "callouts": [
+                {
+                  "x": 120,
+                  "y": 0.034,
+                  "label": "never in training",
+                  "tone": "accent"
+                }
+              ]
+            },
+            "caption": "**Held-out loss by chunk start, log scale.** At starts 120 and 150 the perturbed ACT is about 1,500 times worse: 33 degrees rms per joint against 0.8. At execute 30 its jaw is at 62 mm at step 250, against 26 mm at execute 90."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Jaw height (mm)",
+              "Step 150",
+              "Step 180"
+            ],
+            "rows": [
+              [
+                "Perturbed ACT, execute 30",
+                "98",
+                "84"
+              ],
+              [
+                "Perturbed ACT, execute 90",
+                "70",
+                "40"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "At execute 30 it stalls about 35 mm above the grasp height. The per-start loss is scored on the clean teacher's held-out placements (`act_per_start.py`); the heights come from `height_profile.py`. File: `analysis_20261109/act_per_start.json`."
+          }
+        ]
+      },
+      {
+        "name": "Why \u00b7 execute 90 drop",
+        "gist": "**Execute 90 never asks for the missing starts, so its drop is a different failure.** Its step-180 chunk barely corrects, and was trained on states farther from the cube than it really reaches.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Execute 90 never asks for the missing starts, so its drop is a different failure.** The failures are a few placements with unsafe contact and one incomplete pickup. The chunk that starts at the second look barely corrects compared with the baseline's. Its training states just before that look sit farther from the cube than the states it actually reaches when it runs on its own. The mismatch is measured; that it causes the failures is not proven."
+          },
+          {
+            "kind": "table",
+            "head": [
+              "",
+              "Value"
+            ],
+            "rows": [
+              [
+                "Step-180 chunk correction, perturbed ACT",
+                "0.7 mm"
+              ],
+              [
+                "Step-180 chunk correction, baseline ACT",
+                "2.6 mm"
+              ],
+              [
+                "Perturbed ACT at step 179: distance from the cube, training states",
+                "55 mm"
+              ],
+              [
+                "Perturbed ACT at step 179: distance from the cube, closed loop",
+                "45 mm"
+              ]
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Failures at execute 90: 3 placements with unsafe contact and 1 incomplete pickup (12 safety and 3 incomplete rollouts). The step-180 chunk also ends 2 mm lower. Script: `teacher_profile.py`."
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "The CNN comparison has three seeds a side on the same placements, and the bars came first. ACT is one seed, and the execute-90 story is a measured mismatch, not a tested cause.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "The CNN has three seeds on each side, the same recipe and the same held-out placements.",
+                "ok": true
+              },
+              {
+                "text": "The bars were written in the queue script before the run.",
+                "ok": true
+              },
+              {
+                "text": "The per-start loss uses the clean SO-101 teacher's held-out placements for both ACT policies.",
+                "ok": true
+              },
+              {
+                "text": "One ACT seed.",
+                "ok": false
+              },
+              {
+                "text": "The ACT run stopped on a CUDA error at step 7500 and resumed from its checkpoint. The notebook treats that as continuity, not a recipe change.",
+                "ok": false
+              },
+              {
+                "text": "Experiment 41's ACT used a different clean mix, with starts 108, 126, 144 and 162 but never 120 or 150. The same hole likely explains its collapse, but that model was not re-scored per start.",
+                "ok": false
+              },
+              {
+                "text": "The explanation of the execute 90 drop is a measured mismatch, not a tested cause.",
+                "ok": false
+              },
+              {
+                "text": "Simulation only.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "When a model fails, check whether the situation it failed in exists in its training data.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "When a model fails, check whether the situation it failed in exists in its training data. One average loss hid the hole. Splitting the loss by where in the task the chunk starts found it in minutes."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Retrain the perturbed ACT with clean episodes mixed in, and re-score experiment 41's ACT per chunk start.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Retrain the perturbed ACT with clean stride-30 episodes mixed in",
+                "why": "One fine-tune, about 2.2 hours. Fills starts 120 and 150."
+              },
+              {
+                "title": "Re-score experiment 41's ACT per chunk start",
+                "why": "To confirm the same hole caused its 0 of 30 on the SO-100."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "It finished, after an out-of-memory kill and a power loss in the capture and a CUDA error mid-way through the ACT fine-tune.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                       result\nfeasibility scan            ok       recentring at 20 mm: teacher completes 77 of 80\ncapture                     trouble  7200 perturbed; out of memory overnight, then power loss; re-queued at 10 workers\nbaseline CNN seeds 101, 303 ok       clean 4800 capture; finished before the power loss, kept\nCNN seeds 202, 101, 303     ok       perturbed data; 21, 24, 29 of 30\nACT fine-tune               trouble  \"CUDA error: unknown error\" at step 7500; resumed and finished\ncorrection report           ok       re-run after the ACT finished; wrote correction.json\nanalysis                    ok       per-start loss, height profile, teacher profile"
+          },
+          {
+            "kind": "text",
+            "text": "Queued Nov 8, re-queued after a power loss, CNNs done Nov 8, analysed Nov 9. The capture ran out of memory overnight and then the machine lost power, so I re-queued it at 10 workers. The ACT fine-tune hit an unknown CUDA error part way through and resumed from its checkpoint. Nothing is left."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Committed in `5ad0529` (queue), `3830b63` (re-queue), `55566c2` (analysis). Analysed in `notes/vision-rung-notebook.md` (2026-11-09) and explained in `notes/next-round-20261108-explained.md`. Missing: a research-log entry."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "simulation_code/queue_perturbed_so101_20261108.sh",
+                "note": "the queue and the bars written before the run"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/perturbed_so101_20261108/correction.json",
+                "note": "lateral rms and not-descended, every policy"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/analysis_20261109/act_per_start.json",
+                "note": "held-out loss per chunk start"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/next_round_20261108/perturbed_scan_so101.json",
+                "note": "77 of 80 admitted at 20 mm"
+              },
+              {
+                "path": "notes/vision-rung-notebook.md",
+                "note": "\"Items 3 and 4 of the next round, analysed (2026-11-09)\": successes, heights, mismatch"
+              },
+              {
+                "path": "notes/next-round-20261108-explained.md",
+                "note": "the intern explainer, measurements 4 and 5"
+              },
+              {
+                "path": "~/.claude/projects/-home-win10ubuntu-projects-SO-ARM-101/memory/next-round-20261108.md",
+                "note": "build, re-queues, CUDA error, per-seed results"
+              },
+              {
+                "path": "~/.claude/projects/-home-win10ubuntu-projects-SO-ARM-101/memory/items-3-4-analysis-20261109.md",
+                "note": "the analysis in short"
+              },
+              {
+                "path": "commits 5ad0529, 3830b63, 55566c2",
+                "note": "queue, re-queue, analysis"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

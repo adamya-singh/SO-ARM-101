@@ -272,5 +272,414 @@
         "note": "mismatch recorded · measured map"
       }
     ]
+  },
+  "post": {
+    "title": "20. Does a joint angle in the sim mean the same angle on the real arm?",
+    "tldr": "No. The June joint map had the wrist roll a quarter turn off and other joints off by up to 30 degrees, so every August pose was wrong for the real arm. My first measurement made it look worse than it was, because I held the reference pose by hand.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "In the live viewer the sim gripper was visibly rotated against the real one. The joint map that converts motor counts into sim angles had been assumed in June and never measured.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The real arm's motors report positions in encoder counts, 4096 per full turn. The sim uses the model's joint angles. The joint map converts one into the other: for each joint a zero (which count means angle 0) and a scale (counts per degree). If it is wrong, a pose commanded in the sim is a different pose on the real arm. The June map just assumed each motor's calibrated range lines up with the model's joint range."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* I could see it. In the live viewer the sim gripper was rotated against the real one, and the wrist roll looked a quarter turn off. That needed a measurement of every joint, not a guess."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The arm has five joints plus the gripper: pan (base rotation), shoulder lift, elbow, wrist flex and wrist roll."
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "With torque off, I read the raw motor encoders in two poses: resting under gravity, and the model's all-zero pose held by hand. Then I retuned the teacher on the corrected arm.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "With torque off (read-only), I recorded the raw encoder counts in two poses: the arm resting under gravity, and the model's all-zero pose (arm straight out, jaws vertical) held by hand. I also turned the wrist roll by hand to pin its direction. From those I built a new map. Then I checked the teacher (the hand-written script whose episodes the policy learns from) could still pass certification, its fixed 15-episode test, on the corrected arm."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* the true zero and scale of every joint, and whether the teacher still works on the real arm's geometry."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Encoder scale",
+                "4096 counts per turn, exact"
+              ],
+              [
+                "Wrist roll direction check",
+                "turned by hand from 2023 to 3089 counts (+93.7 deg)"
+              ],
+              [
+                "New map",
+                "measured_20260907"
+              ],
+              [
+                "Zero counts",
+                "pan 1957, lift 2003, elbow 2114, wrist flex 2031, roll 3113"
+              ],
+              [
+                "Teacher scan",
+                "approach pitch 0 to 15 deg, grasp height offset 0 to 8 mm, five certification positions"
+              ],
+              [
+                "Chosen",
+                "pitch 5 deg, offset 3 mm, the centre of the clean window"
+              ],
+              [
+                "Certification",
+                "15 episodes, all must finish with zero safety frames (steps where a command broke a safety limit)"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "The June map was wrong. Only the wrist roll was really a quarter turn off, but other joints were off by up to 30 degrees. My first reading made it look even worse than it was.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The June map was wrong, joint by joint:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "joint",
+              "log": true,
+              "bars": [
+                {
+                  "label": "wrist roll",
+                  "value": 94,
+                  "tone": "accent",
+                  "top": "about 94"
+                },
+                {
+                  "label": "pan",
+                  "value": 30,
+                  "tone": "accent",
+                  "top": "up to 30"
+                },
+                {
+                  "label": "wrist flex",
+                  "value": 23,
+                  "tone": "accent",
+                  "top": "12 to 23"
+                },
+                {
+                  "label": "elbow",
+                  "value": 14,
+                  "tone": "accent",
+                  "top": "about 14"
+                },
+                {
+                  "label": "shoulder lift",
+                  "value": 2.5,
+                  "tone": "accent",
+                  "top": "about 2.5"
+                }
+              ]
+            },
+            "caption": "**Only the wrist roll was a quarter turn off.** Degrees the June map is off from the final measured map, log scale. Wrist flex is drawn at the top of its range. For pan it is the scale, off at the ends of travel."
+          },
+          {
+            "kind": "text",
+            "text": "Every August result came from the June map, so its sim poses don't match the real arm. The bench work from here uses a measured map. The teacher certified 15/15 on the corrected arm with a near-vertical approach. Redoing the camera comparison (experiment 19) on the corrected arm shrank the size gap, so what remained was the camera model."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Joint",
+              "June map off, first reading (Sep 7)",
+              "June map off, against the final map"
+            ],
+            "rows": [
+              [
+                "wrist roll",
+                "about 90 deg",
+                "about 94 deg"
+              ],
+              [
+                "elbow",
+                "about 90 deg",
+                "about 14 deg"
+              ],
+              [
+                "shoulder lift",
+                "about 90 deg",
+                "about 2.5 deg"
+              ],
+              [
+                "wrist flex",
+                "",
+                "12 to 23 deg"
+              ],
+              [
+                "pan",
+                "",
+                "scale up to 30 deg off at the ends of travel"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "The final map is `measured_20260908b` (Sep 8). The camera size gap fell from 4.1 to 2.6 times on the corrected arm."
+          }
+        ]
+      },
+      {
+        "name": "Why · the hand-held zero",
+        "gist": "**My first reading was partly wrong, because the reference pose was held by hand.** It said three joints were a quarter turn off; only the wrist roll really was.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**My first reading was partly wrong, because the reference pose was held by hand.** It showed joint ranges off by up to 37% and three zeros (shoulder lift, elbow, wrist roll) each about a quarter turn off. I judged the hand-held pose good to roughly 3 degrees. Turns out it had the upper arm raised and the elbow bent, which the next day's checkerboard calibration (experiment 21) showed. The shoulder lift and elbow zeros moved back, and the claim that the August poses were impossible for the real arm was withdrawn. They were wrong for the real arm, mostly in wrist roll, but reachable. Like a map with one street labeled wrong: most routes still work, until you need that street."
+          },
+          {
+            "kind": "table",
+            "head": [
+              "Rest pose in model degrees",
+              "pan",
+              "lift",
+              "elbow",
+              "wrist flex",
+              "roll"
+            ],
+            "rows": [
+              [
+                "June map",
+                "-0.5",
+                "-180.8",
+                "178.4",
+                "41.5",
+                "-1.9"
+              ],
+              [
+                "measured_20260907 (first reading)",
+                "0.1",
+                "-85.3",
+                "92.5",
+                "41.6",
+                "-99.5"
+              ],
+              [
+                "final map, measured_20260908b",
+                "",
+                "-178.6",
+                "173.5",
+                "61.6",
+                ""
+              ]
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Under the final map the real arm rests at shoulder lift -178.6 and elbow 173.5 degrees, close to the June map's -180.8 and 178.4. The sources give no final-map pan or roll rest value. The correction was written into the notes on Sep 30."
+          }
+        ]
+      },
+      {
+        "name": "Why · the new approach",
+        "gist": "**The old near-horizontal approach was not feasible on the Sep 7 map, so the teacher moved to a near-vertical one.** It has a clean window, and I picked its centre.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The old near-horizontal approach was not feasible on the Sep 7 map, so the teacher moved to a near-vertical one.** I scanned approach pitch and grasp height offset on the five certification positions. Steep pitches fail on IK (inverse kinematics, solving for joint angles that reach a target), and large offsets fail outright. I picked the centre of the clean window. It certified 15/15, deterministic, zero safety frames. The feasibility reasoning used the Sep 7 map, and the teacher was certified again under the final map at the same approach."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Pitch",
+              "offset 0",
+              "2 mm",
+              "4 mm",
+              "6 mm",
+              "8 mm"
+            ],
+            "rows": [
+              [
+                "0 deg",
+                "5/5, 755 corner rejections",
+                "5/5 clean",
+                "5/5 clean",
+                "4/5",
+                "0/5"
+              ],
+              [
+                "5 deg (chosen, offset 3 mm)",
+                "4/5",
+                "5/5 clean",
+                "5/5 clean",
+                "5/5, corner rejections",
+                "0/5"
+              ],
+              [
+                "8 to 15 deg",
+                "IK failures",
+                "",
+                "",
+                "",
+                ""
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "The old approach was 78 degrees. Certified with 151 strict-grasp frames per episode on scene f198fce2."
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "The map uses the exact encoder scale and the roll direction was checked by hand. But the Sep 7 reference pose was mis-held, and the pan sign was not yet checked.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "The map uses the exact encoder scale of 4096 counts per turn, not an assumed range.",
+                "ok": true
+              },
+              {
+                "text": "I checked the wrist roll direction by turning the joint by hand (+93.7 degrees).",
+                "ok": true
+              },
+              {
+                "text": "The old map is kept as legacy_affine_v1 so August results stay reproducible, and the measured map is hashed into every bench capture identity.",
+                "ok": true
+              },
+              {
+                "text": "The Sep 7 notes and the Sep 30 correction disagree. This post follows the later one: only the wrist roll is about a quarter turn off, and \"physically unreachable\" is withdrawn.",
+                "ok": false
+              },
+              {
+                "text": "The Sep 7 zero reference was a pose held by hand, and it was mis-held (upper arm raised, elbow bent).",
+                "ok": false
+              },
+              {
+                "text": "The pan sign was carried over from the old map and not yet checked on the arm on this date.",
+                "ok": false
+              },
+              {
+                "text": "The rest-pose table's full row is the first reading. For the final map the sources give only lift -178.6, elbow 173.5 and wrist flex 61.6.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "Measure the mapping between your hardware and your model, and treat your own reference pose as a measurement that can be wrong too.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Measure the mapping between your hardware and your model, and treat your own reference pose as a measurement that can be wrong too."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Two follow-ups: calibrate the lens and check the zeros with a checkerboard, and verify the pan sign on the arm.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "What lens does the real camera have, and are the joint zeros right now?",
+                "why": "The sim still put the square below the frame and 2.6 times too small. That is experiment 21."
+              },
+              {
+                "title": "Is the pan sign right on the real arm?",
+                "why": "It was carried over, not measured. A Sep 9 commit (b34770a) records it confirmed on the arm."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "The measurements and the teacher retune finished on Sep 7. The first reading itself was wrong and was corrected on Sep 8 (the map) and Sep 30 (the notes).",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                             result   note\ntwo encoder recordings            ok       gravity rest and hand-held zero pose, torque off\nnew joint map measured_20260907   ok       zero counts from the recordings\nteacher retuned and certified     ok       5 deg approach, 3 mm offset, 15/15\nfirst reading corrected           trouble  hand-held pose was mis-held; final map Sep 8"
+          },
+          {
+            "kind": "text",
+            "text": "What went wrong was the reference, not the code. I held the arm in the model's zero pose by hand and trusted it to a few degrees, and it had the upper arm raised and the elbow bent. The next day's checkerboard work caught it, and the notes were corrected in place on Sep 30."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Committed in `f75d519` (record the joint-map mismatch) and `02ab0bc` (replace the assumed joint map with one measured from the encoder). Research-log entry 20 exists and carries the correction. Both encoder recordings are saved under `joint_references/`. Nothing is missing."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/research-log/20-joint-map.md",
+                "note": "research-log entry"
+              },
+              {
+                "path": "notes/bench-pick-replace-v1.md",
+                "note": "runbook: 'Joint map' section with the Sep 30 correction; 'Retune under the physical joint ranges'"
+              },
+              {
+                "path": "notes/vision-rung-notebook.md",
+                "note": "September 7 entry, corrected in place"
+              },
+              {
+                "path": "memory/joint-map-measured-20260907.md",
+                "note": "project memory note, with the correction"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/joint_references/2026-09-07T133225_wrist_roll_jaws_horizontal_rest_396aa222.json",
+                "note": "encoder recording at rest (listed, not opened)"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/joint_references/2026-09-07T133609_full_model_zero_reference_hand_held_25d117ec.json",
+                "note": "encoder recording of the hand-held zero pose (listed, not opened)"
+              },
+              {
+                "path": "src/so_arm101_v2/data/resources/physical_joint_map_20260907.json",
+                "note": "the Sep 7 map (listed, not opened)"
+              },
+              {
+                "path": "commits f75d519 · 02ab0bc",
+                "note": "mismatch recorded · measured map"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

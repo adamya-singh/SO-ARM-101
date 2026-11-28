@@ -234,5 +234,413 @@
         "note": "code · result"
       }
     ]
+  },
+  "post": {
+    "title": "32. If every training image is slid a few pixels at random, does the network learn where the cube is?",
+    "tldr": "Yes, mostly. Sliding every training image at random cut memorization about 350x and took closed loop from zero to 9 of 30. One change to the data loader did more than 15 scaling runs.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "The network memorized exact training images instead of learning where the cube is, and a lookup table beat it.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "A policy is the network that drives the arm. Ours watches the wrist camera and outputs the next 90 joint commands at once, a chunk. The chunk that matters starts at step 90: the arm is in a survey pose looking at the whole table, and the network must read where the cube is and plan the descent. The network was memorizing exact images instead of learning that."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* in the scaling ladder (experiment 31), at 1200 placements its held-out loss was 5250x its training loss, it scored 0 of 30 on new placements, and a lookup table beat it. I didn't know if the network could localize the cube at all."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The task is to pick a 20 mm cube off a square target, lift it and put it back, in simulation. We train by imitation: a scripted teacher that knows the cube's exact position solves the task, and the network learns to copy it from images alone. The loss is the mean squared difference between the network's chunk and the teacher's. A placement is one position and angle of the square and cube. Held-out means ten placements the network never trained on. Closed loop means the network drives the simulated arm: ten held-out placements, three tries each, a score out of 30."
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "Random-shift augmentation: each training image is padded and cropped back at a random offset every time it is used, with the same label. Nothing else changed.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Random-shift augmentation, the DrQ trick: every time a training image is used, pad it and crop it back at a random offset, with the same label. Evaluation images are never shifted. I trained the ladder's point with a small shift and a larger one. The ladder's unshifted model is the baseline, re-scored per placement and given the closed-loop rollouts it never had."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if it's memorizing exact pixels, removing that fixed identity forces it to learn where the cube sits, so the gap should collapse. If nothing changes, the network can't localize and I need a different model."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Placements",
+                "1200"
+              ],
+              [
+                "Encoder",
+                "v2"
+              ],
+              [
+                "Training steps",
+                "120k"
+              ],
+              [
+                "Seed",
+                "202"
+              ],
+              [
+                "Shifts",
+                "0 px (baseline), 4 px, 12 px"
+              ],
+              [
+                "Shift method",
+                "pad by s pixels, crop back to 256x256 at a random offset"
+              ],
+              [
+                "Bar to watch",
+                "per-placement held-out loss at step 90, median under 2.5e-4 on all 10 placements"
+              ],
+              [
+                "W&B",
+                "random-shift-92f07142, run id 8okj7i9y"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Predictions",
+        "gist": "The ladder's bar was a median under the success level on all ten placements. Shift 12 met it for the median only.",
+        "story": [
+          {
+            "kind": "predictions",
+            "items": [
+              {
+                "text": "The per-placement held-out loss at step 90 gets its median under 2.5e-4, on all 10 placements (the number to watch from the ladder decision).",
+                "result": "half"
+              }
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Half, because at shift 12 the median reached 2.4e-4 but only five placements are under 2.5e-4, not all ten. None were under it before."
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "The gap between training and held-out loss collapsed, and closed loop went from zero to nine of thirty at both shifts.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The gap collapsed and the policy started picking up cubes:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 30,
+              "rows": [
+                {
+                  "label": "no shift",
+                  "value": 0,
+                  "note": "ladder model",
+                  "tone": "grey"
+                },
+                {
+                  "label": "4 px shift",
+                  "value": 9,
+                  "note": "seed 202",
+                  "tone": "accent"
+                },
+                {
+                  "label": "12 px shift",
+                  "value": 9,
+                  "note": "seed 202",
+                  "tone": "accent",
+                  "strong": true
+                }
+              ]
+            },
+            "caption": "**Random shift took closed loop from zero to 9 of 30.** Successes out of 30 on the ten held-out placements, 1200 placements, 120k steps."
+          },
+          {
+            "kind": "text",
+            "text": "Input augmentation was the lever the ladder said it was. With memorizing mostly blocked, held-out loss follows training loss, so data and steps can matter again. I kept shift 12 and decided to test each one next: more steps and the full 2400 placements. No policy from this run is a candidate for the real arm."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Shift",
+              "Train loss",
+              "Held-out loss",
+              "Ratio",
+              "Per-placement median",
+              "Placements <= 2.5e-4",
+              "Closed loop",
+              "Safety frames"
+            ],
+            "rows": [
+              [
+                "0 px",
+                "8.0e-7",
+                "4.2e-3",
+                "5250x",
+                "1.1e-3",
+                "0/10",
+                "0/30",
+                "525"
+              ],
+              [
+                "4 px",
+                "8.0e-6",
+                "1.3e-3",
+                "168x",
+                "1.3e-3",
+                "1/10",
+                "9/30",
+                "279"
+              ],
+              [
+                "12 px",
+                "4.1e-5",
+                "6.2e-4",
+                "15x",
+                "2.4e-4",
+                "5/10",
+                "9/30",
+                "193"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "A safety frame is a step where the simulated arm breaks a safety limit; fewer is better. Losses are on the step-90 chunk."
+          }
+        ]
+      },
+      {
+        "name": "Why · the gap closes",
+        "gist": "**A memorized lookup needs the same pixels every time, and now it never gets them.** The held-out to training ratio fell about 350x.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**A memorized lookup needs the same pixels every time, and now it never gets them.** Like flashcards that get shuffled and reworded every pass, so the only way through is learning the concept. Training loss went up and held-out loss came down. At the larger shift the mean held-out loss is now about where the lookup table was. The shifted runs were still descending when training stopped."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "random shift",
+              "log": true,
+              "bars": [
+                {
+                  "label": "0 px",
+                  "value": 5250,
+                  "tone": "grey",
+                  "top": "5250x"
+                },
+                {
+                  "label": "4 px",
+                  "value": 168,
+                  "tone": "accent",
+                  "top": "168x"
+                },
+                {
+                  "label": "12 px",
+                  "value": 15,
+                  "tone": "accent",
+                  "top": "15x"
+                }
+              ]
+            },
+            "caption": "**Held-out loss divided by training loss on the step-90 chunk, log scale.** Thousands means memorizing, near 1 means none. At 12 px the mean held-out loss (6.2e-4) is close to the lookup baseline for 1200 placements (6.0e-4)."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "All of the held-out error is still in the step-90 chunk. Later chunks score 1e-7 to 1e-4 at every shift. File: `augmentation_20260912/analysis_later_chunks.txt`."
+          }
+        ]
+      },
+      {
+        "name": "Why · new failures",
+        "gist": "**The failures changed kind.** Collisions and misses became cubes caught by an edge: the descent finds the cube but lands slightly off a centred grasp.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The failures changed kind.** Closed loop is the same at both shifts, so the count alone doesn't say what improved. I sorted the first try at each placement by what happened to the cube. Without the shift the arm collided or missed the cube completely. With it, the arm found the cube but often caught it by an edge, carried it a little way and dropped it at release. The descent found the cube and landed slightly off a centred grasp."
+          },
+          {
+            "kind": "table",
+            "head": [
+              "First try at each placement",
+              "Success",
+              "Collision",
+              "Miss",
+              "Lifted by an edge",
+              "Grasped then lost"
+            ],
+            "rows": [
+              [
+                "0 px",
+                "0",
+                "5",
+                "3",
+                "2",
+                "0"
+              ],
+              [
+                "4 px",
+                "3",
+                "2",
+                "2",
+                "3",
+                "0"
+              ],
+              [
+                "12 px",
+                "3",
+                "1",
+                "2",
+                "3",
+                "1"
+              ]
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "A cube lifted by an edge is carried 20 to 30 mm and dropped at release. File: `augmentation_20260912/analysis_rollouts.txt`."
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "One change only, with the baseline reproduced first. But it is one seed, the count out of 30 is really ten placements, and it is far from the working policy.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "One change only: same capture, encoder, steps, stride and seed as the baseline.",
+                "ok": true
+              },
+              {
+                "text": "Shift 0 leaves every identity and digest unchanged (pinned by a test), and the baseline re-scored at the ladder's value (4.18e-3) before anything else ran.",
+                "ok": true
+              },
+              {
+                "text": "One training seed, and experiment 34 later showed the count out of 30 moves by about 9 between runs of equal loss.",
+                "ok": false
+              },
+              {
+                "text": "Each score out of 30 is ten placements times three tries that end the same way.",
+                "ok": false
+              },
+              {
+                "text": "The notebook first said these policies were within 2 to 4x of the working policy's loss; that was corrected on 2026-09-18, since the working policy is at 2.5e-6, so they are 15x to 400x above it per placement.",
+                "ok": false
+              },
+              {
+                "text": "Simulation only.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "When a model memorizes, make memorizing impossible instead of adding capacity.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "When a model memorizes, make memorizing impossible instead of adding capacity. One change to the data loader did more than 15 scaling runs."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Shift 12 with more steps and with twice the placements. Bigger shifts only if that stalls.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "With memorizing blocked, do more steps or more placements help? (experiment 33)",
+                "why": "The held-out curve was still descending and the ratio was low enough for scale to matter again. Shift 12 with 480k steps, and with 2400 placements."
+              },
+              {
+                "title": "Do shifts of 16 to 24 px help further?",
+                "why": "Recorded as an option only if the first step stalls, since 12 px is already half a cube width. Not run."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "Finished on Sep 12 in one queue job, with nothing going wrong.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage               result\nbaseline re-score   ok   ladder's unshifted model, per placement + 30 rollouts\nshift 4             ok   train, score, 30 rollouts\nshift 12            ok   train, score, 30 rollouts\nanalysis            ok   later chunks and failure taxonomy"
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Sep 12, 2026, one queue job, 1 h 25 min wall. W&B random-shift-92f07142, run id 8okj7i9y. Committed in `6b4d936` (augmentation, per-placement scorer, tool) and `fc52cd0` (result). Notebook entry and research-log entry 32 written. Nothing missing."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/research-log/32-random-shift.md",
+                "note": "the log entry"
+              },
+              {
+                "path": "notes/vision-rung-notebook.md",
+                "note": "entry 'Random-shift augmentation (2026-09-12)': tables, readings, decision"
+              },
+              {
+                "path": "notes/placement-generalisation-explained.md",
+                "note": "intern explanation, section 4"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/augmentation_20260912/",
+                "note": "augmentation.json, analysis_rollouts.txt, analysis_later_chunks.txt (cited by the notebook)"
+              },
+              {
+                "path": "~/.claude/projects/-home-win10ubuntu-projects-SO-ARM-101/memory/augmentation-run-20260912.md",
+                "note": "memory note with the same table"
+              },
+              {
+                "path": "tools/augmentation_run.py",
+                "note": "the tool that ran it"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

@@ -216,5 +216,350 @@
         "note": "memory note with the same-day updates"
       }
     ]
+  },
+  "post": {
+    "title": "1. Can the task even be solved in our simulator?",
+    "tldr": "Not at first. The simulator made the grasp physically impossible, so months of RL had been training on a broken task. After switching to a properly built arm model, a script that cheats passes every try.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "For months, every policy I trained just pinched the cube by a corner and dropped it.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "I spent months training policies (SmolVLA, ACT) to pick up a 25 mm cube in sim, mostly with RL (try, get reward, adjust), and none of them could do it. Every policy just pinched the cube by a corner and dropped it."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* the grasp detector checks for a strict grasp (both jaw pads flat on opposite faces of the cube), and across 12,000-episode runs it never fired once. What we didn't know was whether the learning was broken or the sim was."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Experiment",
+        "gist": "I took learning out of the picture: a script that reads the cube's exact position from the sim tried the pickup.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Take learning out of the picture. I wrote a privileged controller, basically a script that cheats by reading the cube's exact position from the sim, which a real policy cannot do. The project calls this test the preflight, and the rebuild plan made it a gate before any learning."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if the cheating script can do it, the task is fine and the problem is learning. If it can't, no policy ever could have."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Tries",
+                "15 = 5 start scenarios, 3 repeats each"
+              ],
+              [
+                "Cube",
+                "25 mm"
+              ],
+              [
+                "Pass",
+                "strict grasp held through a 1 second hold"
+              ],
+              [
+                "Simulator",
+                "MuJoCo"
+              ],
+              [
+                "Gate",
+                "Phase 4 of the rebuild plan"
+              ],
+              [
+                "Command",
+                "so-arm101-v2-sim preflight"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "The cheating script failed too, because the sim made the grasp impossible. On the MuJoCo Menagerie arm model, after one bug fix, it passes every try.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The cheating script failed too. Turns out the sim itself made the grasp impossible. I switched to the MuJoCo Menagerie arm model, which lots of people already use and has properly built collision shapes, fixed one last controller bug, and the script passed:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 15,
+              "rows": [
+                {
+                  "label": "old model",
+                  "value": 0,
+                  "note": "first preflight",
+                  "tone": "grey"
+                },
+                {
+                  "label": "Menagerie, pickup",
+                  "value": 15,
+                  "note": "after the sign fix",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "Menagerie, pick and place",
+                  "value": 15,
+                  "note": "v3 contract",
+                  "tone": "blue"
+                }
+              ]
+            },
+            "caption": "**The task is solvable on the new model.** Strict pickups out of 15, deterministic, zero safety violations. The pick and place contract ends with the cube placed on a napkin."
+          },
+          {
+            "kind": "text",
+            "text": "So the simulator is proven, and there is now a working expert to copy. The next step is to train a small network to imitate this script (experiment 02)."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Simulator",
+              "Strict pickups",
+              "Notes"
+            ],
+            "rows": [
+              [
+                "old model (first preflight)",
+                "0 of 15",
+                "zero success"
+              ],
+              [
+                "Menagerie model, after the sign fix",
+                "15/15",
+                "environment_proven: true; held at ~29.8 mm"
+              ],
+              [
+                "Menagerie, full pick and place (v3 contract)",
+                "15/15",
+                "deterministic, zero safety violations"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "The Menagerie model is `trs_so_arm100`, vendored into the repo. The first preflight was 15/15 deterministic with zero clipping, and zero successes."
+          }
+        ]
+      },
+      {
+        "name": "Why · convex hull",
+        "gist": "**MuJoCo filled in the gripper's mouth with invisible solid.** It collides meshes using their convex hull, and the jaw is C-shaped.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**MuJoCo filled in the gripper's mouth with invisible solid.** MuJoCo decides when two parts touch using each mesh's convex hull, the shape you get by shrink-wrapping the part. The jaw is C-shaped, so the hull filled in the gripper's mouth with invisible solid right where the cube goes. The jaw-tip markers were off the jaws too. Even the July bank of \"validated\" grasp states gave zero strict-grasp frames when I replayed them."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "What was found",
+              "Measurement"
+            ],
+            "rows": [
+              [
+                "First preflight",
+                "15/15 deterministic, zero clipping, zero success"
+              ],
+              [
+                "Convex hull fills the jaw mouth",
+                "~15 mm phantom penetration at any grasp pose"
+              ],
+              [
+                "Jaw-tip markers are off the jaws",
+                "fixed tip ~15-20 mm off; moving tip 27 mm short"
+              ],
+              [
+                "Jaws are a scissor at cube size",
+                "parallel only at a 1.7-7.4 mm gap; ~26-34 degrees at 25 mm"
+              ],
+              [
+                "July bank of 64 \"validated\" grasp states",
+                "zero strict-grasp frames when replayed"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "There is no baseline row: this is a list of measurements. File: `notes/privileged-controller-preflight-findings.md`."
+          }
+        ]
+      },
+      {
+        "name": "Why · scissor jaws",
+        "gist": "**The jaws only close parallel at a tiny gap.** At cube size they make a wedge that squeezes the cube out.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The jaws only close parallel at a tiny gap.** At the cube's width they form a wedge instead, and the wedge squeezes a rigid cube out like a watermelon seed. That is the corner pinch every earlier experiment saw. It was never a controller bug."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Parallel only at a 1.7-7.4 mm gap; about 26-34 degrees apart at 25 mm."
+          }
+        ]
+      },
+      {
+        "name": "Why · one last bug",
+        "gist": "**On the new model one controller bug was left.** The fixed jaw came down on top of the cube, and I spotted it in the live viewer.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**On the new model one controller bug was left.** I found it by watching the sim: the fixed jaw was coming down on top of the cube instead of beside it. The sign of a clearance shift was inverted. Before the model swap I had also tried hand-made box collision models. Their bevelled pad plates held the cube, but the strict detector still never fired, so I dropped them."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The Menagerie model splits the jaws into convex pieces and puts pad shapes on the fingertips. Its first strict grasp came in a wedge test. File: `notes/menagerie-model-migration.md`."
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "The pass is deterministic and on file. Before and after are not like for like, and it is sim only on a model that differs from the real arm.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "Before and after are not like for like: I rewrote the controller during the day, and the strict detector's corner margin went from 4 mm to 2 mm in the migration (memory note).",
+                "ok": false
+              },
+              {
+                "text": "The run is deterministic: repeats give identical results.",
+                "ok": true
+              },
+              {
+                "text": "The stored report `artifacts/so_arm101_v2/simulation/preflight/fixed_pick_place_v3/evaluation.json` has environment_proven true and 15 rollouts.",
+                "ok": true
+              },
+              {
+                "text": "The log says a \"~30 degree wedge\". The findings note gives about 26 to 34 degrees.",
+                "ok": false
+              },
+              {
+                "text": "Lift height: an earlier memory update says ~31.5 mm, the final tuning and the migration note say ~29.8 mm. I use the later value.",
+                "ok": false
+              },
+              {
+                "text": "Simulation only. The Menagerie model is the SO-ARM100, and its joint map and camera were later found to differ from the real arm (experiments 19 to 21).",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "Before training anything, prove the task is solvable with a script that cheats.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Months of RL results were measuring a physics bug, not learning. Before training anything, prove the task is solvable with a script that cheats. And check the collision model before trusting any grasp result."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Copy the script with a small network, and re-run the old policies on the fixed simulator.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Can a small network copy the script? (experiment 02)",
+                "why": "The task is solvable only by a script that cheats; a learned policy is still needed."
+              },
+              {
+                "title": "Do the old policies work on the fixed simulator?",
+                "why": "Done next: 165 matched rollouts, zero reach, contact and success (see experiment 02)."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "All in one day. The first preflight failed and so did hand-made collision boxes; the Menagerie model passed.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                            result\nfirst preflight                  trouble  deterministic, zero clipping, zero success\ndiagnose collision geometry      ok       hull in the jaw mouth, tip markers, scissor jaws\nhand-made box collision models   trouble  held the cube, detector never fired, superseded\nmigrate to Menagerie model       ok       trs_so_arm100, first strict grasp in a wedge test\nfix clearance-shift sign         ok       fixed jaw was descending onto the cube\npreflight passes                 ok       15/15, environment_proven true\nnapkin place phase               ok       full pick and place (v3) also 15/15"
+          },
+          {
+            "kind": "text",
+            "text": "Nothing broke in the tooling. The two failed stages are the findings themselves: the old model could not hold a strict grasp, and neither could my hand-made box models. All of it happened on Aug 1, 2026."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "command",
+            "text": "so-arm101-v2-sim preflight"
+          },
+          {
+            "kind": "text",
+            "text": "Committed: `546c4ed` (findings), `8878ee1` (Menagerie migration, preflight passes), `a0f737b` (napkin place phase). Research-log entry committed in `b6068f7`. Nothing missing."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/research-log/01-privileged-preflight.md",
+                "note": "the log entry"
+              },
+              {
+                "path": "notes/privileged-controller-preflight-findings.md",
+                "note": "the five root causes and their measurements"
+              },
+              {
+                "path": "notes/menagerie-model-migration.md",
+                "note": "migration record; 15/15, ~29.8 mm"
+              },
+              {
+                "path": "notes/karpathy-style-rebuild-plan.md",
+                "note": "rebuild plan; its Progress status block has the numbers"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/simulation/preflight/fixed_pick_place_v3/evaluation.json",
+                "note": "passing preflight report (15 rollouts, environment_proven)"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/simulation/preflight/fixed_pickup_contract_v1/",
+                "note": "preflight folder for the pickup contract (listed, not opened)"
+              },
+              {
+                "path": "~/.claude/projects/-home-win10ubuntu-projects-SO-ARM-101/memory/sim-grasp-geometrically-impossible.md",
+                "note": "memory note with the same-day updates"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

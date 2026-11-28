@@ -301,5 +301,552 @@
         "note": "curve tooling · results"
       }
     ]
+  },
+  "post": {
+    "title": "33. With memorizing blocked, does training longer or doubling the placements help?",
+    "tldr": "Opposite answers. Longer training brought memorization right back, while more placements kept it away and pushed closed loop to its best score yet. A scaling result only holds in the regime you measured it in.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "The 12 px random shift stopped the memorizing but closed loop stalled. The ladder said steps and data don't help, but it only ever measured memorizers.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "A policy is the network that drives the arm. Ours watches the wrist camera and outputs the next 90 joint commands at once, a chunk. Random shift slides each training image by up to 12 pixels each time it is used, so the network can't memorize exact images (experiment 32). That closed most of the gap between held-out and training loss, but closed loop stalled at 9 of 30. The scaling ladder (experiment 31) had said steps and data don't help."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* every ladder model had held-out loss about 400x to 50,000x its training loss, so the ladder only told us about memorizers. I didn't know what scales once that's fixed."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The task is to pick a 20 mm cube off a square target, lift it and put it back, in simulation. We train by imitation: a scripted teacher that knows the cube's exact position solves the task, and the network learns to copy it from images alone. The loss is the mean squared difference between the network's chunk and the teacher's. A placement is one position and angle of the square and cube. Held-out means ten placements the network never trained on. Closed loop means the network drives the simulated arm: ten held-out placements, three tries each, a score out of 30. The chunk that matters starts at step 90, from the survey pose looking down at the whole table."
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "Two runs, one change each from the shift-12 model: four times the steps, and twice the placements. New this time: held-out loss scored every 5000 steps during training.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Two runs, one change each from the shift-12 model: four times the training steps, and twice the placements. Each has the ladder's unshifted model at the same settings as its baseline. New this time: I scored held-out loss during training, next to the loss on a fixed sample of training rows. A single number at the end can't tell \"never learned\" from \"learned, then memorized\"."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* whichever change lowers held-out loss while keeping it close to training loss is where to spend compute."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Starting point",
+                "1200 placements, 120k steps, shift 12, seed 202"
+              ],
+              [
+                "Run A",
+                "1200 placements, 480k steps, shift 12"
+              ],
+              [
+                "Run B",
+                "2400 placements, 120k steps, shift 12"
+              ],
+              [
+                "Held-out curve",
+                "held-out and a fixed 200-row training sample every 5000 steps"
+              ],
+              [
+                "Run A watcher",
+                "attached at step 95k (run already in flight)"
+              ],
+              [
+                "Bar written before",
+                "median under 2.5e-4, 8 of 10 placements under it, closed loop above 15/30"
+              ],
+              [
+                "W&B",
+                "l5c6y603 (run A; its curve is in kspx4lgi), u883j0tu (run B)"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Predictions",
+        "gist": "The bar written before the runs was not met by either run.",
+        "story": [
+          {
+            "kind": "predictions",
+            "items": [
+              {
+                "text": "Per-placement median under 2.5e-4 with 8 of 10 placements under it, and closed loop above 15/30 (the number to watch, written before the runs).",
+                "result": "failed"
+              }
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The 2400-placement run came closest: median 3.0e-4, 3 of 10 placements under 2.5e-4, and 15/30, which is not above 15."
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "More placements paid and more steps did not. Twice the placements gave the best closed-loop score so far; four times the steps scored zero.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Opposite answers:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 30,
+              "rows": [
+                {
+                  "label": "1200 / 120k, no shift",
+                  "value": 0,
+                  "note": "ladder",
+                  "tone": "grey"
+                },
+                {
+                  "label": "1200 / 120k, shift 12",
+                  "value": 9,
+                  "note": "exp. 32",
+                  "tone": "grey"
+                },
+                {
+                  "label": "1200 / 480k, no shift",
+                  "value": 9,
+                  "note": "ladder",
+                  "tone": "grey"
+                },
+                {
+                  "label": "1200 / 480k, shift 12",
+                  "value": 0,
+                  "note": "more steps",
+                  "tone": "accent"
+                },
+                {
+                  "label": "2400 / 120k, no shift",
+                  "value": 6,
+                  "note": "ladder",
+                  "tone": "grey"
+                },
+                {
+                  "label": "2400 / 120k, shift 12",
+                  "value": 15,
+                  "note": "more placements",
+                  "tone": "accent",
+                  "strong": true
+                }
+              ]
+            },
+            "caption": "**Twice the placements reached 15 of 30, four times the steps fell to zero.** Successes out of 30 on the ten held-out placements, placements / steps. 15 of 30 is five placements won on all three tries. Seed 202 throughout."
+          },
+          {
+            "kind": "text",
+            "text": "With memorizing blocked, unique placements are the axis that pays and steps are not: 120k steps with the cosine schedule (the learning rate decays along a cosine curve) is the budget. The rule from here on: never extend steps unless the held-out curve shows the ratio staying low. Before spending on a 4800-placement capture, I want to measure the noise with two more seeds."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Placements / steps / shift",
+              "Train loss",
+              "Held-out loss",
+              "Ratio",
+              "Per-placement median",
+              "Placements <= 2.5e-4",
+              "Closed loop",
+              "Safety frames"
+            ],
+            "rows": [
+              [
+                "1200 / 120k / 0",
+                "8.0e-7",
+                "4.2e-3",
+                "5250x",
+                "1.1e-3",
+                "0/10",
+                "0/30",
+                "525"
+              ],
+              [
+                "1200 / 120k / 12",
+                "4.1e-5",
+                "6.2e-4",
+                "15x",
+                "2.4e-4",
+                "5/10",
+                "9/30",
+                "193"
+              ],
+              [
+                "1200 / 480k / 0",
+                "3.3e-7",
+                "5.6e-3",
+                "16800x",
+                "1.0e-3",
+                "4/10",
+                "9/30",
+                "279"
+              ],
+              [
+                "1200 / 480k / 12",
+                "1.4e-5",
+                "1.1e-3",
+                "78x",
+                "1.1e-3",
+                "1/10",
+                "0/30",
+                "382"
+              ],
+              [
+                "2400 / 120k / 0",
+                "1.8e-6",
+                "3.2e-3",
+                "1744x",
+                "1.0e-3",
+                "2/10",
+                "6/30",
+                "228"
+              ],
+              [
+                "2400 / 120k / 12",
+                "9.8e-5",
+                "5.7e-4",
+                "6x",
+                "3.0e-4",
+                "3/10",
+                "15/30",
+                "261"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Losses are on the step-90 chunk. The 2400 shift-12 run has the lowest held-out mean of any point so far, and the worst ladder placement fell from 1.8e-2 to 1.8e-4. Its mean and median are within noise of the 1200-placement point, so the ratio and the rollouts carry the data effect, not the loss alone."
+          }
+        ]
+      },
+      {
+        "name": "Why · steps memorize again",
+        "gist": "**With four times the steps, the network memorizes the shifts too.** Held-out loss flattens while training loss keeps falling and the gap grows. More placements keep the two together.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**With four times the steps, the network memorizes the shifts too.** A 12 pixel shift only gives a fixed set of offsets per image, so with enough passes it learns those as well. Like re-reading the same shuffled deck until you know every shuffle. On the long run, held-out loss flattens early and never gets back to the short run's level, while training loss keeps falling. On the 2400-placement run, held-out tracks training from the first checkpoint and is still going down at the end."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "lines",
+              "x": "training steps",
+              "log": true,
+              "series": [
+                {
+                  "name": "1200 placements, held-out",
+                  "tone": "blue",
+                  "points": [
+                    [
+                      95000,
+                      0.0014
+                    ],
+                    [
+                      120000,
+                      0.0014
+                    ],
+                    [
+                      215000,
+                      0.001
+                    ],
+                    [
+                      275000,
+                      0.00089
+                    ],
+                    [
+                      335000,
+                      0.00092
+                    ],
+                    [
+                      480000,
+                      0.0011
+                    ]
+                  ],
+                  "end": "1.1e-3"
+                },
+                {
+                  "name": "1200 placements, training",
+                  "tone": "blue",
+                  "dashed": true,
+                  "points": [
+                    [
+                      95000,
+                      0.00019
+                    ],
+                    [
+                      120000,
+                      0.00018
+                    ],
+                    [
+                      215000,
+                      7.2e-05
+                    ],
+                    [
+                      275000,
+                      4.2e-05
+                    ],
+                    [
+                      335000,
+                      3.1e-05
+                    ],
+                    [
+                      480000,
+                      1.4e-05
+                    ]
+                  ],
+                  "end": "1.4e-5"
+                },
+                {
+                  "name": "2400 placements, held-out",
+                  "tone": "accent",
+                  "points": [
+                    [
+                      25000,
+                      0.00097
+                    ],
+                    [
+                      65000,
+                      0.00073
+                    ],
+                    [
+                      95000,
+                      0.0006
+                    ],
+                    [
+                      120000,
+                      0.00057
+                    ]
+                  ],
+                  "end": "5.7e-4"
+                },
+                {
+                  "name": "2400 placements, training",
+                  "tone": "accent",
+                  "dashed": true,
+                  "points": [
+                    [
+                      25000,
+                      0.0011
+                    ],
+                    [
+                      65000,
+                      0.00025
+                    ],
+                    [
+                      95000,
+                      0.00012
+                    ],
+                    [
+                      120000,
+                      0.0001
+                    ]
+                  ],
+                  "end": "1.0e-4"
+                }
+              ],
+              "marks": [
+                {
+                  "y": 0.00062,
+                  "label": "1200 placements at 120k steps, 6.2e-4"
+                }
+              ]
+            },
+            "caption": "**Held-out against training loss on the step-90 chunk, log scale.** The 480k run's ratio climbs from 7x to 77x; the 2400 run stays between 1x and 5x. The 480k curve starts at step 95k because the watcher was attached then. Its best held-out point is 8.5e-4 at 260k, and the training sample falls 13x."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Step",
+              "1200 placements, 480k: held-out / train / ratio",
+              "2400 placements, 120k: held-out / train / ratio"
+            ],
+            "rows": [
+              [
+                "25k",
+                "",
+                "9.7e-4 / 1.1e-3 / 1x"
+              ],
+              [
+                "65k",
+                "",
+                "7.3e-4 / 2.5e-4 / 3x"
+              ],
+              [
+                "95k",
+                "1.4e-3 / 1.9e-4 / 7x",
+                "6.0e-4 / 1.2e-4 / 5x"
+              ],
+              [
+                "120k",
+                "1.4e-3 / 1.8e-4 / 8x",
+                "5.7e-4 / 1.0e-4 / 5x (end)"
+              ],
+              [
+                "215k",
+                "1.0e-3 / 7.2e-5 / 14x",
+                ""
+              ],
+              [
+                "275k",
+                "8.9e-4 / 4.2e-5 / 21x (best in this table)",
+                ""
+              ],
+              [
+                "335k",
+                "9.2e-4 / 3.1e-5 / 30x",
+                ""
+              ],
+              [
+                "480k",
+                "1.1e-3 / 1.4e-5 / 77x (end)",
+                ""
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "A 12 px shift leaves 625 offsets per image. Held-out loss on the 480k run flattens near 1e-3 from 150k on. Files: `augmentation_shift12_480k_20260912/heldout_watch.log`, `augmentation_shift12_2400_20260912/analysis_followups.txt`."
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "One change per run with matched baselines. But it is one seed, and the best score later turned out to be the top of the seed spread.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "One change per run from the same shift-12 starting recipe, with the same ten held-out placements and the same seed (202).",
+                "ok": true
+              },
+              {
+                "text": "Each run has an unshifted baseline at the same settings.",
+                "ok": true
+              },
+              {
+                "text": "One seed: the 480k model scored 0/30 with about the same per-placement median as the shift-4 model that scored 9/30, so a single count out of 30 moves by about 9 at equal loss.",
+                "ok": false
+              },
+              {
+                "text": "The 15/30 turned out to be the top of the seed spread, since the same recipe later scored 6 and 12 (experiment 34).",
+                "ok": false
+              },
+              {
+                "text": "The end ratio for the 480k run is 78x in the summary table and 77x in the curve table of the same notebook entry, from different training samples.",
+                "ok": false
+              },
+              {
+                "text": "Simulation only.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "A scaling result only holds in the regime you measured it in.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "A scaling result only holds in the regime you measured it in. Fix memorizing, ask the scaling question again, and watch held-out loss during training so you see when it turns."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Measure the seed noise on the 2400-placement recipe, then try 4800 placements if it holds.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Does the 2400-placement, shift-12 recipe score the same with other seeds? (experiment 34)",
+                "why": "Repeat it with seeds 101 and 303, to learn how much of 15 of 30 is chance before ranking recipes by it."
+              },
+              {
+                "title": "Does doubling again, to 4800 placements, keep paying? (experiment 35)",
+                "why": "The next data point if the seeds hold."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "Finished on Sep 12: two training runs plus their baselines, with nothing going wrong.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                                   result\nheld-out curve tooling                  ok   observer every 5000 steps + watcher for runs in flight\n1200 placements, 480k steps, shift 12   ok   train, score, 30 rollouts; watcher from step 95k\n2400 placements, 120k steps, shift 12   ok   train, score, 30 rollouts"
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Sep 12, 2026, two training runs plus their baselines. W&B l5c6y603 (480k-step run; its held-out curve is in run kspx4lgi) and u883j0tu (2400-placement run, curve in the run). Committed in `01977c6` (held-out curve) and `54a5522` (results). Notebook entry and research-log entry 33 written. Nothing missing."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/research-log/33-steps-vs-placements.md",
+                "note": "the log entry"
+              },
+              {
+                "path": "notes/vision-rung-notebook.md",
+                "note": "entry 'Shift-12 follow-ups (2026-09-12)': both tables"
+              },
+              {
+                "path": "notes/placement-generalisation-explained.md",
+                "note": "intern explanation, section 5"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/augmentation_shift12_480k_20260912/",
+                "note": "the 480k run (augmentation.json, heldout_watch.log)"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/augmentation_shift12_2400_20260912/",
+                "note": "the 2400 run (augmentation.json, analysis_followups.txt)"
+              },
+              {
+                "path": "~/.claude/projects/-home-win10ubuntu-projects-SO-ARM-101/memory/augmentation-run-20260912.md",
+                "note": "memory note"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

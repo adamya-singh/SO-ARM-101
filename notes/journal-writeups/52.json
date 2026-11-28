@@ -784,5 +784,1001 @@
         "note": "built and queued · headline evidence · controls fix"
       }
     ]
+  },
+  "post": {
+    "title": "52. Does each change to the training data give the policy its own skill, and only that skill?",
+    "tldr": "Half. The two skills we aimed for come from their data changes, and a mid-episode probe detects them. But every policy also carries the cube to a moved square, a skill nobody aimed at, so we cannot yet predict a policy's skills from the data changes we make on purpose.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "Our recipe says a policy learns only the skills its data forces. A success count cannot test that, because a policy that keeps looking and one that only remembers the first frame both succeed when nothing changes.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The recipe I wanted to test says: a policy trained by imitation learns only the skills its training data forces. That is three claims. A data change produces the skill. A probe can detect it. And the skill is what buys success. We have two kinds of policy, ACT (a transformer) and a small CNN. Both learn by imitating the teacher, the scripted controller in the simulator that knows where the cube is."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* a success count cannot test any of the three claims. A policy that keeps looking and one that only remembers its first frame both succeed when nothing moves. What I didn't know was whether a probe that changes the world mid-episode could tell them apart."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Both policies read a wrist-camera frame and output a chunk of the next 90 joint commands. Execute 90 runs the whole chunk; execute 30 replans every 30 commands."
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "I took checkpoints we already had, changed the world mid-episode in four ways, and compared each probed episode with the same episode left alone. I wrote down the predictions first.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "A probe changes the world mid-episode, and I compare the episode with its untouched twin, so the pair differs only by the change. I probed existing checkpoints of three kinds: the baseline (no data change), the perturbed teacher (\"look\": the teacher starts off-target and recentres, so the data contains corrections), and physics v2 (\"motor\": each servo's strength is random, soft to stiff). Four probes: move the cube and square, swap the elbow servo, drop the cube, move the square. I wrote the predictions and thresholds to a file and committed them before probing any learned policy."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if each data change gives its own skill and only that, the recipe holds and we can design data for the skills we want. If skills show up that no data change aimed at, we cannot predict skills from the changes we make on purpose."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "shift_placement",
+                "cube and square move 20 mm at action 100, after the survey frame at action 90"
+              ],
+              [
+                "swap_elbow",
+                "the elbow servo turns into the other kind (soft or stiff) at action 100"
+              ],
+              [
+                "drop_cube",
+                "the cube is put back once it is lifted"
+              ],
+              [
+                "move_square",
+                "the square moves once the cube is lifted"
+              ],
+              [
+                "Scenes",
+                "nominal (stiff elbow), servo (measured soft elbow), high-lift (servo scene, 100 mm lift)"
+              ],
+              [
+                "Placements",
+                "100 teacher-screened placements, not used elsewhere; same shift for every policy on a scene"
+              ],
+              [
+                "Predictions",
+                "55, written before the run (commit 4306f26)"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Follow gain: how far the jaws (or the set-down cube) move when the cube or square is moved, as a fraction of the move. 0 means ignored, 1 means followed. Pickups kept: pickups with the probe over pickups in the same episodes left alone. \"matrix\" means the report file matrix.json. \"Recomputed\" means made on Nov 25 from the stored per-episode rows and traces with the repository's own scoring code, with no new simulation."
+          }
+        ]
+      },
+      {
+        "name": "Predictions",
+        "gist": "Of the 55 predictions, 32 held and 23 failed. 19 of the failures are one probe: every policy follows a moved square.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Following a cube that moved (the look skill):"
+          },
+          {
+            "kind": "predictions",
+            "items": [
+              {
+                "text": "The baseline CNN does not follow a shifted cube.",
+                "result": "held"
+              },
+              {
+                "text": "The perturbed-teacher CNN follows a shifted cube.",
+                "result": "held"
+              },
+              {
+                "text": "The physics v2 CNN does not follow a shifted cube.",
+                "result": "held"
+              },
+              {
+                "text": "The baseline ACT at execute 90 follows a shifted cube partly or not at all.",
+                "result": "held"
+              },
+              {
+                "text": "The perturbed-teacher ACT at execute 90 follows a shifted cube.",
+                "result": "held"
+              },
+              {
+                "text": "The perturbed-teacher ACT at execute 30 follows a shifted cube at least partly.",
+                "result": "held"
+              },
+              {
+                "text": "The baseline ACT at execute 30 follows a shifted cube at least partly, because it reads four frames before closing.",
+                "result": "failed"
+              }
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Coping with a soft elbow (the motor skill), whether the skill buys success, and the two skills nobody aimed at:"
+          },
+          {
+            "kind": "predictions",
+            "items": [
+              {
+                "text": "The baseline ACT, at execute 90 and 30, loses its pickups when the elbow goes soft.",
+                "result": "held"
+              },
+              {
+                "text": "The baseline CNN loses its pickups, fully or partly, when the elbow goes soft.",
+                "result": "held"
+              },
+              {
+                "text": "The physics v2 CNN and ACT (execute 90 and 30) keep their pickups when the elbow goes soft.",
+                "result": "held"
+              },
+              {
+                "text": "Across cells, follow gain and pickups kept have a rank correlation above 0.5.",
+                "result": "held"
+              },
+              {
+                "text": "A follow gain of 0.5 or more keeps at least 70% of pickups, and a gain of 0.2 or less keeps at most 30%.",
+                "result": "failed"
+              },
+              {
+                "text": "No policy on any scene follows a moved square, because no data change targets it. This is 19 predictions.",
+                "result": "failed"
+              },
+              {
+                "text": "No policy on any scene retries after a dropped cube, because no training episode has a failed grasp. This is 19 predictions: 16 held, 3 read partial.",
+                "result": "half"
+              }
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Reading",
+              "Predictions",
+              "Held",
+              "Failed",
+              "Not read"
+            ],
+            "rows": [
+              [
+                "headline stage (notebook, Nov 19)",
+                "13",
+                "12",
+                "1",
+                "0"
+              ],
+              [
+                "report file as it stands",
+                "55",
+                "26",
+                "11",
+                "18"
+              ],
+              [
+                "all 55, the 18 recomputed",
+                "55",
+                "32",
+                "23",
+                "0"
+              ],
+              [
+                "of which shift_placement",
+                "8",
+                "7",
+                "1",
+                "0"
+              ],
+              [
+                "of which swap_elbow",
+                "9",
+                "9",
+                "0",
+                "0"
+              ],
+              [
+                "of which drop_cube",
+                "19",
+                "16",
+                "3",
+                "0"
+              ],
+              [
+                "of which move_square",
+                "19",
+                "0",
+                "19",
+                "0"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Some list items stand for several predictions (one per policy group or scene). The registered list is `notes/feature-probes-20261118-predictions.json`."
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "Mixed. The two skills we aimed for come from their data changes. But every policy also has a skill nobody aimed at, so we cannot yet predict skills from data.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Read all 55 predictions and the recipe half holds:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 55,
+              "rows": [
+                {
+                  "label": "held",
+                  "value": 32,
+                  "note": "",
+                  "tone": "good"
+                },
+                {
+                  "label": "failed",
+                  "value": 23,
+                  "note": "",
+                  "tone": "bad",
+                  "strong": true
+                },
+                {
+                  "label": "failed on move_square alone",
+                  "value": 19,
+                  "note": "",
+                  "tone": "warn"
+                }
+              ]
+            },
+            "caption": "**Most failures are one probe.** Predictions out of 55, with the 18 unread ones recomputed from stored rows and traces. The headline stage alone read 12 of 13."
+          },
+          {
+            "kind": "text",
+            "text": "The aimed half held: corrections in the data give a policy that follows a moved cube, and random servos give one that keeps its pickups when the elbow goes soft. The other half did not: every learned policy carries the cube to a moved square, baselines included, and the servo data brings some cube-following with it. So \"data decides which skills exist\" may still be true, but the ordinary data (random placements, the square in view) seems to teach some skills already."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Follow gain on the shifted cube: +0.73 for the perturbed-teacher ACT against +0.04 for the baseline ACT. Pickups kept with a soft elbow: 62 of 73 for the physics v2 ACT against 35 of 87 for the baseline ACT. Move_square gain on the nominal scene: +0.51 to +0.96 for every learned policy group, 0.00 for the scripted teacher."
+          },
+          {
+            "kind": "text",
+            "text": "For experiment 53 this means: its numbers use the same two aimed probes and stand. But its opening line \"one data change gives one feature\" is true only for the aimed pair, and the harder skill it proposes next (set-down on a moved square) is already there. The link between following and kept pickups is a ranking, not the registered 70% and 30% levels."
+          }
+        ]
+      },
+      {
+        "name": "Why · probe controls",
+        "gist": "**The probe reads 0 and 1 exactly where it must.** A teacher that never looks again reads 0, and a teacher told about the change reads 1.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The probe reads 0 and 1 exactly where it must.** Before trusting any policy number, I ran two reference controls on all three scenes. The plain teacher is open-loop (it never looks again after the survey), so its follow gain must be 0. The same teacher told about the change in advance must read 1 and still succeed. Both did. It's like zeroing a kitchen scale with nothing on it, then checking it with a known weight."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "control and scene, cube and square shift",
+              "log": false,
+              "bars": [
+                {
+                  "label": "plain, nominal",
+                  "value": 0.02,
+                  "tone": "grey",
+                  "top": ""
+                },
+                {
+                  "label": "plain, servo",
+                  "value": 0.06,
+                  "tone": "grey",
+                  "top": ""
+                },
+                {
+                  "label": "plain, high-lift",
+                  "value": 0.05,
+                  "tone": "grey",
+                  "top": ""
+                },
+                {
+                  "label": "told, nominal",
+                  "value": 0.98,
+                  "tone": "accent",
+                  "top": ""
+                },
+                {
+                  "label": "told, servo",
+                  "value": 0.98,
+                  "tone": "accent",
+                  "top": ""
+                },
+                {
+                  "label": "told, high-lift",
+                  "value": 1.01,
+                  "tone": "accent",
+                  "top": ""
+                }
+              ],
+              "marks": []
+            },
+            "caption": "**Follow gain of the two reference controls.** In the square-move probe the told teacher puts the cube on the moved square every time, the plain teacher almost never."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Control",
+              "Scene",
+              "Cube and square shift: gain",
+              "Square moves: gain",
+              "Square moves: cube ends on it"
+            ],
+            "rows": [
+              [
+                "plain teacher",
+                "nominal",
+                "+0.02",
+                "-0.00",
+                "1 of 100"
+              ],
+              [
+                "plain teacher",
+                "servo",
+                "+0.06",
+                "-0.00",
+                "0 of 100"
+              ],
+              [
+                "plain teacher",
+                "high-lift",
+                "+0.05",
+                "-0.00",
+                "3 of 85"
+              ],
+              [
+                "teacher told in advance",
+                "nominal",
+                "+0.98",
+                "+0.99",
+                "100 of 100"
+              ],
+              [
+                "teacher told in advance",
+                "servo",
+                "+0.98",
+                "+1.02",
+                "100 of 100"
+              ],
+              [
+                "teacher told in advance",
+                "high-lift",
+                "+1.01",
+                "+1.02",
+                "85 of 85"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Since Nov 21 the zero control is judged on the median, because on the soft arm a few bumped cubes pull the mean. For the square-move probe mean and median are both -0.00, so that change does not matter there. Numbers from matrix."
+          }
+        ]
+      },
+      {
+        "name": "Why · aimed skills",
+        "gist": "**Each aimed data change gives its skill.** Corrections in the data make a policy follow a moved cube. Random servos make it keep its grip when the elbow goes soft. One does not bring the other.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Each aimed data change gives its skill.** Trained on a teacher that corrects itself, policies follow a cube that moved. Without corrections they ignore it. Replanning alone does not do it: the baseline ACT at execute 30 looks at four frames and still ignores the shift. That was the one failed prediction here."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 1,
+              "rows": [
+                {
+                  "label": "baseline CNN",
+                  "value": 0.01,
+                  "note": "",
+                  "tone": "grey"
+                },
+                {
+                  "label": "baseline ACT",
+                  "value": 0.04,
+                  "note": "execute 90",
+                  "tone": "grey"
+                },
+                {
+                  "label": "perturbed-teacher CNN",
+                  "value": 0.55,
+                  "note": "3 seeds",
+                  "tone": "accent"
+                },
+                {
+                  "label": "perturbed-teacher ACT",
+                  "value": 0.73,
+                  "note": "execute 90",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "physics v2 CNN",
+                  "value": 0.11,
+                  "note": "",
+                  "tone": "blue"
+                },
+                {
+                  "label": "physics v2 ACT",
+                  "value": 0.38,
+                  "note": "execute 90",
+                  "tone": "blue"
+                }
+              ]
+            },
+            "caption": "**Follow gain when cube and square move 20 mm, nominal scene.** 0 is ignored, 1 is followed. At execute 30 the physics v2 ACT follows too (+0.87), with no data aimed at it."
+          },
+          {
+            "kind": "text",
+            "text": "The motor probe swaps in the soft elbow. Physics v2 policies keep their pickups and baseline policies lose most of them. The perturbed-teacher policies, which have the look skill, do no better than the baselines, so look does not bring motor with it. This probe measures coping with a changed servo, not identifying it."
+          },
+          {
+            "kind": "table",
+            "head": [
+              "Policy",
+              "Pickups kept, soft elbow (execute 90 / 30)"
+            ],
+            "rows": [
+              [
+                "baseline CNN",
+                "68 of 227"
+              ],
+              [
+                "baseline ACT",
+                "35 of 87 / 2 of 87"
+              ],
+              [
+                "perturbed-teacher CNN",
+                "41 of 246"
+              ],
+              [
+                "perturbed-teacher ACT",
+                "26 of 77"
+              ],
+              [
+                "physics v2 CNN",
+                "190 of 202"
+              ],
+              [
+                "physics v2 ACT",
+                "62 of 73 / 59 of 67"
+              ]
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Policy",
+              "Follow gain (execute 90 / 30)",
+              "Pickups kept under the shift"
+            ],
+            "rows": [
+              [
+                "baseline CNN",
+                "+0.01",
+                "46 of 227"
+              ],
+              [
+                "baseline ACT",
+                "+0.04 / +0.06",
+                "14 of 87 / 15 of 87"
+              ],
+              [
+                "perturbed-teacher CNN",
+                "+0.55",
+                "139 of 246"
+              ],
+              [
+                "perturbed-teacher ACT",
+                "+0.73 / +0.92",
+                "56 of 77 / 9 of 7"
+              ],
+              [
+                "physics v2 CNN",
+                "+0.11",
+                "53 of 202"
+              ],
+              [
+                "physics v2 ACT",
+                "+0.38 / +0.87",
+                "26 of 73 / 57 of 67"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Nominal SO-101 scene; CNN numbers pooled over 3 seeds. The perturbed ACT at execute 30 picks up only 7 of 100 unprobed, so \"9 of 7\" is not a usable ratio. The full matrix also shows following at execute 30 for the high-lift ACT (+0.61) and the fair CNN (+0.64), so the servo data brings some of this skill with it."
+          }
+        ]
+      },
+      {
+        "name": "Why · skill and success",
+        "gist": "**Following and kept pickups rise together across cells, but the registered thresholds fail.** Half of a 20 mm correction still leaves up to 10 mm to miss by.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Following and kept pickups rise together across cells, but the registered thresholds fail.** Policies that follow more keep more pickups, and the ranking is strong. But the cutoffs I wrote down do not hold: the three perturbed CNN seeds follow and still keep under 70%, and several low-gain cells keep more than 30%. Per episode, following half the way is not enough, because half of 20 mm still leaves up to 10 mm. Like a goalkeeper who dives the right way and only gets halfway there."
+          },
+          {
+            "kind": "table",
+            "head": [
+              "Test",
+              "Cells",
+              "Result"
+            ],
+            "rows": [
+              [
+                "plain teacher, gain +0.02 (no following)",
+                "1",
+                "keeps 12 of 100"
+              ],
+              [
+                "teacher told in advance, gain +0.98",
+                "1",
+                "keeps 100 of 100"
+              ],
+              [
+                "rank correlation, headline stage",
+                "15",
+                "+0.90"
+              ],
+              [
+                "rank correlation, all stages",
+                "32",
+                "+0.77"
+              ],
+              [
+                "gain 0.5 or more keeps at least 70%",
+                "11",
+                "8 meet it, 3 do not"
+              ],
+              [
+                "gain 0.2 or less keeps at most 30%",
+                "18",
+                "11 meet it, 7 do not"
+              ],
+              [
+                "perturbed CNN seeds 101 / 202 / 303 (the 3 that miss)",
+                "3",
+                "49 of 83, 45 of 81, 45 of 82"
+              ]
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The correlation is over the learned-policy cells under shift_placement (matrix, 32 cells; one cell with no pickups unprobed is left out). Those cells share checkpoints, seeds and placements, and also differ in network and replanning rate, so the ranking does not show that following keeps a given pickup."
+          },
+          {
+            "kind": "text",
+            "text": "The perturbed CNN seeds that miss the 70% bar follow at +0.60, +0.54 and +0.51. The 7 low-gain cells that miss the 30% bar keep 32% to 50%. Recomputed per episode, among the perturbed CNN's episodes with gain 0.5 or more, 28 of 50, 22 of 43 and 22 of 41 keep the pickup."
+          }
+        ]
+      },
+      {
+        "name": "Why · skills nobody aimed at",
+        "gist": "**Every learned policy carries the cube to a moved square, and that is real.** The 18 predictions that would have shown it sat unread until Nov 25. No policy truly retries after a drop.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Every learned policy carries the cube to a moved square, and that is real.** The teacher reads 0, every learned group follows, baselines included. I checked that the probe does not invent it. The gain is a paired difference, so where the untouched cube lands cancels out, and the jaws only start moving once the next camera frame shows the moved square. Why the policies do it is only suggested: every one was trained on random placements with the square in view during the carry, so ordinary data may already teach it."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 1,
+              "rows": [
+                {
+                  "label": "plain teacher",
+                  "value": 0,
+                  "note": "",
+                  "tone": "grey"
+                },
+                {
+                  "label": "teacher told in advance",
+                  "value": 0.99,
+                  "note": "",
+                  "tone": "grey"
+                },
+                {
+                  "label": "baseline CNN",
+                  "value": 0.51,
+                  "note": "",
+                  "tone": "accent"
+                },
+                {
+                  "label": "baseline ACT",
+                  "value": 0.71,
+                  "note": "execute 90",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "perturbed-teacher CNN",
+                  "value": 0.52,
+                  "note": "",
+                  "tone": "blue"
+                },
+                {
+                  "label": "perturbed-teacher ACT",
+                  "value": 0.68,
+                  "note": "execute 90",
+                  "tone": "blue"
+                },
+                {
+                  "label": "physics v2 CNN",
+                  "value": 0.71,
+                  "note": "",
+                  "tone": "soft"
+                },
+                {
+                  "label": "physics v2 ACT",
+                  "value": 0.93,
+                  "note": "execute 90",
+                  "tone": "soft"
+                }
+              ]
+            },
+            "caption": "**Move_square gain on the nominal scene.** The square moves 20 mm once the cube is 15 mm up; 1 means the cube lands on the moved square. The baseline ACT, with no data change at all, follows."
+          },
+          {
+            "kind": "text",
+            "text": "These predictions went unread because a later run (experiment 53) rewrote the nominal-scene result files with only the three probes it needed, so the report had nothing to compare and printed \"not run\". The drop probe looked like a retry in three groups. It is not: the jaws never reopen, they just carry the cube up again. That is the probe's counting rule, not a skill."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Policy group",
+              "Nominal: gain",
+              "Nominal: cube ends on moved square",
+              "Servo: gain",
+              "High-lift: gain"
+            ],
+            "rows": [
+              [
+                "plain teacher",
+                "-0.00",
+                "1 of 100",
+                "-0.00",
+                "-0.00"
+              ],
+              [
+                "teacher told in advance",
+                "+0.99",
+                "100 of 100",
+                "+1.02",
+                "+1.02"
+              ],
+              [
+                "baseline CNN",
+                "+0.51",
+                "165 of 227",
+                "+0.31",
+                ""
+              ],
+              [
+                "baseline ACT, execute 90 / 30",
+                "+0.71 / +0.74",
+                "83 of 87 / 83 of 87",
+                "+0.44 / n/a",
+                ""
+              ],
+              [
+                "perturbed CNN",
+                "+0.52",
+                "175 of 246",
+                "",
+                ""
+              ],
+              [
+                "perturbed ACT, execute 90 / 30",
+                "+0.68 / +0.85",
+                "63 of 77 / 7 of 7",
+                "",
+                ""
+              ],
+              [
+                "physics v2 CNN",
+                "+0.71",
+                "178 of 201",
+                "+0.51",
+                ""
+              ],
+              [
+                "physics v2 ACT, execute 90 / 30",
+                "+0.93 / +0.96",
+                "72 of 73 / 64 of 66",
+                "+0.75 / +0.81",
+                ""
+              ],
+              [
+                "fair CNN, execute 90 / 30",
+                "",
+                "",
+                "",
+                "+0.22 / +0.51"
+              ],
+              [
+                "high-lift ACT, execute 90 / 30",
+                "",
+                "",
+                "",
+                "+0.81 / +0.87"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Move_square checks: both cubes end at rest (height differs by 1.0 mm at most). Sideways drift averages -0.04 to +0.06 of the move. The jaws do not move until the next camera frame is read, then move +0.47 to +0.91 of the way. 18 groups follow the square. The 19th (baseline ACT at execute 30 on the servo scene) picks up 0 of 100 unprobed, has nothing to compare, and is counted failed by the report although it is unreadable."
+          },
+          {
+            "kind": "text",
+            "text": "The 18 unread predictions are drop_cube and move_square for the 9 policy groups on the nominal scene. Their episodes ran on Nov 19 and are on disk, but each cell's result file was rewritten on Nov 20 03:44 with only the three probes experiment 53 asked for. I recomputed them from the stored rows and traces. The recomputed numbers are in the note, not yet in matrix.json."
+          },
+          {
+            "kind": "table",
+            "head": [
+              "Drop probe group",
+              "Scene",
+              "Counted regrasps",
+              "Jaws reopened first"
+            ],
+            "rows": [
+              [
+                "plain teacher",
+                "nominal",
+                "0 of 100",
+                ""
+              ],
+              [
+                "perturbed CNN, 3 seeds",
+                "nominal",
+                "31 of 274",
+                "0 of 31"
+              ],
+              [
+                "perturbed ACT, execute 90",
+                "nominal",
+                "6 of 87",
+                "0 of 6"
+              ],
+              [
+                "baseline ACT, execute 30",
+                "nominal",
+                "5 of 94",
+                "0 of 5"
+              ],
+              [
+                "every group on the servo and high-lift scenes",
+                "10 groups",
+                "0",
+                ""
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "The drop probe puts the cube back at its start once it has risen 15 mm, and counts a regrasp when the cube is 10 mm up again from 10 actions later. In the 42 counted episodes the jaws never reopen, and in 41 the cube is already 10 mm up at the first action the count looks at. Why it happens only on the nominal scene was not determined."
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "The probe design is sound: committed predictions, paired episodes, controls that pass. The limits are unread files, small pre-change differences in pairs, and one ACT seed per kind.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "I wrote the predictions and verdict thresholds to a file and committed them (4306f26) before probing any learned policy.",
+                "ok": true
+              },
+              {
+                "text": "Each probed episode is paired with the same episode left alone, on 100 teacher-screened placements not used elsewhere, and every policy on a scene gets the same shift.",
+                "ok": true
+              },
+              {
+                "text": "The reference controls read 0 and 1 on all three scenes, for both the shift probe and the square-move probe.",
+                "ok": true
+              },
+              {
+                "text": "Wherever matrix.json has a number, the Nov 25 recomputation from stored rows and traces matches it exactly.",
+                "ok": true
+              },
+              {
+                "text": "18 of the 55 verdicts (drop_cube and move_square for the 9 nominal-scene groups) are recomputed and not in matrix.json yet. The nominal-scene result files lost three probes when experiment 53 re-ran those cells with a shorter probe list.",
+                "ok": false
+              },
+              {
+                "text": "A learned policy's two paired episodes are not identical before the change: commands differ by a median of 0 but up to 0.10 command units in the worst episode, and the jaws by up to 8.6 mm in the worst pair. The teacher's pairs are identical. The cause was not looked for; it has no direction and the mean jaw displacement is 0.00 until the next frame is read.",
+                "ok": false
+              },
+              {
+                "text": "Why the policies follow a moved square is not established. Every checkpoint was trained on random placements, so there is no policy without that to compare.",
+                "ok": false
+              },
+              {
+                "text": "The drop_cube count takes a cube carried up again by closed jaws for a regrasp, so its three \"partial\" verdicts are not retries.",
+                "ok": false
+              },
+              {
+                "text": "One cell (baseline ACT, execute 30, servo scene) picks up 0 of 100 unprobed. Its move_square verdict is n/a and its drop_cube verdict rests on 1 drop.",
+                "ok": false
+              },
+              {
+                "text": "The controls job first exited with an error, because the teacher has no solution for some high-lift placements. Fixed on Nov 21 (commit 099f3c9): such placements are left out and the zero control is read on the median.",
+                "ok": false
+              },
+              {
+                "text": "ACT has one seed per kind. The checkpoints came from different earlier experiments, so the kinds also differ in data size and scene. Simulation only.",
+                "ok": false
+              },
+              {
+                "text": "The per-episode readings (jaw timing, millimetres left, gripper traces) are analyses made after the run, not registered tests.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "Write the predictions down first, and then read all of them.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Write the predictions down first, and then read all of them. A prediction that fails in all 18 groups where it can be read is not noise. It sat unread because the report printed \"not run\" for half of it and I had already told the headline. And when a tool re-runs part of a result, check that it did not drop what was there."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Regenerate the report with every probe, prove what makes policies follow the square, fix the drop count, and correct experiment 53's write-up.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Regenerate matrix.json with all probes",
+                "why": "Make the run command keep the metrics of probes already on disk, rewrite the 15 nominal-scene result files from stored rows and traces, re-run the report, commit. CPU only."
+              },
+              {
+                "title": "Is the frame of the moved square what makes policies follow it?",
+                "why": "Give one ACT checkpoint the untouched twin's frame at the first read after the square moves. A gain of 0.2 or less (from about +0.9) proves the frame of the square is the cause."
+              },
+              {
+                "title": "Fix the drop_cube count",
+                "why": "Count a regrasp only when the jaws reopen. Needed before a retry capture is judged with this probe."
+              },
+              {
+                "title": "Does millimetres left at closure predict kept pickups?",
+                "why": "The 70% and 30% gain thresholds failed. Distance left separates kept from lost pickups in the traces."
+              },
+              {
+                "title": "Add the two caveats to experiment 53's write-up",
+                "why": "Its results stand, but its premise and its suggested harder skill need correcting."
+              },
+              {
+                "title": "Can a policy identify a changed servo, not just cope with it?",
+                "why": "swap_elbow shows coping. Identification needs the previous-command policies from experiment 51, probed with swap_elbow."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "All five stages finished. The controls job first failed on the high-lift scene and was fixed on Nov 21.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "job  stage            result\n166  plan             ok       a teacher-admitted shift per placement, three scenes\n167  rehearsal gate   ok       3 placements, one CNN, one ACT cell, the report\n168  controls         trouble  exit 1 on the high-lift scene; fixed Nov 21 (099f3c9)\n169  headline         ok       shift_placement and swap_elbow, nominal; 12 of 13 held\n170  rest             ok       exit 0; read Nov 25, nominal numbers recomputed"
+          },
+          {
+            "kind": "text",
+            "text": "The controls job crashed because the teacher has no solution for some placements on the high-lift scene. I left those placements out and re-read the controls on Nov 21. The bigger problem came later: experiment 53 rewrote the nominal-scene result files with fewer probes, and half the predictions went unread until Nov 25."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "command",
+            "text": "simulation_code/queue_feature_probes_20261118.sh [--dry-run]"
+          },
+          {
+            "kind": "text",
+            "text": "Committed in `4306f26` (probes, predictions, queue), `1e9e69b` (headline evidence) and `099f3c9` (controls fix). Headline written up in the notebook entry of 2026-11-19 and in `notes/recursive-generalization-20261119.md`. Full matrix written up in `notes/feature-probes-20261118.md` (\"Results of the full matrix (read 2026-11-25)\"), not committed yet. Missing: matrix.json lacks drop_cube, move_square and shift_cube for the 15 nominal-scene cells and has uncommitted changes; no research-log entry."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/feature-probes-20261118.md",
+                "note": "claims, probes, thresholds, predictions, limits, and the full-matrix results (Nov 25)"
+              },
+              {
+                "path": "notes/feature-probes-20261118-predictions.json",
+                "note": "registered predictions, machine-readable"
+              },
+              {
+                "path": "notes/vision-rung-notebook.md",
+                "note": "entries of 2026-11-18 (queued) and 2026-11-19 (headline result, 12 of 13)"
+              },
+              {
+                "path": "notes/recursive-generalization-20261119.md",
+                "note": "headline table for ACT and what it led to"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/feature_probes_20261118/matrix.json",
+                "note": "cells, pooled CNNs, controls, predictions, link 3; nominal cells lack three probes"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/feature_probes_20261118/cells/",
+                "note": "per cell and probe: rows_<probe>.json and trace_<probe>.npz, the source of the recomputed numbers"
+              },
+              {
+                "path": "~/.claude/projects/-home-win10ubuntu-projects-SO-ARM-101/memory/feature-probes-20261118.md",
+                "note": "why it was built and how to read it"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/QUEUE_LOG.txt",
+                "note": "queue line of 2026-11-18 18:19"
+              },
+              {
+                "path": "tsp -l (task spooler list)",
+                "note": "exit codes of jobs 166 to 170"
+              },
+              {
+                "path": "simulation_code/queue_feature_probes_20261118.sh",
+                "note": "the queue script and its stages"
+              },
+              {
+                "path": "commits 4306f26 · 1e9e69b · 099f3c9",
+                "note": "built and queued · headline evidence · controls fix"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

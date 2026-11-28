@@ -205,5 +205,337 @@
         "note": "gate optional · episode 13 · docs"
       }
     ]
+  },
+  "post": {
+    "title": "28. Does the first live success repeat, and if not, what is different?",
+    "tldr": "No. The repeat closed beside the cube, and every real grasp landed in about the same spot wherever the cube was. The policy learned a location, not how to find the cube, so it has no tolerance for placement error.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "Episode 10 was a single success. One run proves the chain is possible, not that it is reliable.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Episode 10 was a single success (experiment 27). The policy is the randomized-look checkpoint that made it. In training the cube was only ever inside a small window around one spot."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* one run proves possible, not reliable. What I didn't know was how repeatable it is, and what changes when it fails."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Policy",
+                "randomized-look checkpoint, run ytn3eygr"
+              ],
+              [
+                "Training window",
+                "cube within plus or minus 10 mm of one spot"
+              ],
+              [
+                "Episode",
+                "480 steps at 30 Hz, about 16 seconds"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "I ran the same policy from the start pose a few more times, then computed where the jaws closed in every real run that got that far and compared them with the sim's grasp point.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Run it again from the start pose a few more times (episodes 11 to 13). Then, for every real run that got as far as closing the gripper, compute where the jaw tips were at that moment with forward kinematics (working out the jaw position from the measured joint angles). Compare those points with each other and with where the jaws close in sim."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* how repeatable it is. If the real grasps follow the cube, the policy is looking. If they all land in one spot, it learned a location."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Placement check",
+                "back-projects the cube from the start frame; refuses if too far from the task pose"
+              ],
+              [
+                "Jaw position",
+                "x sideways, y forward, in mm on the table, by forward kinematics"
+              ],
+              [
+                "Runs compared",
+                "episodes 4, 10 and 13 and the simulator"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "No. Episode 13 ran the whole episode cleanly and closed beside the cube. Every real grasp landed near the sim's grasp point while the cube sat beyond it.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "No. The placement check refused episodes 11 and 12, and I found the check itself was unreliable, so I made it advisory. Episode 13 ran all 480 steps with zero holds, in brighter daylight, and closed beside the cube. The jaws closed in about the same place in every real run, success or miss."
+          },
+          {
+            "kind": "text",
+            "text": "The owner's conclusion, adopted: it has no tolerance for placement error because it trained on small offsets. Tuning the bench by hand would never make it reliable. The decision was to randomize placement in training. The arm was parked at the start pose."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Run",
+              "Outcome",
+              "Where the jaws closed (x, y mm)"
+            ],
+            "rows": [
+              [
+                "simulator (baseline)",
+                "success",
+                "(-1, 288)"
+              ],
+              [
+                "episode 10 (baseline)",
+                "success",
+                "(8, 290)"
+              ],
+              [
+                "episode 4 (baseline)",
+                "miss",
+                "(-13, 283)"
+              ],
+              [
+                "episode 13",
+                "miss",
+                "(1, 284)"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Episode 13: 480 actions, zero holds, zero overruns, gripper closed to 0.55 (nothing in the jaws). Arm parked at `physical/reset_pose_20260910c`."
+          }
+        ]
+      },
+      {
+        "name": "Why · a learned spot",
+        "gist": "**The policy goes to roughly where it trained.** All three real descents land close to the sim's grasp point, while the cube sat beyond it, so success hinges on the last few mm.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The policy goes to roughly where it trained.** The three real descents land within about 10 mm of the sim's grasp point. The cube sat about 20 mm beyond the task pose, going by a biased camera reading. So whether a run succeeds hinges on that last 10 mm, not on the policy reading the scene. Like a claw machine that always drops in the same spot."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The policy trained on plus or minus 10 mm, so it goes to roughly where it trained. The cube's position comes from the camera reading, which is biased (see the next section)."
+          }
+        ]
+      },
+      {
+        "name": "Why · camera reading moves",
+        "gist": "**The placement check can't be trusted.** The same cube reads at a different distance depending on the arm's pose, so the camera or joint-map geometry carries a bias.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The placement check can't be trusted.** It refused episodes 11 and 12, although episode 10 had just put the cube back within a few mm of where it grasped it. Reading the same cube from two arm poses gave two different distances. So the camera or the joint map (the conversion from servo readings to joint angles) carries a pose-dependent bias. I made the check optional: it records the reading but no longer refuses."
+          },
+          {
+            "kind": "table",
+            "head": [
+              "Arm pose",
+              "Camera reading of the same cube (forward)"
+            ],
+            "rows": [
+              [
+                "end pose",
+                "300 mm"
+              ],
+              [
+                "start (reset) pose",
+                "325 mm"
+              ]
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "From the start pose the cube read 44 mm beyond the task pose. The flag is `--no-cube-gate`."
+          }
+        ]
+      },
+      {
+        "name": "Why · jaws sit higher",
+        "gist": "**The real jaws close about 15 mm higher than the sim's, every time.** That is a constant joint-map offset, left for the next tranche to measure.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The real jaws close about 15 mm higher than the sim's, every time.** I found it while computing the jaw positions. Because it is the same in every real episode, it is a systematic joint-map offset, not noise. That makes it something you can measure and correct."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              "Jaw height when closing (z)"
+            ],
+            "rows": [
+              [
+                "simulator (baseline)",
+                "35 mm"
+              ],
+              [
+                "every real episode",
+                "50 to 51 mm"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "Same checkpoint, runner and start pose, and the miss was not a runner problem. But it rests on three real runs, mixed lighting and position, and an uncertain cube position.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "Same checkpoint, same runner and same start pose in episodes 4, 10 and 13.",
+                "ok": true
+              },
+              {
+                "text": "Episode 13's failure is not a runner or safety problem: 480 actions, zero holds, zero overruns, and run.json says completed.",
+                "ok": true
+              },
+              {
+                "text": "Only three real runs, so the learned-spot claim rests on three points and the simulator.",
+                "ok": false
+              },
+              {
+                "text": "Episode 13 differed in lighting (brighter daylight) as well as cube position, so the two are not separated.",
+                "ok": false
+              },
+              {
+                "text": "The cube's true position is not known: the camera reading is pose-dependent by about 25 mm, and nobody measured it with a ruler.",
+                "ok": false
+              },
+              {
+                "text": "The jaw positions come from forward kinematics through a joint map that is itself off, with the jaws about 15 mm higher than in sim.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "The spread across repeats tells you what the model actually learned. Here it learned a location, not how to look for the cube.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The spread across repeats tells you what the model actually learned. Here it learned a location, not how to look for the cube."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Randomize placement in training, measure the jaws' height offset, and fix the pose-dependent camera reading.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Can the policy find the cube if placement is randomized in training?",
+                "why": "The policy must read where the cube is instead of going to one spot: square and cube anywhere in a 14 by 10 inch rectangle, at any angle. This became experiment 29."
+              },
+              {
+                "title": "Measure the 15 mm height offset of the real jaws",
+                "why": "It is the same in every real episode, so it is a joint-map error that can be corrected."
+              },
+              {
+                "title": "Fix the pose-dependent camera reading",
+                "why": "The same cube reads 300 mm from one pose and 325 mm from another."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "Finished on Sep 10. Two runs were refused by the placement check and the one full run missed. The arm is parked at the start pose.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                          result  note\nEpisodes 11 and 12             trouble refused by the placement check (cube read 44 mm beyond)\nPlacement check made optional  ok      --no-cube-gate; reading pose-dependent by about 25 mm\nEpisode 13                     trouble 480 actions, zero holds, closed beside the cube\nJaw-position comparison        ok      episodes 4, 10, 13 and the sim by forward kinematics\nArm parked                     ok      at the reset pose (physical/reset_pose_20260910c)"
+          },
+          {
+            "kind": "text",
+            "text": "The two refusals came from a check that turned out to be measuring the arm's pose as much as the cube. The miss in episode 13 was the result itself, not a breakdown: the runner and the safety gate behaved."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Committed in `35ed29b` (--no-cube-gate, attempts 11 and 12), `b4fd2a2` (episode 13), `e5202fe` (docs and conclusion). Written up in the notebook and in research-log entry 28. Nothing missing."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/research-log/28-repeats-miss.md",
+                "note": "the research-log entry"
+              },
+              {
+                "path": "notes/vision-rung-notebook.md",
+                "note": "section 'Episodes 11-13' (2026-09-10)"
+              },
+              {
+                "path": "memory/appearance-randomization-20260910.md",
+                "note": "project memory note: episode 13 and the owner's conclusion"
+              },
+              {
+                "path": "memory/placement-randomization-20260910.md",
+                "note": "project memory note: the owner's direction for the next tranche"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/physical/episode_13_20260910/run.json",
+                "note": "status completed, actions 480"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/physical/episode_11_20260910",
+                "note": "refused attempt (also episode_12_20260910)"
+              },
+              {
+                "path": "commits 35ed29b · b4fd2a2 · e5202fe",
+                "note": "gate optional · episode 13 · docs"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

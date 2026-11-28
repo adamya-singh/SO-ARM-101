@@ -180,5 +180,392 @@
         "note": "attempt 1 · approach fix · attempt 2"
       }
     ]
+  },
+  "post": {
+    "title": "24. Does the policy that scores 30/30 in simulation work on the real arm?",
+    "tldr": "No. The runner and the safety system worked, but the policy's very first move on the real camera image was wrong, because it had only ever seen one look of the scene. A sim score is a hypothesis, and the first real frame is the test.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "Every result so far was in simulation. The lens-matched policy scores perfectly there, and it had never touched the real arm.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Every result so far was in simulation. A policy is the network that drives the arm: it looks at the wrist camera image and the joint angles and outputs the next 90 joint commands at once, a chunk. Ours was trained by imitation, basically copying a scripted teacher that knows where the cube is. The best one, from experiment 23, was trained on a sim scene matched to the real camera lens, and it gets every held-out pose (cube positions it never trained on)."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* a perfect score in sim says nothing about the real arm until you try it. What I didn't know was whether it works at all, and if not, which part breaks: control, timing, safety or vision."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Policy",
+                "experiment 23, W&B run iziftplw, lens-matched scene"
+              ],
+              [
+                "Sim score",
+                "30/30 on held-out poses"
+              ],
+              [
+                "Chunk",
+                "90 joint commands; a new chunk at steps 0, 90, 180, ..."
+              ],
+              [
+                "Episode",
+                "480 steps at 30 Hz, about 16 seconds"
+              ],
+              [
+                "Units",
+                "joint positions in the project's ACT units, the same units the policy outputs"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "I ran the lens-matched policy on the real arm with the new physical runner: drive to the start pose, check everything, then run the policy at 30 Hz with every safety check on.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "I ran the lens-matched policy on the real arm with the new physical runner, the program that runs a policy on hardware. It first drives the arm to the recorded start pose (the reset pose); that phase is the approach. Then it runs the policy at 30 Hz. A safety gate checks every command, and if it refuses one, the arm holds its position for that step (a hold). The shoulder has a safe floor: below it the arm would press into the table."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if it works, great. If not, which part breaks."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Runner",
+                "tools/run_physical_episode.py"
+              ],
+              [
+                "Control rate",
+                "30 Hz"
+              ],
+              [
+                "Abort rule",
+                "15 holds in a row"
+              ],
+              [
+                "Shoulder floor",
+                "-92 units"
+              ],
+              [
+                "Attempt 1",
+                "physical/episode_01_20260909"
+              ],
+              [
+                "Attempt 2",
+                "physical/episode_02_20260909"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "Two attempts, no grasp. The elbow sagged short of the start pose on the first try. On the second, the first chunk on the real image drove the shoulder below its floor and the run aborted.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "No grasp in two attempts. Attempt 1 never got past the approach: the elbow stalled short of the start pose under gravity and the approach timed out. I let the approach overshoot slightly. Attempt 2 reached the start pose and ran at 30 Hz with no timing misses, then aborted on the shoulder floor. In the sim, the same first chunk just holds still."
+          },
+          {
+            "kind": "text",
+            "text": "So the runner, the timing and the safety system all did their job. The blocker is the policy's view of the real scene. I stopped trying this policy on the arm."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "First chunk on",
+              "Shoulder command",
+              "Elbow command",
+              "What the arm does"
+            ],
+            "rows": [
+              [
+                "simulated reset frame (baseline)",
+                "-91.0 to -90.2",
+                "",
+                "holds still"
+              ],
+              [
+                "real reset frame",
+                "-94.5 to -65.8",
+                "69.7 to 96.0",
+                "retracts, shoulder passes the -92 floor"
+              ],
+              [
+                "simulated frame, +25 brightness",
+                "-93 to -76",
+                "",
+                "also breaks"
+              ]
+            ]
+          },
+          {
+            "kind": "table",
+            "head": [
+              "Attempt",
+              "What happened"
+            ],
+            "rows": [
+              [
+                "1",
+                "pan, shoulder, wrist and gripper reached the reset in 4 s; elbow stalled 4 units short; approach timed out"
+              ],
+              [
+                "2",
+                "reset reached in 0.6 s; 72 actions at 33 ms per step, 0 overruns; abort on 15 holds in a row on the shoulder floor"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Why · one look only",
+        "gist": "**The policy is brittle to how the scene looks.** It trained on one exact rendered look, and even a small brightness change on a sim frame breaks it.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The policy is brittle to how the scene looks.** It trained on one exact rendered look: a dark flat background, flat lighting, an exact towel. The real frame is brighter and textured, with a different towel, different cube shading and a mousepad edge. Adding a bit of brightness to a sim frame is enough to break it. Like recognizing a friend only from one photo. Simple edits to the real frame (gray, gain, contrast stretch) did not fix it."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              "Simulated frame",
+              "Real frame"
+            ],
+            "rows": [
+              [
+                "background level",
+                "about 10",
+                "about 30"
+              ],
+              [
+                "background",
+                "flat",
+                "textured, mousepad edge"
+              ],
+              [
+                "lighting",
+                "flat",
+                "real room"
+              ],
+              [
+                "towel",
+                "one exact size",
+                "different size and shape"
+              ],
+              [
+                "cube",
+                "rendered shading",
+                "different shading"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Comparison image: `physical/episode_02_20260909/real_vs_sim_reset_observation.png`. The same network and the same measured start pose were used for both chunks, so the image is the only difference."
+          }
+        ]
+      },
+      {
+        "name": "Why · elbow sag and voltage",
+        "gist": "**The first attempt failed on gravity, not the policy.** The elbow sagged short of the start pose, so the approach now overshoots a little. The low servo voltage turned out to be normal.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The first attempt failed on gravity, not the policy.** The elbow stalled a few units short of the reset under the arm's weight, and the approach timed out waiting for it. The fix lets the approach ramp command slightly past the reset to beat the sag. The servos also read a low supply voltage. I first called that a fault, but it's normal for the stock 5 V adapter under load."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Elbow shortfall",
+                "4 units"
+              ],
+              [
+                "Overshoot allowed",
+                "up to 6 units past the reset"
+              ],
+              [
+                "Servo voltage read",
+                "5.3 to 5.4 V"
+              ],
+              [
+                "Servo spec cited in the first report",
+                "6 to 12 V"
+              ],
+              [
+                "Owner's confirmation",
+                "Sep 10: normal for the stock 5 V adapter under load"
+              ],
+              [
+                "Preflight floor set later",
+                "4.8 V"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "The image is the only difference between the sim and real chunks, and the safety system did its job. But it is two attempts on one frame, diagnosed offline.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "The runner's sim backend reproduces the stored perfect evaluation rollout exactly, so the real run used the same control loop that was scored in sim.",
+                "ok": true
+              },
+              {
+                "text": "The same network and the same measured start pose made both the real-frame and sim-frame chunks, so the image is the only difference.",
+                "ok": true
+              },
+              {
+                "text": "The safety system stopped the bad motion: it held, then aborted, and kept torque on.",
+                "ok": true
+              },
+              {
+                "text": "Two attempts, one policy, one real frame, and the cause was found by editing frames offline, not by a controlled live test.",
+                "ok": false
+              },
+              {
+                "text": "The first report called the 5.4 V supply a fault (servo spec 6 to 12 V); the later source from Sep 10 says it is normal for this arm, and this write-up uses that.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The runner's sim backend rehearsal reproduced the stored rollout of run iziftplw exactly: 427 actions, success."
+          }
+        ]
+      },
+      {
+        "name": "Takeaway",
+        "gist": "A sim score is a hypothesis about the real world, and the first real frame is the test.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "A sim score is a hypothesis about the real world, and the first real frame is the test. The blocker here was the visual gap between the rendered scene and the real one, not control, timing or safety. Check the policy on a recorded real frame before you move the arm. That became a rule: before any motion, the first chunk on a recorded real frame must hold still."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Randomize the scene's look in training, check policies offline on recorded real frames, and read the servo voltage in the preflight.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Randomize the scene's look in training",
+                "why": "The policy saw one look only, and a +25 brightness change broke it. This became experiment 25."
+              },
+              {
+                "title": "Check policies offline on recorded real frames",
+                "why": "The episode 2 frame can now catch this failure without moving the arm."
+              },
+              {
+                "title": "Read the servo voltage in the preflight",
+                "why": "The supply question came up during attempt 1. The floor was later set at 4.8 V for the stock adapter."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "Finished on the evening of Sep 9. Both live attempts stopped early: the first on the elbow sag, the second on the shoulder floor.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                                result  note\nRunner built, rehearsed in sim       ok      reproduces the iziftplw rollout exactly (427 actions, success)\nAttempt 1 (episode_01)               trouble elbow stalled 4 units short of the reset; approach timed out\nApproach fix                         ok      commands may pass the reset by up to 6 units\nAttempt 2 (episode_02)               trouble reset in 0.6 s; 72 actions, 0 overruns; abort on 15 shoulder-floor holds\nDiagnosis                            ok      first chunk on the real frame is off-distribution"
+          },
+          {
+            "kind": "text",
+            "text": "Both failures were the point of the run. The first was the arm's own weight pulling the elbow down, fixed with a small overshoot. The second was the policy seeing a scene it had never seen. The safety system caught it, held, and aborted with torque still on."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Committed in `aceddb5` (attempt 1 notes), `0be5289` (approach overshoot), `77fb32c` (attempt 2 evidence). Written up in the notebook and in research-log entry 24. Nothing missing."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/research-log/24-first-real-attempts.md",
+                "note": "the research-log entry"
+              },
+              {
+                "path": "notes/vision-rung-notebook.md",
+                "note": "sections 'Physical inference runner built', 'First physical attempt', 'Second physical attempt' (2026-09-09)"
+              },
+              {
+                "path": "memory/physical-attempts-20260909.md",
+                "note": "project memory note: both attempts, voltage update"
+              },
+              {
+                "path": "memory/physical-runner-20260909.md",
+                "note": "project memory note: how the runner works"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/physical/episode_02_20260909/run.json",
+                "note": "status aborted, actions 72"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/physical/episode_02_20260909/real_vs_sim_reset_observation.png",
+                "note": "real against simulated start image"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/physical/episode_01_20260909",
+                "note": "attempt 1 evidence directory"
+              },
+              {
+                "path": "commits aceddb5 · 0be5289 · 77fb32c",
+                "note": "attempt 1 · approach fix · attempt 2"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

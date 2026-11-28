@@ -173,5 +173,325 @@
         "note": "15-rollout report (exists; cited by the plan, not opened)"
       }
     ]
+  },
+  "post": {
+    "title": "3. Can a few examples of the teacher recovering from a nudge teach the clone to recover?",
+    "tldr": "No. I added 8 examples of the script recovering from small mistakes, and the clone got worse: it failed every try and started slamming into its joint limits. A handful of recovery examples can break what already worked.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "The clone from experiment 02 drifts off the script's path and has no idea how to get back.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The clone from entry 02 (a small network trained to copy one recording of the teacher, a script that cheats by reading the cube's true position) drifts off the script's path and has no idea how to get back."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* it failed all three tries, its joint error kept growing from the first command, and the same commands replayed on the script's states worked fine. I didn't know if showing it a few recoveries would be enough."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "In experiment 02 the joint error passed 0.01 ACT units (the motor-range units commands are stored in) by action 74."
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "At 8 points across the task I nudged the arm off course, recorded what the script does from there, and added those 8 rows to the training data.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "At 8 points across the task (approach, contact, closure, lift, carry, place, release and so on), nudge the arm slightly off course, let the sim settle, record what the script commands from there, and add those 8 rows to the 450 training rows. Each one is a recovery example. Same model, same training. Then the standard closed-loop test, where the network drives the arm itself, plus a handoff test that starts the clone exactly at each recovery state."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if a few labeled recoveries teach correction, the clone should pass. If not, sparse examples aren't enough."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Nudge",
+                "one 0.01-ACT perturbation just before each phase"
+              ],
+              [
+                "Phases (action)",
+                "approach 70, first contact 195, seating 205, closure 255, lift 315, transport 365, placement 386, release 419"
+              ],
+              [
+                "Training rows",
+                "450 normal + 8 recovery = 458"
+              ],
+              [
+                "Held fixed",
+                "architecture, inputs, optimizer, seed, 30k schedule, normalization, safety path"
+              ],
+              [
+                "Offline bar",
+                "MSE at most 1e-6 and largest error at most 0.01 ACT on the 450 normal rows"
+              ],
+              [
+                "Standard test",
+                "15 tries: 5 cube start positions, 3 repeats each"
+              ],
+              [
+                "Handoff test",
+                "start the clone at each of the 8 recovery states and let it finish"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Clipped means a command was cut at a joint limit, limited means cut by the speed limiter, and unsafe-contact frames are frames flagged for unsafe contact. One candidate (action 403, negative gripper) clipped at the closed bound and was rejected."
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "It still memorized the data, then failed every try, and it became unsafe. The old clone never clipped a command.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "It still hit the memorization bar, then failed all 15 tries, every one killed by safety violations. From the normal start it clipped hundreds of commands at the joint limits per try and lifted the cube a few millimetres:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "clone, normal start",
+              "log": false,
+              "bars": [
+                {
+                  "label": "450 rows",
+                  "value": 0,
+                  "tone": "grey",
+                  "top": "0 of 3"
+                },
+                {
+                  "label": "450 + 8",
+                  "value": 291,
+                  "tone": "accent",
+                  "top": "0 of 3"
+                }
+              ]
+            },
+            "caption": "**The recovery rows made the clone unsafe.** Clipped frames per try from the normal start. The new clone also had 13 unsafe-contact frames per try, the old one zero."
+          },
+          {
+            "kind": "text",
+            "text": "So near-exact fit on the recording is not a safe promotion test, even with some recovery coverage added. The open question was whether the 8 rows were just weighted too heavily."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Clone",
+              "Offline fit",
+              "Normal start",
+              "Height gain",
+              "Clipped / unsafe per try"
+            ],
+            "rows": [
+              [
+                "450 rows only (baseline)",
+                "MSE 9.999720305e-07, step 28,718",
+                "0 of 3",
+                "0.0001588361 m",
+                "0 / 0"
+              ],
+              [
+                "450 + 8 recovery rows",
+                "MSE 9.999772601e-07, step 24,691",
+                "0 of 3 (0 of 15 over five starts)",
+                "0.005173 m",
+                "291 / 13"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "The four starts with the cube moved 1.5 mm were worse: 359-450 clipped frames per repeat and up to 32 limited frames."
+          }
+        ]
+      },
+      {
+        "name": "Why · eight points",
+        "gist": "**The recovery rows made the clone worse at the very states they covered.** Eight points next to a continuous path force the network to bend hard between them.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The recovery rows made the clone worse at the very states they covered.** Maybe it knew the recoveries but never reached those states, so I started it exactly there. It finished fewer handoffs than the clone that never saw them, and clipped after every failed one. Eight points is nothing next to a continuous path. To fit them, the network bends hard between them, and those bends become huge commands. Like teaching someone to drive with 8 photos of near-crashes."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 8,
+              "rows": [
+                {
+                  "label": "450 rows only",
+                  "value": 3,
+                  "note": "transport, placement, release",
+                  "tone": "grey"
+                },
+                {
+                  "label": "450 + 8 recovery rows",
+                  "value": 1,
+                  "note": "release only",
+                  "tone": "accent",
+                  "strong": true
+                }
+              ]
+            },
+            "caption": "**Handoffs completed out of 8**, starting each clone exactly at a recovery state."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Clone",
+              "Handoffs completed",
+              "Which"
+            ],
+            "rows": [
+              [
+                "450 rows only (baseline)",
+                "3/8",
+                "transport, placement, release"
+              ],
+              [
+                "450 + 8 recovery rows",
+                "1/8",
+                "release only; clipped after every failed handoff"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "Only the 8 rows changed and every failure repeats exactly. But it ran on the wrong MuJoCo version and was never re-run, with one seed, in sim.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "Only the 8 rows changed: same architecture, inputs, optimizer, seed, 30k schedule, normalization and safety path.",
+                "ok": true
+              },
+              {
+                "text": "I captured each recovery state twice with identical results, and the teacher finished the task from each with zero safety events.",
+                "ok": true
+              },
+              {
+                "text": "All failures were deterministic.",
+                "ok": true
+              },
+              {
+                "text": "These runs used MuJoCo 3.11.0 by accident (a stray pip install; the project pins 3.9.0). The reports went to a quarantine folder and the training was not re-run. The log says the conclusion did not depend on the exact counts.",
+                "ok": false
+              },
+              {
+                "text": "The log says the nudge was \"half a degree\". The source gives 0.01 ACT units, not degrees.",
+                "ok": false
+              },
+              {
+                "text": "The log gives the lift as 5 mm; the source is 0.005173 m. One seed. Simulation only.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The MuJoCo version problem is experiment 09."
+          }
+        ]
+      },
+      {
+        "name": "Takeaway",
+        "gist": "A handful of recovery examples doesn't teach recovery, and it can break what already worked.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "A handful of recovery examples doesn't teach recovery, and it can break what already worked. The memorization bar couldn't see any of it."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Try a lighter weight on the recovery rows, and later collect full corrections from the clone's own states.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Does a lighter weight on the recovery rows keep the clone safe? (experiment 04)",
+                "why": "Maybe a lighter touch keeps the normal start safe."
+              },
+              {
+                "title": "Do corrections from the clone's own states, as full trajectories, teach recovery? (experiment 06)",
+                "why": "Eight points is not coverage."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "Finished on Aug 2. The standard test failed, and the whole run was on the wrong MuJoCo version.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                      result\ncapture 8 recovery rows    ok       one candidate clipped at the closed bound, rejected\nretrain on 458 rows        ok       passed the offline bar at step 24,691\nstandard 15 rollouts       trouble  all 15 failed, clipping and unsafe contact\nanchor handoffs            ok       old clone 3/8, new clone 1/8"
+          },
+          {
+            "kind": "text",
+            "text": "The failed stage is the result. What went wrong was the setup: a stray pip install put MuJoCo 3.11.0 under these runs instead of the pinned 3.9.0. The recovery rows were re-captured on the right version later, but the training was never re-run."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Committed: `cba80a6`, `168454c`, `4b50dd9` (Aug 2). Research-log entry committed in `87667eb` (entries 02 to 36). Missing: reports sit under `artifacts/so_arm101_v2/quarantine_mujoco_3_11_0/`; the recovery rows were re-captured under 3.9.0 as `recovery/d52b460b4ab3a683`, the training was not re-run. No replay command is recorded."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/research-log/03-recovery-anchors.md",
+                "note": "the log entry"
+              },
+              {
+                "path": "notes/karpathy-style-rebuild-plan.md",
+                "note": "rebuild plan; its Progress status block has the numbers"
+              },
+              {
+                "path": "notes/bounded-observability-gate.md",
+                "note": "control row (291 clipped, 13 unsafe, 5.173 mm) and the MuJoCo addendum"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/quarantine_mujoco_3_11_0/oracle_distillation/clone_evaluations/e67ba4433d3aa98c/policies/fixed_pick_place_v3/evaluation.json",
+                "note": "15-rollout report (exists; cited by the plan, not opened)"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

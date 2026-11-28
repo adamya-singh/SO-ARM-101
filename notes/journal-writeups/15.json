@@ -227,5 +227,394 @@
         "note": "vision lane code, tests and the notebook"
       }
     ]
+  },
+  "post": {
+    "title": "15. How much worse is the policy when it sees through the camera instead of reading the cube's position?",
+    "tldr": "Much worse, as expected, and blanking the camera barely changed it, so the first vision policy was mostly ignoring the image. The pixel pipeline works end to end, and the black-image check became the standing test for every vision result.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "Every policy so far read the cube's exact position straight from the simulator. A real arm doesn't get that.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Every policy so far read the cube's exact position straight from the simulator. That input is called privileged, because only a simulator can give it. A real arm has a camera, not a cube position. So the camera has to replace it."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* the cube position was one of the policy's inputs. I didn't know how much worse it would be without it."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "A policy is the network that drives the arm. It is trained to copy a teacher, a hand-written script that does the task using the cube's exact position, and it outputs a chunk: the next 90 commands at once. The policies before this one are state policies: they read the cube position, the current joint commands and a progress clock that counts how far through the episode we are."
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "I swapped the cube position for the wrist camera image, trained three seeds, then fed the same model all-black frames to see if it uses the picture at all.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Replace the cube position with the wrist camera image through a small conv net (a convolutional network that turns the picture into a list of numbers). Keep the joint commands and the progress clock, the two inputs a real arm does have. Train three seeds. Then the black-image ablation: same trained model, every frame replaced by black. This rung runs in exploratory mode, meaning nothing is registered in advance and no policy is promoted."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* get the whole pixel pipeline running end to end, and measure the gap. The ablation tells me if the model uses the pixels or just rides the clock."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Policy",
+                "vision v0: wrist frame (256x256) through a small conv net to 512 numbers, plus joint commands and progress clock"
+              ],
+              [
+                "Data",
+                "5 episodes recorded with camera frames, 2,400 rows"
+              ],
+              [
+                "Training",
+                "20,000 steps, minibatch 64, seeds 101, 202, 303"
+              ],
+              [
+                "Test (Stage A)",
+                "5 scenarios (nominal cube and four positions shifted by 1.5 mm) x 3 repeats = 15 rollouts"
+              ],
+              [
+                "Ablation",
+                "seed 101 model with every camera frame replaced by a black image"
+              ],
+              [
+                "Mode",
+                "exploratory: no registration, no promotion claim; loose expectation that it is worse than the state policy"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "A safety frame is one step where the policy asks a joint to leave its allowed range (a clip) or to move faster than the per-step cap (a limit). A rollout (one full attempt) with any safety frame does not count. To pass, a policy needs 15 of 15 with zero safety frames."
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "The first vision policy almost never succeeds. Most rollouts are thrown out for safety frames. The pipeline itself works.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Far below the state policy, as expected:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 15,
+              "rows": [
+                {
+                  "label": "state, seed 101",
+                  "value": 9,
+                  "note": "24 frames",
+                  "tone": "grey"
+                },
+                {
+                  "label": "state, seed 202",
+                  "value": 9,
+                  "note": "48 frames",
+                  "tone": "grey"
+                },
+                {
+                  "label": "state, seed 303",
+                  "value": 12,
+                  "note": "33 frames",
+                  "tone": "grey"
+                },
+                {
+                  "label": "vision v0, seed 101",
+                  "value": 0,
+                  "note": "259 frames",
+                  "tone": "accent"
+                },
+                {
+                  "label": "vision v0, seed 202",
+                  "value": 0,
+                  "note": "441 frames",
+                  "tone": "accent"
+                },
+                {
+                  "label": "vision v0, seed 303",
+                  "value": 3,
+                  "note": "198 frames",
+                  "tone": "accent",
+                  "strong": true
+                }
+              ]
+            },
+            "caption": "**Seeing instead of reading the cube position costs almost every success.** Successes out of 15; the note is safety frames. The state rows have no gripper clamp, and neither does v0."
+          },
+          {
+            "kind": "text",
+            "text": "As a policy it is bad. As a pipeline check it passed: recording frames, training on them and running on live frames all work together. The note ranks three next levers: carry the gripper clamp over, train longer or with a larger batch, and randomize the cube position so the image has to matter."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Policy",
+              "Seed",
+              "Successes",
+              "Safety frames",
+              "Failure mix"
+            ],
+            "rows": [
+              [
+                "state (reads cube position)",
+                "101",
+                "9/15",
+                "24",
+                ""
+              ],
+              [
+                "state (reads cube position)",
+                "202",
+                "9/15",
+                "48",
+                ""
+              ],
+              [
+                "state (reads cube position)",
+                "303",
+                "12/15",
+                "33",
+                ""
+              ],
+              [
+                "vision v0",
+                "101",
+                "0/15",
+                "259",
+                "9 safety_invalidation, 6 pickup_incomplete"
+              ],
+              [
+                "vision v0",
+                "202",
+                "0/15",
+                "441",
+                "15 safety_invalidation"
+              ],
+              [
+                "vision v0",
+                "303",
+                "3/15",
+                "198",
+                "12 safety_invalidation"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "A safety_invalidation is a rollout thrown out because of safety frames. A pickup_incomplete is a rollout whose pickup did not complete."
+          }
+        ]
+      },
+      {
+        "name": "Why · ignoring the image",
+        "gist": "**The policy barely uses the picture.** With black frames it fails the same way, with only a few more safety frames.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The policy barely uses the picture.** With black frames seed 101 still gets nothing, and the safety frames go up only a little. Real frames do change the failure mix: some rollouts become pickup_incomplete instead of being thrown out. So there is partial use of pixels, but v0 leans heavily on the progress clock."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "seed 101",
+              "log": false,
+              "bars": [
+                {
+                  "label": "real frames",
+                  "value": 259,
+                  "tone": "grey",
+                  "top": "0/15"
+                },
+                {
+                  "label": "black frames",
+                  "value": 303,
+                  "tone": "accent",
+                  "top": "0/15"
+                }
+              ]
+            },
+            "caption": "**Blanking the camera barely moves it.** Safety frames over 15 rollouts; the label on top is successes. With black frames all 15 rollouts are safety_invalidation."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Run",
+              "Successes",
+              "Safety frames",
+              "Failure mix"
+            ],
+            "rows": [
+              [
+                "seed 101, real frames",
+                "0/15",
+                "259",
+                "9 safety_invalidation, 6 pickup_incomplete"
+              ],
+              [
+                "seed 101, black frames",
+                "0/15",
+                "303",
+                "15 safety_invalidation"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Why · cube never moves",
+        "gist": "**When the cube is always in the same place, the picture carries almost nothing the clock doesn't already have.**",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**When the cube is always in the same place, the picture carries almost nothing the clock doesn't already have.** In these five scenarios the cube barely moves, so the joint commands and the clock almost predict the next chunk on their own. A model could do the task from the clock alone and never look. Pixels barely matter when the answer never changes. Like a student acing a test by memorizing the order of the answers."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "Both policies learned from the same physics and ran the same test. But the ablation is one seed where both runs score zero, and nothing was registered.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "The frames capture has scalar data byte-identical to the capture without frames, so the vision and state policies learned from the same physics.",
+                "ok": true
+              },
+              {
+                "text": "Same 15-rollout test as the state policy baseline.",
+                "ok": true
+              },
+              {
+                "text": "The ablation uses the same trained weights; only the image changes.",
+                "ok": true
+              },
+              {
+                "text": "The state baseline rows have no gripper clamp, and neither does v0. With the clamp the state policy reached 15/15 on two seeds.",
+                "ok": false
+              },
+              {
+                "text": "I ran the black-image ablation on seed 101 only, and both runs score 0/15, so the comparison rests on safety frames and failure types.",
+                "ok": false
+              },
+              {
+                "text": "Exploratory mode: nothing was registered before the run, and the note makes no claim.",
+                "ok": false
+              },
+              {
+                "text": "Five scenarios within 1.5 mm, 20,000 steps, simulation only.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "Always run the blank-input ablation.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Always run the blank-input ablation. It's the cheapest way to see whether your model uses the input you think it does. It became the standing check before believing any vision result."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Randomize the cube position so the image has to matter, carry the gripper clamp over, and train longer.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Does randomizing the cube position make the policy use the image?",
+                "why": "If the cube moves between episodes, the clock alone cannot solve the task. This was run next."
+              },
+              {
+                "title": "Does the gripper clamp help the vision policy too?",
+                "why": "The note expects much of the violation mass to be the same gripper overshoot the state policies had. Done in the data-scaling experiment."
+              },
+              {
+                "title": "Does more training or a larger batch help v0?",
+                "why": "v0 had 20,000 steps. Listed as the second lever."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "It finished on Aug 6: one capture with frames, three trainings and four evaluations. Nothing went wrong.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                                     result\nframes capture                            ok   2,400 rows plus a 450 MB frames file\ntrain and evaluate seeds 101, 202, 303    ok   20,000 steps each, minibatch 64, 15 rollouts\nblack-image ablation                      ok   seed 101 model on all-black frames"
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Capture `oracle/fixed_pick_place_v3/691a1c59a5ffef65`. Exploratory, no gate. Committed in `889c383`. Written up in `notes/vision-rung-notebook.md` (section v0), and research-log entry 15 exists. Nothing missing."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/research-log/15-vision-v0.md",
+                "note": "the log entry"
+              },
+              {
+                "path": "notes/vision-rung-notebook.md",
+                "note": "sections Methodology, Baseline context and v0: recipe and the result table"
+              },
+              {
+                "path": "notes/horizon-alignment-proposal.md",
+                "note": "state baseline safety frames (24, 48, 33)"
+              },
+              {
+                "path": "memory/vision-rung-exploratory.md",
+                "note": "project memory note: exploratory mode, v0 results"
+              },
+              {
+                "path": "tools/run_vision_v0.py",
+                "note": "the runner added in the commit (not run here)"
+              },
+              {
+                "path": "commit 889c383",
+                "note": "vision lane code, tests and the notebook"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

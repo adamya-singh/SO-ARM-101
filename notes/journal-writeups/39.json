@@ -367,5 +367,582 @@
         "note": "code · notes · last result"
       }
     ]
+  },
+  "post": {
+    "title": "39. How do the real servos respond, and can we make the real arm land where the simulator says?",
+    "tldr": "The elbow isn't slow, it's soft: it sags short of its command under load. A correction in the runner brings the real jaws to within about 4 mm of the simulator, but the pi0.5 policy still can't grasp with it, so the fix has to come from training.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "In experiment 38 the real elbow was not where pi0.5's plan assumed, and the arm pressed on the table. My first reading was that the elbow was slow.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "In experiment 38 the pi0.5 policy failed on the real arm because the elbow was not where the plan assumed. My first reading was that the elbow had become slow. The user's direction was to measure the servos once and make the code account for them by default. A servo is the motor in each joint: you send it a target angle and it moves there."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* in episode 20 the survey move stopped with the elbow short of its command, and the camera sat too low to see the cube. What I didn't know was whether the elbow was slow, weak, or something else, and a fix needs to know which."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "These servos use proportional control only (a \"P servo\"): the push is proportional to how far the joint is from its target. With nothing else, a joint carrying weight stops a little short, at the point where the push equals gravity plus friction. A stiffer servo stops closer."
+          },
+          {
+            "kind": "text",
+            "text": "The teacher is the scripted controller that solves the task in simulation and whose episodes the policies copy. The certified scene is the normal simulator, where every joint has the same stiff motor (50 N.m/rad). The survey pose is the raised pose the arm moves to first so the camera sees the bench. The runner is the program that sends commands to the real arm. Held-out placements are 10 cube positions never used in training."
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "I probed each real servo, fitted a servo model, then tried two ways to close the gap: change the simulator, or correct the commands on the way to the arm. Then I checked pi0.5 against both.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "First a servo probe on the real arm: the survey move, then each joint wiggled in the air around the survey pose and allowed to come to rest. From that I fitted a stiffness and friction for each joint. Then two routes. Bake it in: a measured-servo scene where the simulator behaves like the real servos, and a teacher that compensates. Or assist: correct the commands in the runner so the real arm behaves like the simulator. Last, I ran the pi0.5 checkpoint in the measured-servo scene as a stand-in for the real arm."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if the real arm can be made to track the simulator closely, policies trained in the stiff simulator can run as they are. If pi0.5 still fails even then, the problem is in how the policy replans, not in the motors."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Probe",
+                "real arm, through the normal runner; four runs used (1, 3, 4, 5)"
+              ],
+              [
+                "Fit",
+                "tools/fit_servo_model.py, one joint at a time, resting samples weighted; fits v1 to v3, then the final one"
+              ],
+              [
+                "Measured-servo scene",
+                "built from the fit (scene 41b6cbd1)"
+              ],
+              [
+                "Teacher compensation",
+                "gravity and friction feed-forward plus a slow integral at rest"
+              ],
+              [
+                "Servo assist",
+                "the same correction, in the runner, between the policy's target and the arm"
+              ],
+              [
+                "Teacher replay",
+                "the teacher's commands on the real arm at the nominal placement"
+              ],
+              [
+                "pi0.5 check",
+                "exp 37 checkpoint, 10 held-out placements in the stand-in, with and without assist; none on the real arm"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "The servo assist brings the real jaws from 10.4 mm to 4.1 mm of the simulator's prediction. But pi0.5 still scores 0 of 10 in the stand-in, with or without it.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The assist is the route that works on the real arm:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "teacher's commands, replayed on the real arm",
+              "log": false,
+              "bars": [
+                {
+                  "label": "certified, no fix",
+                  "value": 10.4,
+                  "tone": "grey",
+                  "top": "baseline"
+                },
+                {
+                  "label": "measured, fit v3",
+                  "value": 9.5,
+                  "tone": "blue",
+                  "top": "bake in"
+                },
+                {
+                  "label": "measured, final fit",
+                  "value": 9.5,
+                  "tone": "blue",
+                  "top": "bake in"
+                },
+                {
+                  "label": "certified + assist",
+                  "value": 4.1,
+                  "tone": "accent",
+                  "top": "assist"
+                }
+              ],
+              "marks": [
+                {
+                  "y": 8,
+                  "label": "grasp tolerance, about 8 mm"
+                }
+              ]
+            },
+            "caption": "**Only the servo assist gets the real jaws inside the grasp tolerance.** Sideways distance at closure between the real jaws and the simulator's prediction, in mm, at the nominal placement."
+          },
+          {
+            "kind": "text",
+            "text": "So the runner now applies the servo assist by default for policies trained on the stiff simulator. Retraining on the measured servos was dropped for now. And no run-time setting makes the old pi0.5 checkpoint grasp, so that fix has to come from training."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Commands from",
+              "Real arm run with",
+              "Survey pose error",
+              "Closure: sideways",
+              "Closure: height"
+            ],
+            "rows": [
+              [
+                "Certified scene teacher (baseline)",
+                "nothing",
+                "4.6 mm, 18 mm low",
+                "10.4 mm",
+                "1.3 mm"
+              ],
+              [
+                "Measured-servo scene teacher (fit v3)",
+                "nothing",
+                "1.5 mm",
+                "9.5 mm",
+                "1.9 mm"
+              ],
+              [
+                "Measured-servo scene teacher (final fit)",
+                "nothing",
+                "1.5 mm",
+                "9.5 mm",
+                "0.6 mm"
+              ],
+              [
+                "Certified scene teacher",
+                "servo assist",
+                "1.5 mm",
+                "4.1 mm",
+                "4.5 mm"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "With the assist the real jaws are 4.1 mm off at closure, 3.2 mm at lift, 4.5 mm at place."
+          }
+        ]
+      },
+      {
+        "name": "Why · soft, not slow",
+        "gist": "**The elbow is soft, not slow.** While moving, every joint trails its command about as much as in simulation. At rest, the elbow stops short.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The elbow is soft, not slow.** While moving, every joint trails its command by about what the simulator's does. The difference is at rest: the elbow stops short, most of all at the survey pose, where it carries the arm's weight. Think of a weak spring holding a shelf: it doesn't move slowly, it just sags. This corrects experiment 38's claim that the elbow got three times slower since September. One servo model fits both days."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "joint",
+              "log": false,
+              "bars": [
+                {
+                  "label": "simulator",
+                  "value": 50,
+                  "tone": "grey",
+                  "top": "every joint"
+                },
+                {
+                  "label": "shoulder pan",
+                  "value": 30.2,
+                  "tone": "accent",
+                  "top": "0 to 1.5"
+                },
+                {
+                  "label": "shoulder lift",
+                  "value": 56,
+                  "tone": "accent",
+                  "top": "0 to 1.5"
+                },
+                {
+                  "label": "elbow",
+                  "value": 6.5,
+                  "tone": "bad",
+                  "top": "1.5 / 6.4"
+                },
+                {
+                  "label": "wrist flex",
+                  "value": 43.2,
+                  "tone": "accent",
+                  "top": "0 to 1.5"
+                },
+                {
+                  "label": "wrist roll",
+                  "value": 43.2,
+                  "tone": "accent",
+                  "top": "0 to 1.5"
+                }
+              ]
+            },
+            "caption": "**The elbow is far softer than any other joint.** Fitted stiffness in N.m/rad, labelled with how many servo units each joint rests from its command. The elbow rests 1.5 units short after a + move and 6.4 after a - move."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Joint",
+              "Rest error (units from command)",
+              "Fitted stiffness (N.m/rad)",
+              "Fitted friction (N.m)"
+            ],
+            "rows": [
+              [
+                "Simulator, every joint (baseline)",
+                "",
+                "50",
+                "0.1"
+              ],
+              [
+                "Shoulder pan",
+                "0 to 1.5",
+                "30.2",
+                "0.42"
+              ],
+              [
+                "Shoulder lift",
+                "0 to 1.5",
+                "56",
+                "0.72"
+              ],
+              [
+                "Elbow",
+                "1.5 after a + move, 6.4 after a - move",
+                "6.5",
+                "0.30"
+              ],
+              [
+                "Wrist flex",
+                "0 to 1.5",
+                "43.2",
+                "0.78"
+              ],
+              [
+                "Wrist roll",
+                "0 to 1.5",
+                "43.2",
+                "0.24"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "The four probe runs agree within 0.2 units. While moving, joints trail by 3.5 to 3.9 units at 1 unit per step. At the survey pose the elbow rests 5.8 units short. With the fitted model, elbow error on two probe runs not used in the fit drops from 3.8 to 0.9 units."
+          }
+        ]
+      },
+      {
+        "name": "Why · bake in or assist",
+        "gist": "**Baking the servos into the simulator fixes the elbow but leaves the jaws 9.5 mm off.** The real base and wrist ignore small corrections, so a policy trained there would inherit that error.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Baking the servos into the simulator fixes the elbow but leaves the jaws 9.5 mm off.** On the measured-servo scene the unchanged teacher mostly fails, which is the real arm's miss reproduced, and with compensation it passes every time. On the real arm that scene fixes the elbow, the survey pose and the jaw height. But the real base and wrist don't answer small corrections, so the jaws still end up off sideways. A policy trained on it would inherit about 9.5 mm against a tolerance of about 8, so I didn't start the retrain. The assist does better."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Measured-servo scene: the unchanged teacher succeeds on 1 of 10 placements; with compensation it passes 30/30. The small corrections the real base and wrist ignore are 2 units. The measured-servo scene is a sibling of the lens-matched scene from experiment 23, which is left untouched."
+          }
+        ]
+      },
+      {
+        "name": "Why · pi0.5 still misses",
+        "gist": "**The assist fixes the survey pose, but pi0.5 still isn't down when the gripper closes.** The scripted teacher through the same assist succeeds, so the gap is in how the policy replans.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The assist fixes the survey pose, but pi0.5 still isn't down when the gripper closes.** Without the assist the stand-in reproduces the live failure to the number. With it, the survey pose is right in every run and the cube is always in view. But the arm is not down at closure. The scripted teacher through the same assist succeeds on 9 of 10, so the gap is in how the policy replans from a soft elbow."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 10,
+              "rows": [
+                {
+                  "label": "execute 30, no assist",
+                  "value": 0,
+                  "note": "",
+                  "tone": "grey"
+                },
+                {
+                  "label": "execute 90, no assist",
+                  "value": 1,
+                  "note": "",
+                  "tone": "grey"
+                },
+                {
+                  "label": "execute 30, assist",
+                  "value": 0,
+                  "note": "",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "execute 90, assist",
+                  "value": 0,
+                  "note": "",
+                  "tone": "accent"
+                },
+                {
+                  "label": "execute 90, assist, no integral",
+                  "value": 0,
+                  "note": "",
+                  "tone": "accent"
+                },
+                {
+                  "label": "execute 30, assist + lag comp.",
+                  "value": 0,
+                  "note": "",
+                  "tone": "blue"
+                },
+                {
+                  "label": "execute 90, assist + lag comp.",
+                  "value": 0,
+                  "note": "",
+                  "tone": "blue"
+                }
+              ]
+            },
+            "caption": "**No run-time setting makes pi0.5 grasp.** Successes out of 10 held-out placements in the measured-servo stand-in, one repeat each. Execute N is how many steps the policy runs before re-reading the camera."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Run",
+              "Success",
+              "Survey elbow error (rad)",
+              "Cube in survey frame",
+              "Sideways at closure",
+              "Never descended"
+            ],
+            "rows": [
+              [
+                "Execute 30, no assist (baseline)",
+                "0",
+                "+0.210 (episode 20: 0.217)",
+                "6",
+                "103 mm",
+                "0"
+              ],
+              [
+                "Execute 90, no assist (baseline)",
+                "1",
+                "+0.099",
+                "9",
+                "10.7 mm",
+                "6"
+              ],
+              [
+                "Execute 30, assist",
+                "0",
+                "-0.018",
+                "10",
+                "24 mm",
+                "4"
+              ],
+              [
+                "Execute 90, assist",
+                "0",
+                "-0.008",
+                "10",
+                "10.6 mm",
+                "8"
+              ],
+              [
+                "Execute 90, assist without the integral",
+                "0",
+                "-0.004",
+                "10",
+                "9.0 mm",
+                "8"
+              ],
+              [
+                "Execute 30, assist + adaptive lag compensation",
+                "0",
+                "",
+                "",
+                "22 mm",
+                "4"
+              ],
+              [
+                "Execute 90, assist + adaptive lag compensation",
+                "0",
+                "",
+                "",
+                "9.8 mm",
+                "8"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Twelve result sets in all scored 0 to 1 of 10; later hold-each-command variants reached 2 of 10 at best. File: `servo_assist_20261004/summary.json` (16 result sets)."
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "The probe runs agree and the model was checked on runs it wasn't fitted to, and the stand-in reproduces the live failure. But the 10 to 4 mm result is one placement, and pi0.5 was only tested in the stand-in.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "Four probe runs agree within 0.2 units, and the fitted model was checked on probe runs it was not fitted to.",
+                "ok": true
+              },
+              {
+                "text": "The stand-in scene reproduces the real episode 20 survey error (0.210 against 0.217 rad) before any correction is applied.",
+                "ok": true
+              },
+              {
+                "text": "The \"10 mm to 4 mm\" comparison is the teacher's commands at one placement (the nominal one), not a policy and not many placements.",
+                "ok": false
+              },
+              {
+                "text": "The pi0.5 results are in a simulator stand-in for the arm: 10 placements, one repeat, one checkpoint. A rerun moves a count by about one placement.",
+                "ok": false
+              },
+              {
+                "text": "The fitted model does not reproduce the base and wrist ignoring small corrections, which is what leaves the 9.5 mm.",
+                "ok": false
+              },
+              {
+                "text": "There are two models from the same day: the \"response 0.16\" lag fit in experiment 38 and the stiffness and friction fit here. The later one, here, replaces the first.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "\"Slow\" and \"soft\" look the same in one moving episode. A probe that lets the joint come to rest tells them apart.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "\"Slow\" and \"soft\" look the same in a single moving episode. A probe that lets the joint come to rest tells them apart, and the fix is different for each. Here the problem is named: a soft elbow that sags under load. The fix for the policy has to come from training, either a policy that corrects from the close-up view (the lever from experiment 36) or training on soft-servo physics."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Training on soft-servo physics became the physics-randomization work in November."
+          }
+        ]
+      },
+      {
+        "name": "What next",
+        "gist": "Find why pi0.5 misses even with the assist, train on randomized servo physics around this fit, and read the servo gains from the hardware.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Why does pi0.5 miss the grasp even with the servo assist?",
+                "why": "Left open. The survey pose is right and the cube is in view, yet the arm is not down at closure."
+              },
+              {
+                "title": "Train on randomized servo physics around this fit",
+                "why": "Run in November as experiment 42, on the measured-servo scene built here."
+              },
+              {
+                "title": "Read the servo gains from the hardware",
+                "why": "Done on Nov 12 per the memory index: every servo has P 16."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "Finished on Oct 4, after the incident. One machine restart cleared the queue during the pi0.5 checks, and the retrain was not started.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                          result    note\nservo probe                    ok        real arm, runs 1, 3, 4, 5 used\nservo model fit                ok        fits v1 to v3, then the final one\nmeasured-servo scene           ok        teacher 1 of 10 unchanged, 30/30 compensated\nteacher replay on real arm     ok        9.5 mm baked in, 4.1 mm with assist\npi0.5 in the stand-in          trouble   0 to 1 of 10; restart cleared the queue\nassist + adaptive lag comp.    ok        0/10 at execute 30 and 90, no change\nretrain on measured servos     waiting   not started, would inherit about 9.5 mm"
+          },
+          {
+            "kind": "text",
+            "text": "The machine restarted once during the pi0.5 checks and cleared the queue, so the last run was re-queued. Separately, a torque-off ran once with the arm extended after a refused parking step. The arm held and nothing fell, and `tools/torque_off.py` now refuses unless the arm is near rest."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Committed in `22beed8` (probe, model, teacher, assist), `650fcb4` (notes), `a76936a` (assist + adaptive result). Written up in `notes/vision-rung-notebook.md` and `notes/bench-pick-replace-v1.md`. Missing: a research-log entry. `experiments/servo_assist_20261004/summary.json` has uncommitted changes in the working tree (git status). Last result 12:25."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/vision-rung-notebook.md",
+                "note": "section \"Servo probe, servo model and runner servo assist (2026-10-04)\": all three tables"
+              },
+              {
+                "path": "memory: servo-model-assist-20261004.md",
+                "note": "summary, fitted values, status at 11:30 and 12:25"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/servo_assist_20261004/summary.json",
+                "note": "pi0.5 on the measured-servo scene: 16 result sets"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/physical/servo_probe_20261004/",
+                "note": "probe runs, teacher replays, fit files and logs"
+              },
+              {
+                "path": "notes/bench-pick-replace-v1.md",
+                "note": "\"Update 2026-10-04 (later): servos measured\""
+              },
+              {
+                "path": "notes/system-paper.html",
+                "note": "note that corrects the lag claim to resting sag"
+              },
+              {
+                "path": "commits 22beed8 · 650fcb4 · a76936a",
+                "note": "code · notes · last result"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

@@ -336,5 +336,470 @@
         "note": "refit · lens · efficiency · scene and queue · result"
       }
     ]
+  },
+  "post": {
+    "title": "23. Can the sim render through the real lens, so a policy takes raw real frames?",
+    "tldr": "Yes. A refitted lens model covers the whole frame, and the same recipe trained through it got all 30 held-out tries with zero safety frames. Real frames now go to the policy untouched, though the policy still failed on the real arm for a different reason.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "The real camera bends the image, the sim rendered a perfect pinhole, and my first lens fit only held near the centre of the frame. The policy sees the whole frame, edges included.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The real camera bends the image (barrel distortion: a wide lens bends straight lines outward near the edges). The sim rendered a perfect pinhole image, which has none. There are two ways to make them agree: straighten (undistort) every real frame before the policy sees it, or make the sim bend its images the way the real lens does. I chose the second, with the policy seeing the whole 1920x1080 frame squashed to 256x256. That needs a lens model valid over the whole frame, and my first fit only held near the centre."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* the Sep 8 fit (experiment 21) was only valid out to 929 px from the centre, and the frame's corners are 1,101 px out. The outer 11% of the frame had no usable model, and the policy sees the edges too."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Experiment",
+        "gist": "I captured more checkerboard views at the edges and corners and fitted a richer lens model. Then I made the sim render wide and resample through that lens, and re-ran the exact recipe of experiment 22.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "I captured 17 more checkerboard views at the edges and corners, with a live preview window telling me where to hold the phone, and fitted a richer lens model. Then I made the sim render a wide pinhole image and resample it through that lens, so its images look like the real camera's. The real side just shrinks the raw frame. Same training recipe as experiment 22, one run, compared against it on the same held-out cube positions (ones the policy never saw in training), with the camera and with a black image."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* whether the lens model covers the full frame, and whether a policy trained on lens-matched images scores as well, so nothing extra is needed at deploy time."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Checkerboard views",
+                "46: 29 old plus 17 new at the edges and corners"
+              ],
+              [
+                "Lens model",
+                "rational, 8 distortion coefficients, free principal point, chosen from five fits"
+              ],
+              [
+                "Sim render",
+                "90.34 deg pinhole at 1600x900, resampled through the lens to 256x256, about 28 ms per frame"
+              ],
+              [
+                "Real side",
+                "exact area filter on the raw frame"
+              ],
+              [
+                "Scene",
+                "7c765d4b (the hash changes whenever the camera or lens settings change)"
+              ],
+              [
+                "Recipe",
+                "same as experiment 22: 400 positions, seed 202, 120,000 steps, one run"
+              ],
+              [
+                "Gates",
+                "teacher re-certified 15/15 on the new scene; camera review re-signed"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "The principal point is the pixel where the lens axis hits the sensor. A safety frame is a simulation step where a command broke a safety limit. A seed is the random number that fixes the network's starting weights and data order."
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "Yes on both. The new lens model reaches past the corners, and the same recipe on the lens-matched scene got every held-out position, including the one that failed in experiment 22.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The lens-matched scene got every held-out try:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 30,
+              "rows": [
+                {
+                  "label": "pinhole scene (exp. 22)",
+                  "value": 27,
+                  "note": "0 safety frames",
+                  "tone": "grey"
+                },
+                {
+                  "label": "lens scene",
+                  "value": 30,
+                  "note": "0 safety frames",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "pinhole scene, black image",
+                  "value": 0,
+                  "note": "2055 safety frames",
+                  "tone": "grey"
+                },
+                {
+                  "label": "lens scene, black image",
+                  "value": 0,
+                  "note": "492 safety frames",
+                  "tone": "soft"
+                }
+              ]
+            },
+            "caption": "**Held-out successes out of 30, one seed per scene.** Nominal is 3/3 on both scenes with the camera and 0/3 with a black image on the lens scene. Runs: [lens scene](https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/iziftplw), [pinhole scene](https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/tinmahze)."
+          },
+          {
+            "kind": "text",
+            "text": "From here, policies trained on this scene and later take raw camera frames; real frames are never undistorted for them. The camera gate was re-signed and a real-arm runner was built the same evening. With one seed, the gain from 27 to 30 is suggestive, not established. And the first real attempts (experiment 24) showed that matching the lens geometry was not enough: the look of the real image still threw the policy off, which led to appearance randomization (experiment 25)."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Run",
+              "Suite",
+              "Policy input",
+              "Success",
+              "Safety frames"
+            ],
+            "rows": [
+              [
+                "exp. 22, pinhole scene (tinmahze)",
+                "nominal",
+                "camera",
+                "3/3",
+                "0"
+              ],
+              [
+                "exp. 22, pinhole scene (tinmahze)",
+                "held-out",
+                "camera",
+                "27/30",
+                "0"
+              ],
+              [
+                "exp. 22, pinhole scene (tinmahze)",
+                "held-out",
+                "black image",
+                "0/30",
+                "2055"
+              ],
+              [
+                "lens scene 7c765d4b (iziftplw)",
+                "nominal",
+                "camera",
+                "3/3",
+                "0"
+              ],
+              [
+                "lens scene 7c765d4b (iziftplw)",
+                "held-out",
+                "camera",
+                "30/30",
+                "0"
+              ],
+              [
+                "lens scene 7c765d4b (iziftplw)",
+                "nominal",
+                "black image",
+                "0/3",
+                "48"
+              ],
+              [
+                "lens scene 7c765d4b (iziftplw)",
+                "held-out",
+                "black image",
+                "0/30",
+                "492"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "The position that failed in experiment 22 (pose_006) succeeds in all three tries. Zero safety frames across all 33 camera rollouts, and a black image drops it to 0, so it relies on the pixels."
+          }
+        ]
+      },
+      {
+        "name": "Why · the lens fit",
+        "gist": "**The new lens model reaches the corners with data behind it.** Views at the edges, plus a free principal point, fixed what the centre-only fit could not.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The new lens model reaches the corners with data behind it.** The old fit used views near the centre only, so its model stopped being valid partway out. The new views fill the outer ring, and the richer model fits them. Letting the principal point move turned out to matter: it sits left of the image centre, and correcting it moved the projected square about 100 px sideways onto the real one."
+          },
+          {
+            "kind": "table",
+            "head": [
+              "Lens fit",
+              "Views",
+              "Vertical field of view",
+              "Error (RMS)",
+              "Valid out to",
+              "Corners at"
+            ],
+            "rows": [
+              [
+                "Sep 8: 5 coefficients, centre fixed",
+                "29 centre views (the note for exp. 21 counts 38)",
+                "44.0 deg",
+                "1.9 px",
+                "929 px",
+                "1101 px"
+              ],
+              [
+                "Sep 9: rational 8 coefficients, free centre",
+                "46",
+                "44.85 deg",
+                "1.651 px",
+                "1873 px",
+                "1185 px"
+              ]
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "235 board corners in the outer ring (beyond 800 px) at 1.1 px RMS. Principal point (867.5, 531.9). The two bottom-centre cells of the coverage grid are always filled by the fixed gripper jaw and were left out. RMS error is the typical distance in pixels between where the model puts a board corner and where it was seen."
+          }
+        ]
+      },
+      {
+        "name": "Why · matching the sensor",
+        "gist": "**Matching the sim to the camera means nothing extra at deploy time.** The policy learns the bent image the real camera actually produces.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Matching the sim to the camera means nothing extra at deploy time.** The sim bends its images the same way the real lens does, so the policy trains on the picture the real camera will hand it. The lens model is one piece of code used on both sides and is part of the scene hash. Like learning to read someone's handwriting instead of making them type. The trade is about 28 ms of resampling per sim frame."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Why · 94 minutes",
+        "gist": "**The run took 94 minutes instead of 5.5 hours because training had been waiting on the disk.** A lossless in-RAM frame cache fixed it without changing any numbers.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The run took 94 minutes instead of 5.5 hours because training had been waiting on the disk.** Random reads from the frame file capped how fast batches could arrive, while a GPU step is only a few milliseconds. Think a fast cook waiting on a slow delivery. I made capture run in parallel across worker processes and added a lossless frame cache in RAM. The cache is bit-identical to reading from disk, and the parallel capture's physics outputs are byte-identical."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "run",
+              "log": false,
+              "bars": [
+                {
+                  "label": "exp. 22",
+                  "value": 10.2,
+                  "tone": "grey",
+                  "top": "disk"
+                },
+                {
+                  "label": "this run",
+                  "value": 68,
+                  "tone": "accent",
+                  "top": "RAM cache"
+                }
+              ]
+            },
+            "caption": "**Training steps per second.** The cache gave 57.8 steps/s in the benchmark and about 68 in the run."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Run",
+              "Total wall clock",
+              "Training speed"
+            ],
+            "rows": [
+              [
+                "exp. 22 (tinmahze)",
+                "5.5 h, including a 2 h screen",
+                "about 10.2 steps/s"
+              ],
+              [
+                "this run (iziftplw)",
+                "94 min (capture about 20 min, training 29.5 min, evals about 5 min)",
+                "about 68 steps/s"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Frame file 37.7 GB, capped at about 13 batches per second, against a 5.3 ms GPU step. The cache is 42 times smaller (0.89 GB) and takes 53 s to build. Capture ran on 10 workers. Side finding: the GPU renderer jitters by one grey level on a few pixels from run to run, so image hashes are records, not proof of reproducibility."
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "Only the camera and lens changed between the two runs, and the speed-ups are pinned as bitwise-neutral. It is one seed per scene, ten positions, and simulation only.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "Same recipe, seed, data counts and held-out positions as experiment 22; only the scene's camera and lens changed.",
+                "ok": true
+              },
+              {
+                "text": "The lens model is one piece of code used on both the sim side and the real side, and it is part of the scene hash.",
+                "ok": true
+              },
+              {
+                "text": "The speed-ups are pinned by tests as bitwise-neutral, so they don't explain the score change.",
+                "ok": true
+              },
+              {
+                "text": "The numbers in the notes match evaluation_summary.json and progress.json in the run folder.",
+                "ok": true
+              },
+              {
+                "text": "One seed per scene, so 27 against 30 could be seed luck.",
+                "ok": false
+              },
+              {
+                "text": "The 30 rollouts are 10 positions tried 3 times, so the difference is one position.",
+                "ok": false
+              },
+              {
+                "text": "A residual was accepted at sign-off: the sim square sits about 140 px (about 6 degrees of pitch) lower than the real paper towel. A pitch refit was offered and declined for now.",
+                "ok": false
+              },
+              {
+                "text": "Simulation only. This policy then failed on the real arm (experiment 24): its first action chunk was off on the real frame because of how the real scene looks.",
+                "ok": false
+              },
+              {
+                "text": "Cube positions still vary only within 10 mm of the square centre.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "Make the sim's observation match the real sensor exactly, flaws included.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Make the sim's observation match the real sensor exactly, flaws included, instead of cleaning the real data to match the sim."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Three follow-ups: run this policy on the real arm, refit the camera pitch, and a second seed on each scene.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Does the lens-matched policy work on the real arm?",
+                "why": "Geometry now matches; the open question is whether the real image is close enough. That is experiment 24."
+              },
+              {
+                "title": "Does refitting the camera pitch close the vertical residual?",
+                "why": "About 140 px of vertical residual was accepted for now."
+              },
+              {
+                "title": "Is the gain from the lens or from seed luck?",
+                "why": "A second seed on each scene tells whether 27 to 30 is the lens or luck."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "All six stages finished on Sep 9, and the run itself took 94 minutes. Nothing went wrong.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                         result   note\nguided checkerboard capture   ok       17 new edge and corner views, 46 in total\nlens refit                    ok       rational 8-coef, 1.651 px, fovy 44.85, valid to 1873 px\nlens in the simulator         ok       scene 7c765d4b, teacher 15/15\ncamera review re-signed       ok       pitch refit declined\npipeline speed-ups            ok       parallel capture, in-RAM frame cache, rehearsal passed\nrun and evaluate              ok       queue job 0, 10 workers, 30/30"
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Logged to W&B as [iziftplw](https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/iziftplw). Committed in `199d91e` (lens refit), `e67f031` (lens model), `457116b` (pipeline efficiency), `b619110` (lens scene, re-certified, run queued) and `42ae818` (result recorded). Research-log entry 23 exists, and the review record is at `inspection/camera_review_20260909.json` with the two review images in `readme-assets/`. Nothing is missing."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/research-log/23-lens-matched-sim.md",
+                "note": "research-log entry"
+              },
+              {
+                "path": "notes/vision-rung-notebook.md",
+                "note": "'Lens recalibration with edge coverage' and 'Lens-matched simulator and the second bench run' with the tables"
+              },
+              {
+                "path": "notes/bench-pick-replace-v1.md",
+                "note": "runbook: 'Lens model and observation (2026-09-09)'"
+              },
+              {
+                "path": "memory/lens-recalibration-20260909.md",
+                "note": "project memory note on the refit"
+              },
+              {
+                "path": "memory/bench-lens-run-20260909.md",
+                "note": "project memory note on the run and the owner's decisions"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/camera_calibration/camera_intrinsics.json",
+                "note": "selected lens model (opened: 1.651 px, 44.85, 1872.9 px, 235 outer corners)"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/camera_calibration/camera_intrinsics_20260908_centre.json",
+                "note": "the older centre-only fit (opened: 29 views)"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/seed202_120k_lens_20260909/evaluation_summary.json",
+                "note": "the numbers (opened, match the notes)"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/seed202_120k_lens_20260909/progress.json",
+                "note": "status complete, elapsed 5627.5 s, 68.8 steps/s"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/seed202_120k_lens_20260909/experiment.json",
+                "note": "lens block: render 90.34 deg at 1600x900, observation 256"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/seed202_120k_20260908/evaluation_summary.json",
+                "note": "baseline run of experiment 22"
+              },
+              {
+                "path": "readme-assets/bench-lens-review-observation-pair-20260909.png",
+                "note": "review image (listed, not opened)"
+              },
+              {
+                "path": "commits 199d91e · e67f031 · 457116b · b619110 · 42ae818",
+                "note": "refit · lens · efficiency · scene and queue · result"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

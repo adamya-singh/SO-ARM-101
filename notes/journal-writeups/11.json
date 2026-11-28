@@ -240,5 +240,457 @@
       }
     ]
   },
-  "log": "**TL;DR:** The best combination got 9/15, and every clipped or limited frame\nturned out to be the gripper misbehaving after the script's recording ran out.\n\n**Problem.** The 5-start policy almost worked everywhere but scored 0/15\n(entry 10). It looked underfit.\n\n*How we know:* its training error was 8x higher than the one-start memorizer's\non the same 30k steps. I didn't know if steps or size was the bottleneck.\n\n**Experiment.** A 2×2: 3x the steps (90k), 2x the width (512), or both. Judged\non the 15-try suite.\n\n*What we hope to learn:* whichever change closes the gap is where the budget\ngoes.\n\n**Outcome.** Steps 3/15, width 3/15, both 9/15. Every failure was a safety\nviolation after the whole task had basically gone right. The best run in closed\nloop had the worst training error.\n\nSo I went frame by frame through every clipped or limited command:\n\n- All of them were the gripper, and 27 of 33 came after step 450. The script's\n  recording is 450 steps long but the task runs for 480, and the progress clock\n  stops at the end of the recording. So the last chunk is pure improvisation.\n  Like a recipe that ends three steps before the dish is done.\n- The other 6 were at release, where the gripper opens fast.\n\n**Takeaway:** before turning more knobs, find the exact frames that fail. It\ntold me the problem wasn't capacity, it was a mismatch between how long the\ndemo was and how long the task was. And training error didn't even rank the\nruns correctly."
+  "log": "**TL;DR:** The best combination got 9/15, and every clipped or limited frame\nturned out to be the gripper misbehaving after the script's recording ran out.\n\n**Problem.** The 5-start policy almost worked everywhere but scored 0/15\n(entry 10). It looked underfit.\n\n*How we know:* its training error was 8x higher than the one-start memorizer's\non the same 30k steps. I didn't know if steps or size was the bottleneck.\n\n**Experiment.** A 2×2: 3x the steps (90k), 2x the width (512), or both. Judged\non the 15-try suite.\n\n*What we hope to learn:* whichever change closes the gap is where the budget\ngoes.\n\n**Outcome.** Steps 3/15, width 3/15, both 9/15. Every failure was a safety\nviolation after the whole task had basically gone right. The best run in closed\nloop had the worst training error.\n\nSo I went frame by frame through every clipped or limited command:\n\n- All of them were the gripper, and 27 of 33 came after step 450. The script's\n  recording is 450 steps long but the task runs for 480, and the progress clock\n  stops at the end of the recording. So the last chunk is pure improvisation.\n  Like a recipe that ends three steps before the dish is done.\n- The other 6 were at release, where the gripper opens fast.\n\n**Takeaway:** before turning more knobs, find the exact frames that fail. It\ntold me the problem wasn't capacity, it was a mismatch between how long the\ndemo was and how long the task was. And training error didn't even rank the\nruns correctly.",
+  "post": {
+    "title": "11. Does more training, a wider network, or both close the gap?",
+    "tldr": "Both together got the furthest, but nothing passed. Every bad frame was the gripper, mostly in the last chunk after the teacher's recording ends, so the gap is a demo that is shorter than the task, not capacity.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "The policy trained on five cube starts does the whole task almost everywhere and still passes no try. It looked underfit.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The policy is a chunked clone: it copies a hand-written teacher script that reads exact simulator state, looks at the state once, and outputs the next 90 commands (a chunk), which the arm runs without looking again. In experiment 10 I trained it on the teacher recorded from five cube starts. It then grasped, lifted, carried and released everywhere, and still passed no try."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* its training error was eight times higher than the one-start policy's on the same 30k steps. That looks like underfitting. What I didn't know was whether steps or size was the bottleneck."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Offline MSE at 30,000 steps",
+              ""
+            ],
+            "rows": [
+              [
+                "one-start policy",
+                "2.37e-6"
+              ],
+              [
+                "five-start policy",
+                "1.94e-5"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Offline MSE is the training error against the teacher's commands. Safety frames are steps where a guard tripped. Clipped: the command was outside the safe joint range. Limited: too large a move in one step. Unsafe: an unsafe contact. A try with any safety frame does not count, even if the cube ends up in place."
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "A 2x2: three times the steps, twice the width, or both, on the same data. Then a frame-by-frame look at every bad frame in the best run.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "A 2x2 on the same five-start data, recipe and seed: three times the training steps, twice the width (the number of units in each hidden layer), or both. The fourth corner is the experiment 10 policy and was not re-run. Then, for the best run, I went through every frame that tripped a safety check: which joint, which step, which phase of the task."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* whichever change closes the gap is where the training budget should go."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Data",
+                "2,250 rows, the teacher from 5 cube starts"
+              ],
+              [
+                "Arms",
+                "steps90k (width 256, 90,000 steps); width512 (512, 30,000); width512_steps90k (512, 90,000)"
+              ],
+              [
+                "Baseline corner",
+                "the experiment 10 retrain: width 256, 30,000 steps, not re-run"
+              ],
+              [
+                "Suite",
+                "5 cube starts x 3 tries = 15"
+              ],
+              [
+                "Pass",
+                "15 of 15 clean successes (success with zero safety frames)"
+              ],
+              [
+                "Training",
+                "on the GPU under numerics regime v2, which made a 90,000-step run take minutes, not hours"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Predictions",
+        "gist": "One bar was written down beforehand, and no arm cleared it.",
+        "story": [
+          {
+            "kind": "predictions",
+            "items": [
+              {
+                "text": "Some arm passes all 15 tries with zero safety frames.",
+                "result": "failed"
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Outcome",
+        "gist": "Steps alone and width alone each won a few tries, and both together won the most. No arm passed, and every failure was a safety violation on a run that otherwise did the whole task.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "More budget helped, and both together helped most:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 15,
+              "rows": [
+                {
+                  "label": "experiment 10 retrain",
+                  "value": 0,
+                  "note": "256 wide, 30k",
+                  "tone": "grey"
+                },
+                {
+                  "label": "steps90k",
+                  "value": 3,
+                  "note": "256 wide, 90k",
+                  "tone": "accent"
+                },
+                {
+                  "label": "width512",
+                  "value": 3,
+                  "note": "512 wide, 30k",
+                  "tone": "accent"
+                },
+                {
+                  "label": "width512_steps90k",
+                  "value": 9,
+                  "note": "512 wide, 90k",
+                  "tone": "accent",
+                  "strong": true
+                }
+              ]
+            },
+            "caption": "**Both together got 9 of 15 clean successes, still short of a pass.** Five cube starts, three identical tries each."
+          },
+          {
+            "kind": "text",
+            "text": "The status is `scaling_not_resolved`, and the rule written beforehand said stop and write a new proposal. The gap is not capacity. It is a mismatch between how long the demonstration is and how long the task runs. The next proposal (experiment 12) tests a learning-rate schedule, with a caveat written in advance: if violations stay after the recording ends and at release, the fix is to make the teacher as long as the task."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Arm",
+              "Width",
+              "Steps",
+              "Clean successes",
+              "Offline MSE",
+              "Mid-task starts"
+            ],
+            "rows": [
+              [
+                "experiment 10 retrain",
+                "256",
+                "30,000",
+                "0 of 15",
+                "1.94e-5",
+                "7 of 8"
+              ],
+              [
+                "steps90k",
+                "256",
+                "90,000",
+                "3 of 15",
+                "7.51e-7",
+                "7 of 8"
+              ],
+              [
+                "width512",
+                "512",
+                "30,000",
+                "3 of 15",
+                "2.87e-6",
+                "5 of 8"
+              ],
+              [
+                "width512_steps90k",
+                "512",
+                "90,000",
+                "9 of 15",
+                "4.04e-6",
+                "6 of 8"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Why · training error",
+        "gist": "**Training error did not rank the runs.** The best run in closed loop had the worst training error of the three.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Training error did not rank the runs.** The run that won the most tries had the worst training error of the three new arms. The run with the lowest error won only a few. So a lower copy loss is not the thing to chase here."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "arm",
+              "log": false,
+              "bars": [
+                {
+                  "label": "exp. 10 retrain",
+                  "value": 1.94e-05,
+                  "tone": "grey",
+                  "top": "0 of 15"
+                },
+                {
+                  "label": "steps90k",
+                  "value": 7.51e-07,
+                  "tone": "accent",
+                  "top": "3 of 15"
+                },
+                {
+                  "label": "width512",
+                  "value": 2.87e-06,
+                  "tone": "accent",
+                  "top": "3 of 15"
+                },
+                {
+                  "label": "width512_steps90k",
+                  "value": 4.04e-06,
+                  "tone": "accent",
+                  "top": "9 of 15"
+                }
+              ],
+              "marks": []
+            },
+            "caption": "**Offline training error (MSE) per arm, labelled with its clean successes.** The baseline corner was trained on the CPU in the old setup, so treat it as context only."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Offline MSE values are from the report, shortened to three digits."
+          }
+        ]
+      },
+      {
+        "name": "Why · past the recording",
+        "gist": "**Every bad frame was the gripper, and most came after the teacher's recording ends.** The last chunk is pure improvisation.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Every bad frame was the gripper, and most came after the teacher's recording ends.** The recording is 450 steps long, but an evaluation try runs 480. The policy also gets a progress input, a clock from 0 to 1, and that clock stops at the end of the recording. So the sixth chunk is predicted entirely past anything the teacher showed, and the gripper wanders. Like a recipe that ends three steps before the dish is done. The rest are at release, where even the teacher needs time to open the gripper without tripping the step limiter."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 33,
+              "rows": [
+                {
+                  "label": "after step 450",
+                  "value": 27,
+                  "note": "gripper",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "at release",
+                  "value": 6,
+                  "note": "gripper",
+                  "tone": "blue"
+                }
+              ]
+            },
+            "caption": "**27 of the 33 violations in the best run sit in the chunk past the end of the recording, starting right at step 451.** No other joint violates anywhere."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Failing start",
+              "Violations",
+              "Joint",
+              "At release (steps 417 to 422)",
+              "After step 450"
+            ],
+            "rows": [
+              [
+                "cube y - 1.5 mm",
+                "18",
+                "gripper",
+                "0",
+                "18"
+              ],
+              [
+                "cube y + 1.5 mm",
+                "15",
+                "gripper",
+                "6",
+                "9"
+              ],
+              [
+                "total",
+                "33",
+                "gripper only",
+                "6",
+                "27"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "The progress clock stops at step 449; the sixth chunk covers steps 451 to 480. At release the teacher needs at least 16 steps to open the gripper without tripping the step limiter. A tool recomputed the two safety checks per frame and joint from the stored telemetry of the six failing tries (two starts, three identical repeats each), and its counts had to equal the evaluation's own counts or it stops: `tools/analyze_safety_frames.py`."
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "The arms were fixed beforehand and differ only in width and steps, and the frame analysis matches the live safety code. The baseline ran on a different setup, the step scaling fell short of the data, and it is one seed in simulation.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "The arms, the pass bar and the promotion order were written down before the run, and all three arms ran regardless of earlier results.",
+                "ok": true
+              },
+              {
+                "text": "Every arm used the same 2,250 rows, recipe and seed. Only width and steps change.",
+                "ok": true
+              },
+              {
+                "text": "The frame analysis is pinned to the live safety code: its recomputed counts match the report exactly.",
+                "ok": true
+              },
+              {
+                "text": "The baseline corner was trained on the CPU in the old setup and the three arms on the GPU setup, so the note treats the baseline as context only.",
+                "ok": false
+              },
+              {
+                "text": "Steps were scaled three times, not the five times that would match the data, because of a CPU time limit that stopped applying once training moved to the GPU.",
+                "ok": false
+              },
+              {
+                "text": "The three tries per start are identical repeats, so 15 tries are 5 distinct results. One seed, simulation only.",
+                "ok": false
+              },
+              {
+                "text": "The offline MSE values come from the report, shortened to three digits.",
+                "ok": true
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "Before turning more knobs, find the exact frames that fail, and don't rank runs by training error.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Before turning more knobs, find the exact frames that fail. Here they said the problem wasn't capacity, it was a demo shorter than the task. And don't rank runs by training error: here it pointed the wrong way."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Try a decaying learning rate with bigger budgets and more seeds, and make the teacher's recording as long as the task.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Does a decaying learning rate polish away the small gripper overshoots?",
+                "why": "Tests whether better optimization, with bigger budgets and more seeds, removes them. This is experiment 12."
+              },
+              {
+                "title": "Make the teacher's recording as long as the task",
+                "why": "Most of the violations sit in the part of the episode the teacher never demonstrated."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "Finished on Aug 6 in about 35 minutes of wall clock. The first launch on the CPU was killed before it saved anything, to re-run on the GPU.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                  result   note\nfirst launch (CPU)     trouble  Aug 5 ~23:02, killed 23:41 before any artifact\nsteps90k               ok       width 256, 90,000 steps, 3 of 15\nwidth512               ok       width 512, 30,000 steps, 3 of 15\nwidth512_steps90k      ok       width 512, 90,000 steps, 9 of 15\nframe analysis         ok       tools/analyze_safety_frames.py on the best arm"
+          },
+          {
+            "kind": "text",
+            "text": "One thing went wrong, and it was a choice. I started the run on the CPU, then killed it before any artifact existed so it could run under the new GPU training setup instead."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Status `scaling_not_resolved`, no retry budget. Report `scaling_gates/b672196e85a945aa`. Committed in `d5ae5b6` (the scaling tranche) and `1abfbea` (the frame analysis); research-log entry 11 in `87667eb`. Nothing missing."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/research-log/11-steps-and-width.md",
+                "note": "the log entry"
+              },
+              {
+                "path": "notes/optimization-scaling-proposal.md",
+                "note": "the proposal, the abort addendum, the result"
+              },
+              {
+                "path": "notes/scaling-failure-frame-analysis.md",
+                "note": "every violating frame, with plots"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/oracle_distillation/scaling_gates/b672196e85a945aa/report.json",
+                "note": "per-arm successes, offline MSE, mid-task starts"
+              },
+              {
+                "path": "notes/broader-evaluation-proposal.md",
+                "note": "the baseline corner (0 of 15, 1.94e-5, 7 of 8)"
+              },
+              {
+                "path": "tools/analyze_safety_frames.py",
+                "note": "the frame-analysis tool"
+              },
+              {
+                "path": "commits d5ae5b6 · 1abfbea",
+                "note": "scaling tranche · frame analysis"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
 }

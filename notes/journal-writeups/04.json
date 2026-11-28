@@ -177,5 +177,316 @@
         "note": "the ablation summary (exists; cited by the plan, not opened)"
       }
     ]
+  },
+  "post": {
+    "title": "4. If the recovery rows count for less in training, does the clone stay safe?",
+    "tldr": "No. Every weight that trained still failed every try on safety, so sparse recovery rows are a dead end. My new static safety check also failed the known-clean clone, so it became a log line.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "The 8 recovery rows from experiment 03 broke the clone's safety from the normal start.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The 8 recovery rows broke the clone's safety (entry 03). A recovery row is the teacher's command after a small nudge, and the clone is a small network trained to copy the teacher, a script that cheats by reading the cube's true position."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* on the normal start, the clone with recovery rows clipped hundreds of commands at the joint limits and had unsafe contacts on every try. I didn't know if a lighter touch would keep it safe while still teaching something."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Experiment 03, normal start: 291 clipped frames and 13 unsafe-contact frames per try. The clone with no recovery rows had zero of each."
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "I retrained with the same 8 rows counting for less in the loss, everything else frozen, and wrote a static check that scans the model's commands for anything out of bounds.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Retrain with the same 8 rows counting less in the loss (the number training pushes down, the average error over the rows). A loss weight scales how much one row counts, so weight 0.10 means a recovery row counts a tenth as much as a normal row. Everything else frozen. Each model that passed the memorization bar got three tries from the normal start. I also wrote a static check that scans the commands the model would give between recorded states and flags anything out of bounds, without running the simulator."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if one weight keeps the normal start safe, use it. If none do, sparse recovery rows are a dead end."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Recovery weights",
+                "0.10, 0.25, 0.50"
+              ],
+              [
+                "Held fixed",
+                "architecture, inputs, normalization, seed, optimizer, schedule, data, simulator, safety path"
+              ],
+              [
+                "Memorization bar",
+                "MSE at most 1e-6 on the 450 normal rows"
+              ],
+              [
+                "Test",
+                "3 tries from the normal start, only for models that pass the bar"
+              ],
+              [
+                "Static check",
+                "strict interpolated command-bound scan"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Clipped means a command was cut at a joint limit, limited means cut by the speed limiter. MSE is mean squared error."
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "No weight worked. Weights 0.10 and 0.50 memorized the recording and failed with clipping; 0.25 missed the bar and never ran.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "None worked. Both weights that passed the bar failed every try from the normal start, and both still clipped:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "recovery weight",
+              "log": false,
+              "bars": [
+                {
+                  "label": "0",
+                  "value": 0,
+                  "tone": "grey",
+                  "top": "0/3"
+                },
+                {
+                  "label": "1.0",
+                  "value": 291,
+                  "tone": "grey",
+                  "top": "0/3"
+                },
+                {
+                  "label": "0.10",
+                  "value": 119,
+                  "tone": "accent",
+                  "top": "0/3"
+                },
+                {
+                  "label": "0.50",
+                  "value": 178,
+                  "tone": "accent",
+                  "top": "0/3"
+                }
+              ]
+            },
+            "caption": "**Lighter weights still clip.** Clipped frames per try from the normal start. Weight 0 is experiment 02, weight 1.0 is experiment 03. Weight 0.25 missed the memorization bar and was not run."
+          },
+          {
+            "kind": "text",
+            "text": "All three weights are rejected, and none reached the wider five-start or handoff tests. This closes the sparse-recovery idea. The next branch asks whether the network was missing information rather than data."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Recovery weight",
+              "Memorization bar",
+              "Normal start",
+              "Clipped",
+              "Limited",
+              "Unsafe"
+            ],
+            "rows": [
+              [
+                "0 (no recovery rows, exp. 02), baseline",
+                "passed at step 28,718",
+                "0 of 3",
+                "0",
+                "0",
+                "0"
+              ],
+              [
+                "1.0 (exp. 03), baseline",
+                "passed at step 24,691",
+                "0/3",
+                "291",
+                "0",
+                "13"
+              ],
+              [
+                "0.10",
+                "passed at step 26,846",
+                "0/3",
+                "119",
+                "36",
+                "3"
+              ],
+              [
+                "0.25",
+                "missed: MSE 1.025243023e-6 at 30,000",
+                "not run",
+                "",
+                "",
+                ""
+              ],
+              [
+                "0.50",
+                "passed at step 26,052",
+                "0/3",
+                "178",
+                "175",
+                "0"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Why · the dial",
+        "gist": "**If a dial doesn't fix the problem at any setting, the idea is wrong, not the setting.**",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**If a dial doesn't fix the problem at any setting, the idea is wrong, not the setting.** Turning the weight down traded one kind of trouble for another. At 0.10 the clipping dropped but limited frames and unsafe contacts showed up. At 0.50 the unsafe contacts went away and the limiter fired on far more frames. No weight that trained came out clean."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Weight 0.25 stopped at 30,000 steps just above the bar. File: `artifacts/so_arm101_v2/quarantine_mujoco_3_11_0/oracle_distillation/recovery_weight_ablations/187b171bdf0fd39e/report.json`."
+          }
+        ]
+      },
+      {
+        "name": "Why · static check",
+        "gist": "**My static check was useless: even the clone with no recovery rows failed it.** A check that fails the known-clean case cannot gate anything.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**My static check was useless: even the clone with no recovery rows failed it.** In the simulator that clone had zero clipped, limited or unsafe frames. Like a smoke alarm that goes off when you make toast. A check that fails the known-clean case cannot gate anything, so it became a log line. A real three-try run from the normal start in MuJoCo stayed the first safety check I trusted."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "Only the weight changed and the failures repeat exactly. It ran on the wrong MuJoCo version, with one seed, the normal start only, in sim.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "Only the weight changed between candidates; I reused the 8 rows unchanged.",
+                "ok": true
+              },
+              {
+                "text": "The failures repeat exactly across the three tries.",
+                "ok": true
+              },
+              {
+                "text": "These runs used MuJoCo 3.11.0 by accident (a stray pip install; the project pins 3.9.0). The reports went to a quarantine folder and the training was not re-run. The log says the conclusion did not depend on the exact counts.",
+                "ok": false
+              },
+              {
+                "text": "One seed, three weights, normal start only. Simulation only.",
+                "ok": false
+              },
+              {
+                "text": "The record's \"0/3 at every weight\" is slightly off: weight 0.25 never ran in the simulator because it missed the offline bar.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The MuJoCo version problem is experiment 09."
+          }
+        ]
+      },
+      {
+        "name": "Takeaway",
+        "gist": "If a dial doesn't fix the problem at any setting, the idea is wrong. And test a checker on a known-good case before trusting it.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "If a dial doesn't fix the problem at any setting, the idea is wrong, not the setting. And test your checker on a known-good case before you trust it."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Check whether the clone is missing information: velocity, contact and history inputs.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Do velocity, contact and history inputs fix the clone? (experiment 05)",
+                "why": "Maybe the network cannot tell a recovery state from a normal one."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "Finished on Aug 2: three retrains, two closed-loop tests, one static scan. All on the wrong MuJoCo version.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                       result\nweight 0.10                 trouble  passed offline at step 26,846, then 0/3\nweight 0.25                 trouble  stopped at 30,000 just above the bar, not run\nweight 0.50                 trouble  passed offline at step 26,052, then 0/3\nstatic command-bound scan   ok       fails the weight-0 control too, telemetry only"
+          },
+          {
+            "kind": "text",
+            "text": "The failed stages are the result. What went wrong was the setup: like experiment 03, these runs used MuJoCo 3.11.0 instead of the pinned 3.9.0, and they were never re-run."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Recovery and observability gates committed Aug 2 in `c51eb7e`. Research-log entry committed in `87667eb` (entries 02 to 36). Missing: the report sits under `artifacts/so_arm101_v2/quarantine_mujoco_3_11_0/` (wrong MuJoCo version) and was not re-run. No replay command is recorded."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/research-log/04-recovery-weights.md",
+                "note": "the log entry"
+              },
+              {
+                "path": "notes/karpathy-style-rebuild-plan.md",
+                "note": "\"Current takeaway\" section: the weight ablation numbers"
+              },
+              {
+                "path": "notes/bounded-observability-gate.md",
+                "note": "weight-1.0 control row and the MuJoCo addendum"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/quarantine_mujoco_3_11_0/oracle_distillation/recovery_weight_ablations/187b171bdf0fd39e/report.json",
+                "note": "the ablation summary (exists; cited by the plan, not opened)"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

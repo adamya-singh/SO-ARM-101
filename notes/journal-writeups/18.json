@@ -281,5 +281,438 @@
         "note": "pad 1 and certification · checker fix"
       }
     ]
+  },
+  "post": {
+    "title": "18. Can the scripted teacher pick up the new 20 mm cube with a strict grasp?",
+    "tldr": "Yes, all 15 certification episodes, but only after I found the grasp checker had been measuring the jaws' closing direction along the wrong line. Moving the grasp to the jaw tips and then fixing the checker closed the teacher gate for the bench task.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "The project moved to the real bench task. The teacher script lifted the new, smaller cube but the grasp checker never once registered a strict grasp.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "After a month off, I moved to the real bench task: a 20 mm cube on a 2 inch white square, 8.5 inches in front of the arm base. Pick it up, put it back. The teacher (a hand-written script that drives the sim arm using facts a real robot would not have, like the exact cube position) has to do this perfectly first, because its episodes are what the policy learns from. It lifted the cube but never registered a strict grasp, meaning both jaws pressing on opposite faces of the cube."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* the grasp checker (the code calls it the detector) compares each contact's push direction with the jaws' closing direction and wants them within 25 degrees. It scored the alignment just under that threshold. I didn't know if this was tuning or geometry."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Cube",
+                "20 mm, black (the August work used a 25 mm cube)"
+              ],
+              [
+                "Square",
+                "50.8 mm, white, 8.5 inches in front of the arm base"
+              ],
+              [
+                "Lift before the fix",
+                "about 29 mm, with no strict grasp"
+              ],
+              [
+                "Alignment score",
+                "0.888 (a cosine)"
+              ],
+              [
+                "Threshold",
+                "0.906, the cosine of 25 degrees"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "A safety frame is a simulation step where a command broke a safety limit; any such frame spoils the episode. The jaws have four pad positions along their length, pad 4 deepest and pad 1 at the tips. The gripper angle is in radians, and smaller means more closed."
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "I worked out where each of the four jaw pads pinches a 20 mm cube and how far the checker's idea of the closing direction is from the real one there. Then I tried the grasp at the jaw tips.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "For each of the four pads I measured the gripper angle where it pinches a 20 mm cube. Then I worked out how far the checker's reference line sits from the true pad normal (the direction straight out of the pad face) at that angle. The reference was the line between two tip markers on the jaws. Then I tried the fix that leaves the checker alone: grasp at pad 1, scan its settings, and run certification, the teacher's fixed test."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if it's tuning, sweep parameters. If it's geometry, move the grasp or fix the checker."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Checker reference line",
+                "between two tip markers, 18.6 mm apart vertically"
+              ],
+              [
+                "Certification",
+                "normal cube position plus four positions 10 mm off along each axis, 3 repeats each: 15 episodes"
+              ],
+              [
+                "Pass bar",
+                "15/15 complete with zero safety frames (gate 2 in the bench plan)"
+              ],
+              [
+                "Pad 1 scan",
+                "approach angle, height offset, depth lead, on the five certification positions"
+              ],
+              [
+                "Chosen setting",
+                "pad 1, 78 deg approach, offset 0, lead 0"
+              ],
+              [
+                "Scene",
+                "512f897d"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Predictions",
+        "gist": "One bar was written down before the run: the plan's certification gate. It held.",
+        "story": [
+          {
+            "kind": "predictions",
+            "items": [
+              {
+                "text": "The teacher finishes all 15 certification episodes with zero safety frames.",
+                "result": "held"
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Outcome",
+        "gist": "Geometry, twice. Only the jaw tips could pass the old checker, and the grasp there certified 15 of 15. Then the checker itself was corrected, and none of the old results moved.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Geometry, twice. The checker's line was off, so I moved the grasp to the jaw tips, and that certified 15/15, deterministic, with zero safety frames. Then, with my sign-off, the checker switched to the true closing direction, and the teacher re-certified 15/15 under it. The teacher gate for the bench task closed on Sep 6, so data capture was no longer blocked by the script. The camera gate was still open."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Teacher setting",
+              "Passes on the 5 positions",
+              "Fewest strict-grasp frames",
+              "Safety frames",
+              "Corner rejections"
+            ],
+            "rows": [
+              [
+                "pad 4 (before)",
+                "no strict grasp, lifts about 29 mm",
+                "",
+                "",
+                ""
+              ],
+              [
+                "pad 1, 78 deg, offset 0, lead 0 (chosen)",
+                "5/5",
+                "151",
+                "0",
+                "0"
+              ],
+              [
+                "pad 1, offset -4 to +2 mm, lead 0",
+                "5/5 each",
+                "151",
+                "0",
+                "0"
+              ],
+              [
+                "pad 1, offset +4 mm, lead 0",
+                "5/5",
+                "99",
+                "0",
+                "151 to 331"
+              ],
+              [
+                "pad 1, lead -3 mm",
+                "5/5",
+                "81 to 99",
+                "0",
+                "63 to 154"
+              ],
+              [
+                "pad 1, lead +3 mm",
+                "0 to 4/5",
+                "0",
+                "0",
+                "IK failure or edge contacts"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "The chosen setting first passed under the old checker and was re-certified 15/15 after the checker fix."
+          }
+        ]
+      },
+      {
+        "name": "Why · the checker's line",
+        "gist": "**The checker measured the closing direction along the wrong line.** It was off by about the whole tolerance, so a clean pinch at pads 2 to 4 could never pass.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The checker measured the closing direction along the wrong line.** It used the line between two tip markers, and that line is tilted away from the real closing direction by about the whole 25 degree tolerance. It gets worse as the jaw closes. Like checking a door is shut with a line from the handle to the hinge. So a clean face pinch at pads 2 to 4 was rejected no matter how good the contact was, and only pad 1 could pass."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "jaw pad",
+              "log": false,
+              "bars": [
+                {
+                  "label": "pad 4",
+                  "value": 30.7,
+                  "tone": "bad",
+                  "top": "fails"
+                },
+                {
+                  "label": "pad 3",
+                  "value": 27.3,
+                  "tone": "bad",
+                  "top": "fails"
+                },
+                {
+                  "label": "pad 2",
+                  "value": 25.4,
+                  "tone": "bad",
+                  "top": "fails"
+                },
+                {
+                  "label": "pad 1",
+                  "value": 24.0,
+                  "tone": "good",
+                  "top": "passes"
+                }
+              ],
+              "marks": [
+                {
+                  "y": 25,
+                  "label": "25 deg limit"
+                }
+              ]
+            },
+            "caption": "**Only the jaw tips sit inside the limit.** Degrees between the checker's reference line and the true pad normal, at the gripper angle where each pad pinches a 20 mm cube. Pad 1 passes with cosine 0.913."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Pad",
+              "Gripper angle at pinch (rad)",
+              "Reference line off the pad normal",
+              "Can pass the 25 degree check"
+            ],
+            "rows": [
+              [
+                "pad 4 (the old 25 mm grasp)",
+                "-0.152",
+                "30.7 deg (at -0.15)",
+                "no"
+              ],
+              [
+                "pad 3",
+                "-0.063",
+                "27.3 deg (at -0.06)",
+                "no"
+              ],
+              [
+                "pad 2",
+                "-0.003",
+                "25.4 deg (at 0)",
+                "no"
+              ],
+              [
+                "pad 1 (jaw tips)",
+                "+0.055",
+                "24.0 deg",
+                "yes, cosine 0.913"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Why · fixing the checker",
+        "gist": "**Correcting the checker was a fix, not a loosening.** Every old result came out the same under the new one, and it turns out the old grasps had only just passed.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Correcting the checker was a fix, not a loosening.** Changing a pass criterion can quietly make a task easier, so the test is whether every old result stays the same. With my sign-off the closing direction became the bisector of the two pad normals (the line halfway between them). I re-ran the old 25 mm task on its five scenarios under both. Nothing moved: same strict-frame counts, same rollout fields, and the old gate is still proven and deterministic. Turns out the old grasps had passed the old line by only 0.002."
+          },
+          {
+            "kind": "table",
+            "head": [
+              "Checker reference",
+              "Strict-grasp frames, five old scenarios",
+              "Lowest alignment cosine there",
+              "Threshold"
+            ],
+            "rows": [
+              [
+                "tip-marker line (old)",
+                "48 / 63 / 48 / 50 / 47",
+                "0.908",
+                "0.906"
+              ],
+              [
+                "pad-normal bisector (pad_normals_v2)",
+                "48 / 63 / 48 / 50 / 47",
+                "1.0",
+                "0.906"
+              ]
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The new reference (version `pad_normals_v2`) is at most 4.9 degrees off either pad. The old tip-line mode is kept only to reproduce old numbers. The teacher stays at pad 1 because it has 0.23 rad of closing travel to spare; pad 4 would pinch 0.02 rad from the mechanical limit."
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "The checker fix leaves every old result unchanged, and certification is deterministic. It is sim only, the pad scans were scratch work, and this approach was replaced the next day.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "The old 25 mm task gives the same strict-frame counts and rollout fields under the old and the new checker, so the fix did not loosen anything for past results.",
+                "ok": true
+              },
+              {
+                "text": "Certification is deterministic and uses the same preflight machinery as before.",
+                "ok": true
+              },
+              {
+                "text": "The checker version goes into every capture identity and the certification folder name, so old-checker evidence can't pass for current evidence.",
+                "ok": true
+              },
+              {
+                "text": "Simulation only. The camera and the joint mapping to the real arm were not checked yet (experiments 19 to 21).",
+                "ok": false
+              },
+              {
+                "text": "The pad 1 scans ran from scratch scripts and are only summarised in the runbook.",
+                "ok": false
+              },
+              {
+                "text": "The 78 degree approach was replaced the next day by a 5 degree near-vertical one (experiment 20), and the scene changed again later. This 15/15 is for scene 512f897d.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "Check the checker.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Check the checker. A metric that's almost right can quietly decide which solutions are allowed to exist. The rule that came out of this: any future change to the grasp checker bumps its version and re-runs the old-task comparison to show what moved."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Two follow-ups: compare the sim wrist camera with the real one, and measure the joint map.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Does the sim wrist camera show what the real one shows?",
+                "why": "The camera comparison was still pending when the teacher was certified. That is experiment 19."
+              },
+              {
+                "title": "Does a joint angle in the sim mean the same angle on the real arm?",
+                "why": "Measuring the joint map (experiment 20) later showed the 78 degree approach was not usable, and the teacher was retuned."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "All three stages finished on Sep 6. Nothing went wrong.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                                result   note\npad geometry                         ok       pinch angle and line error for each pad\ngrasp moved to pad 1, certified      ok       15/15, zero safety frames, old checker\nchecker corrected, old task re-run   ok       old 25 mm gate unchanged, teacher 15/15 again"
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Committed in `09b72aa` (grasp moved to pad 1, certified 15/15) and `41d628e` (checker measures the pad closing axis). Research-log entry 18 exists, and it is recorded in the bench runbook and the notebook. Nothing is missing."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/research-log/18-bench-teacher-and-detector.md",
+                "note": "research-log entry"
+              },
+              {
+                "path": "notes/bench-pick-replace-v1.md",
+                "note": "runbook: 'Why the grasp moved from pad 4 to pad 1', scan table, run gates"
+              },
+              {
+                "path": "notes/vision-rung-notebook.md",
+                "note": "September 6 entries (24.0 deg at pad 1, 15/15)"
+              },
+              {
+                "path": "memory/bench-grasp-detector-geometry.md",
+                "note": "project memory note: cosine 0.913 at pad 1, margin 0.908 vs 0.906"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/simulation/detector_pad_axis_check/",
+                "note": "old-task comparison report (folder seen, numbers taken from the runbook)"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/teacher_certification/512f897da336467a-pad_normals_v2/",
+                "note": "certification folder for this scene (seen, not opened)"
+              },
+              {
+                "path": "commits 09b72aa · 41d628e",
+                "note": "pad 1 and certification · checker fix"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

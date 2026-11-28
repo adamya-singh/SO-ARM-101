@@ -183,5 +183,379 @@
         "note": "the gate report (exists; cited by the note, not opened)"
       }
     ]
+  },
+  "post": {
+    "title": "5. Does the clone fail because it is missing information: velocities, contact or recent history?",
+    "tldr": "No. Giving it velocities, contact flags and recent history didn't help: all three versions memorized fast and failed every try. The gap is coverage of the states the policy visits, not features.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "The clone only sees joint positions, the cube's position and a progress clock. Maybe it can't tell a recovery state from a normal one.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The clone (a small network trained to copy the teacher, a script that cheats by reading the cube's true position) only sees joint positions, the cube's position and a progress clock. No velocities, no idea if it's touching the cube. Maybe it can't tell a recovery state from a normal one."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* every clone so far failed every try, and its input list is missing all of that. I didn't know if any of it mattered."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The clone is width 256 with 10 inputs, trained on the 450-step teacher recording plus the 8 recovery rows from experiment 03 (the teacher's command after a small nudge)."
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "I added inputs in three steps, same data and model each time: velocities, then contact flags, then the previous two frames. Three tries each.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Add inputs in three steps, same data and model each time. An input schema is just the list of things the network is shown. First dynamics (velocities of the robot and cube), then contact flags (whether the jaws touch the cube, computed only from the past), then history (the previous two frames). Three tries each from the normal start. I fixed the order and a stop rule before the runs: no fourth schema, no tuning."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if the right input lets it tell states apart, closed loop should improve. If all three fail, missing inputs aren't the problem on their own."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Data",
+                "450 normal rows + 8 recovery rows"
+              ],
+              [
+                "Network",
+                "width 256, seed 101"
+              ],
+              [
+                "Recovery weight",
+                "1.0"
+              ],
+              [
+                "Schedule",
+                "30k steps"
+              ],
+              [
+                "Schemas, in order",
+                "dynamics (26 inputs), plus contact (29), plus two-frame history (57)"
+              ],
+              [
+                "Memorization bar",
+                "MSE at most 1e-6 on the 450 normal rows"
+              ],
+              [
+                "Test",
+                "3 deterministic tries from the normal start"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Clipped means a command was cut at a joint limit, limited means cut by the speed limiter. MSE is mean squared error. Before training, contact and history were added without future information, and all 450 + 8 states replayed within tolerance."
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "All three richer input sets memorized the recording far faster, and all failed every try. None grasped the cube.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "All three hit the memorization bar much sooner than the control, then failed every try. None even grasped the cube:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "inputs",
+              "log": false,
+              "bars": [
+                {
+                  "label": "10",
+                  "value": 24691,
+                  "tone": "grey",
+                  "top": "0/3"
+                },
+                {
+                  "label": "+ dynamics",
+                  "value": 2553,
+                  "tone": "accent",
+                  "top": "0/3"
+                },
+                {
+                  "label": "+ contact",
+                  "value": 2266,
+                  "tone": "accent",
+                  "top": "0/3"
+                },
+                {
+                  "label": "+ history",
+                  "value": 1507,
+                  "tone": "accent",
+                  "top": "0/3"
+                }
+              ]
+            },
+            "caption": "**Faster memorization, same failure.** Training steps to reach the memorization bar, labelled with successes from the normal start. The 10-input control is the experiment 03 clone."
+          },
+          {
+            "kind": "text",
+            "text": "The observability branch closed as not resolved. The step written down next was to collect full teacher corrections from the states the clone itself reaches, not a fourth input list."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Inputs",
+              "Steps to bar",
+              "Normal MSE",
+              "Normal start",
+              "Clipped / limited / unsafe",
+              "Max height gain"
+            ],
+            "rows": [
+              [
+                "10 inputs (exp. 03 clone), baseline",
+                "24,691",
+                "9.9998e-7",
+                "0/3",
+                "291 / 0 / 13",
+                "5.173 mm"
+              ],
+              [
+                "+ dynamics (26)",
+                "2,553",
+                "9.9602e-7",
+                "0/3",
+                "385 / 5 / 1",
+                "3.200 mm"
+              ],
+              [
+                "+ contact (29)",
+                "2,266",
+                "9.8383e-7",
+                "0/3",
+                "85 / 0 / 0",
+                "0.061 mm"
+              ],
+              [
+                "+ history (57)",
+                "1,507",
+                "9.9969e-7",
+                "0/3",
+                "74 / 25 / 0",
+                "0.808 mm"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Status in the gate report: `closed_loop_not_resolved`."
+          }
+        ]
+      },
+      {
+        "name": "Why · nothing new",
+        "gist": "**The contact flags and history were identical between each normal state and its recovery state.** So they added zero new information.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The contact flags and history were identical between each normal state and its recovery state.** Each nudge started from the same previous moment, so the history matched, and the contact flags matched at all eight pairs. They added zero new information. Like asking a witness who was looking the other way."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "I compared each feature between every normal state and its recovery partner at the 8 anchors."
+          }
+        ]
+      },
+      {
+        "name": "Why · coverage",
+        "gist": "**Velocities did tell the states apart, and it still failed.** The real gap is coverage: the policy wanders through a continuous range of states, and it had seen 8.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Velocities did tell the states apart, and it still failed.** They separated the pairs most strongly near first contact, seating, transport and placement. So seeing the difference was not enough. The real gap was coverage: the policy wanders through a continuous range of states, and it had seen 8 isolated corrections."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Why · fewer clips",
+        "gist": "**Less clipping was not progress.** The contact and history models clipped less than the control, but one never reached meaningful contact and the other lifted the cube under a millimetre.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Less clipping was not progress.** The contact and history models clipped less than the control, which looks like a win until you check the lift. The contact model never reached meaningful contact, and the history model lifted the cube less than a millimetre. Quiet is not the same as good."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "inputs",
+              "log": true,
+              "bars": [
+                {
+                  "label": "10",
+                  "value": 5.173,
+                  "tone": "grey",
+                  "top": "291 clip"
+                },
+                {
+                  "label": "+ dynamics",
+                  "value": 3.2,
+                  "tone": "accent",
+                  "top": "385 clip"
+                },
+                {
+                  "label": "+ contact",
+                  "value": 0.061,
+                  "tone": "accent",
+                  "top": "85 clip"
+                },
+                {
+                  "label": "+ history",
+                  "value": 0.808,
+                  "tone": "accent",
+                  "top": "74 clip"
+                }
+              ]
+            },
+            "caption": "**Max cube height gain in mm, log scale**, labelled with clipped frames per try from the normal start."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "Only the inputs changed, the order was fixed beforehand and failures repeat exactly. It ran on the wrong MuJoCo version and rejects only a narrow idea.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "Only the input schema changed; data, width, seed, schedule, thresholds and safety path were fixed.",
+                "ok": true
+              },
+              {
+                "text": "Every failure repeated exactly across three deterministic runs.",
+                "ok": true
+              },
+              {
+                "text": "I fixed the order of the three schemas and the stop rule (no fourth schema, no tuning) before the runs.",
+                "ok": true
+              },
+              {
+                "text": "These runs used MuJoCo 3.11.0 by accident (a stray pip install; the project pins 3.9.0). The reports went to a quarantine folder and the training was not re-run. The log says the conclusion did not depend on the exact counts.",
+                "ok": false
+              },
+              {
+                "text": "This rejects only the narrow idea that these inputs alone explain the failure. With 8 isolated corrections it cannot say inputs never matter.",
+                "ok": false
+              },
+              {
+                "text": "One seed, normal start only. Simulation only.",
+                "ok": false
+              },
+              {
+                "text": "The record builds this on experiment 02, but the data it used (450 + 8 rows) and its control row come from experiment 03.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The MuJoCo version problem is experiment 09."
+          }
+        ]
+      },
+      {
+        "name": "Takeaway",
+        "gist": "Before adding an input, check that it differs between the cases you want the model to separate.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Before adding an input, check that it actually differs between the cases you want the model to separate."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Record the teacher correcting the clone's own mistakes, from the states the clone actually reaches.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Does recording the teacher correcting the clone's own mistakes fix it? (DAgger, experiment 06)",
+                "why": "The gap is coverage of visited states, not features."
+              }
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "DAgger here means collecting full teacher corrections from the states the clone itself reaches."
+          }
+        ]
+      },
+      {
+        "name": "How it ran",
+        "gist": "Finished on Aug 2: three input schemas, each trained once and tried three times. All on the wrong MuJoCo version.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                               result\nannotate rows                       ok       no future info, 450 + 8 states replay in tolerance\ndynamics (26 inputs)                trouble  bar at step 2,553, then 0/3 with unsafe contact\ndynamics + contact (29)             trouble  bar at step 2,266, then 0/3\ndynamics + contact + history (57)   trouble  bar at step 1,507, then 0/3\nfeature analysis                    ok       contact and history identical at all 8 pairs"
+          },
+          {
+            "kind": "text",
+            "text": "The failed stages are the result. What went wrong was the setup: like experiments 03 and 04, these runs used MuJoCo 3.11.0 instead of the pinned 3.9.0, and they were never re-run."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Committed: `c51eb7e` (Add bounded observability and recovery gates, Aug 2). Written up in `notes/bounded-observability-gate.md`. Research-log entry committed in `87667eb` (entries 02 to 36). Missing: the gate report sits under `artifacts/so_arm101_v2/quarantine_mujoco_3_11_0/` (wrong MuJoCo version) and was not re-run. No replay command is recorded."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/research-log/05-more-inputs.md",
+                "note": "the log entry"
+              },
+              {
+                "path": "notes/bounded-observability-gate.md",
+                "note": "the decision note with the results table"
+              },
+              {
+                "path": "notes/karpathy-style-rebuild-plan.md",
+                "note": "rebuild plan; its Progress status block has the numbers"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/quarantine_mujoco_3_11_0/oracle_distillation/observability_gates/3cdb2c3d2c467a5b/report.json",
+                "note": "the gate report (exists; cited by the note, not opened)"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

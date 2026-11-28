@@ -232,5 +232,466 @@
         "note": "harness · ladder v2 · results · inheritance runs"
       }
     ]
+  },
+  "post": {
+    "title": "55. What can RL from scratch learn in the arm simulator?",
+    "tldr": "Reaching and descending, yes. Grasping stalls and lifting never starts. Here a ladder beats flat RL on the same reward, the opposite of the toy, and the inheritance test could not be read because its main run under-learned.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "The toy said what a ladder needs and that the top stage inherits. The toy has no arm. Before spending a day on from-scratch RL for the arm, I wanted to know what it costs and where it stops.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Experiment 54 found, in a toy world, what a ladder of stages needs and that a top stage inherits the reach of the stages below it. But the toy is a point gripper with no arm and no camera. Before spending a day on from-scratch RL for the real task, I wanted to know what it costs in the arm simulator and where it stops."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* the toy is the only evidence so far, and inheritance has never been shown with arm physics. What I didn't know was whether a random policy can learn even the easy stages there, and whether the toy's result shows up."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Experiment",
+        "gist": "I trained PPO from scratch on the SO-101 scene with state inputs, no camera: a reach run, three versions of a lift ladder against flat RL, then the toy's inheritance test with a control.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "I built a harness that trains a policy from scratch with PPO (the RL method), never showing it the teacher, the hand-written script that solves the task with privileged information. It runs the nominal SO-101 scene on state inputs: joint angles, the jaw point, the cube and the target. No camera. Every command passes the certified command gate, the safety check every command goes through. I ran a reach run, then a lift ladder in three versions against a flat run (one policy on the whole chain, same reward, no stages). Then the inheritance test: reach on all placements and descend on the left half only, against a control with both on the left half."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if reach and descend learn in a few million steps, from-scratch RL is affordable for the low stages. If descend then works on the right half it never trained on, the toy's inheritance holds on the arm."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Harness",
+                "tools/rg_arm.py, PPO from scratch"
+              ],
+              [
+                "Scene",
+                "nominal SO-101, certified command gate and physics"
+              ],
+              [
+                "Inputs",
+                "joint angles, jaw point, cube, target square; no camera"
+              ],
+              [
+                "Training placements",
+                "7200"
+              ],
+              [
+                "Scoring",
+                "success rate (0 to 1) per stage on held-out placements; 96 of the 100 held-out probe placements"
+              ],
+              [
+                "Seeds",
+                "one per run"
+              ],
+              [
+                "Speed",
+                "about 350 to 600 steps per second per run"
+              ],
+              [
+                "Lift v1",
+                "lift after reach, and lift flat"
+              ],
+              [
+                "Lift v2",
+                "four stages with shaped replay, against flat on the same reward, 6.0 M steps"
+              ],
+              [
+                "Lift v3",
+                "staged, no replay, unsaturated outputs"
+              ],
+              [
+                "Inheritance",
+                "3.0 M steps each, 28 held-out placements per half"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Stages: reach or hover (jaw point above the cube with the gripper open), descend, grasp (a strict two-sided grasp), lift. Held-out placements are cube positions never used in training."
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "Reaching works and a ladder gets descend far above flat RL. Grasping stalls and lifting stays at zero. The inheritance test is not readable.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The ladder gets two stages down. Neither run lifts:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 1,
+              "rows": [
+                {
+                  "label": "staged: hover",
+                  "value": 0.96,
+                  "note": "",
+                  "tone": "accent"
+                },
+                {
+                  "label": "flat: hover",
+                  "value": 0.28,
+                  "note": "at best",
+                  "tone": "grey"
+                },
+                {
+                  "label": "staged: descend",
+                  "value": 0.72,
+                  "note": "",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "flat: descend",
+                  "value": 0.07,
+                  "note": "",
+                  "tone": "grey"
+                },
+                {
+                  "label": "staged: grasp",
+                  "value": 0.23,
+                  "note": "at best",
+                  "tone": "accent"
+                },
+                {
+                  "label": "flat: grasp",
+                  "value": 0.11,
+                  "note": "0.06 to 0.11",
+                  "tone": "grey"
+                },
+                {
+                  "label": "staged: lift",
+                  "value": 0.0,
+                  "note": "",
+                  "tone": "accent"
+                },
+                {
+                  "label": "flat: lift",
+                  "value": 0.0,
+                  "note": "",
+                  "tone": "grey"
+                }
+              ]
+            },
+            "caption": "**The ladder beats flat RL on the same reward at every stage it reaches.** Success rate per stage on held-out placements, the v2 runs at 6.0 M steps. On its own, a reach run gets 0.96 at 2.0 M steps."
+          },
+          {
+            "kind": "text",
+            "text": "Reaching and descending can be learned from scratch in a few million steps, about an hour and a half on this machine. Lift from scratch is unsolved. Vision is not in any of this: from-scratch RL from pixels at this speed is out of reach here, so the route would be state-input RL policies distilled into the vision policy (the vision policy is trained to copy them). What is still unknown is whether inheritance holds on the arm."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Run",
+              "Result on held-out placements",
+              "Steps"
+            ],
+            "rows": [
+              [
+                "reach (jaw point to 45 mm above the cube)",
+                "0.80, then 0.96",
+                "1.0 M, 2.0 M"
+              ],
+              [
+                "v1: lift after reach, and lift flat",
+                "0.00",
+                "through 5 M"
+              ],
+              [
+                "v2 flat, same reward",
+                "hover up to 0.28, descend 0.07, grasp 0.06 to 0.11, lift 0.00",
+                "6.0 M"
+              ],
+              [
+                "v2 staged, shaped replay",
+                "hover 0.96, descend 0.72, grasp 0.23 (best), lift 0.00",
+                "6.0 M"
+              ],
+              [
+                "v3 staged, no replay, unsaturated outputs",
+                "hover 0.89 at 1.5 M, descend 0.29 at 2.0 M",
+                "stopped at 2.0 M"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "v2 flat is the baseline. v3 stopped at 2.0 M, so it cannot be compared with v2 at 6 M."
+          }
+        ]
+      },
+      {
+        "name": "Why · the safety gate",
+        "gist": "**Random exploration froze the arm.** The gate holds the whole command when one joint is out of bounds, so I had to clip commands into the bounds before any curve meant anything.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Random exploration froze the arm.** The command gate holds the whole command when any one joint is out of bounds. A random policy asks for out-of-bounds joints all the time, so a large share of its actions were held and the arm just sat there. Like a bouncer who turns away the whole group because one person has no ID. The fix was to clip commands into the bounds in the harness before they reach the gate."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Before clipping, 40 to 50% of actions were held."
+          }
+        ]
+      },
+      {
+        "name": "Why · the closed gripper",
+        "gist": "**Lift v1 never learned because the gripper starts nearly closed.** It has to open before it descends, and the reward did not say so.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Lift v1 never learned because the gripper starts nearly closed.** To pick up the cube it has to open wide before it goes down, and nothing in the reward said so. So lift stayed at zero for the whole run. In the later ladders the hover stage asks for the gripper open."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The gripper starts at 0.23 and must open to 0.86 before it descends. v1 stayed at 0.00 through 5 M steps."
+          }
+        ]
+      },
+      {
+        "name": "Why · the ladder wins here",
+        "gist": "**On the arm the ladder beats flat RL, the opposite of the toy.** Flat RL on the same reward barely descends. But grasping is where both stall, so lift never starts.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**On the arm the ladder beats flat RL, the opposite of the toy.** In the toy one shaped reward was best. Here flat RL on the same reward barely gets down to the cube, while the ladder gets there most of the time. Both stall at the grasp, which here means a strict two-sided grasp, the jaws closing on two opposite sides of the cube. Since grasp never gets going, lift never starts."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Why · inheritance unread",
+        "gist": "**The inheritance test is not readable.** The run with reach trained everywhere learned neither stage well, so there was nothing to inherit. The control shows what no inheritance looks like.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The inheritance test is not readable.** The run with reach trained everywhere learned neither stage well in its budget. Its reach is far below the earlier reach runs, and descend is poor even on the half it trained on. So the right half had nothing to inherit. The control did learn, and it shows what no inheritance looks like: good on its trained half, poor on the other."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 1,
+              "rows": [
+                {
+                  "label": "control: descend, left (trained)",
+                  "value": 0.82,
+                  "note": "",
+                  "tone": "grey"
+                },
+                {
+                  "label": "control: descend, right",
+                  "value": 0.18,
+                  "note": "never trained",
+                  "tone": "grey"
+                },
+                {
+                  "label": "reach everywhere: descend, left",
+                  "value": 0.21,
+                  "note": "trained",
+                  "tone": "accent"
+                },
+                {
+                  "label": "reach everywhere: descend, right",
+                  "value": 0.0,
+                  "note": "never trained",
+                  "tone": "accent",
+                  "strong": true
+                }
+              ]
+            },
+            "caption": "**The main run under-learned, so its zero on the right half says nothing.** Descend success rate on held-out placements, 3.0 M steps each, 28 per half."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Run",
+              "Reach, left / right",
+              "Descend, left (trained)",
+              "Descend, right (never trained)"
+            ],
+            "rows": [
+              [
+                "reach everywhere, descend on the left",
+                "0.39 / 0.64 at best",
+                "0.21",
+                "0.00"
+              ],
+              [
+                "control: both on the left only",
+                "0.75 / 0.32",
+                "0.82",
+                "0.18"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Earlier reach runs reached 0.96. Files: `inherit_reach_all_s0.log`, `inherit_reach_L_s0.log`."
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "Every run used the certified gate and physics and was scored on held-out placements. It is one seed per run, two runs were killed early, and nothing was registered before the runs.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "Every run uses the certified command gate and physics, and is scored on held-out placements.",
+                "ok": true
+              },
+              {
+                "text": "The v2 staged and flat runs use the same reward and were read at the same step count (6.0 M).",
+                "ok": true
+              },
+              {
+                "text": "One seed per run.",
+                "ok": false
+              },
+              {
+                "text": "Both v2 runs were killed by mistake at 6 of 7 M steps, when a cleanup command for the toy matched their workers. Their curves to 6 M are saved.",
+                "ok": false
+              },
+              {
+                "text": "I stopped v3 at 2.0 M steps to free the CPU for the inheritance runs, so it cannot be compared with v2 at 6 M.",
+                "ok": false
+              },
+              {
+                "text": "The inheritance test has 28 held-out placements per half and one seed, and its main run under-learned.",
+                "ok": false
+              },
+              {
+                "text": "State inputs only, no camera. Simulation only, on the nominal SO-101 scene.",
+                "ok": false
+              },
+              {
+                "text": "I didn't write down a prediction or a pass bar before these runs.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "Check what exploration does to the safety layer before reading any RL curve.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Check what exploration does to the safety layer before reading any RL curve. Here the gate held the whole command whenever one joint was out of bounds, so random exploration froze the arm until the harness clipped commands into the bounds first."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Redo the inheritance test with a reach stage that learns, get past the grasp, and apply the toy's four conditions to the arm ladder.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Re-run the arm inheritance test with a reach stage that actually learns",
+                "why": "The toy result (experiment 54) has not been tested in the arm simulator yet."
+              },
+              {
+                "title": "Get past the grasp stage",
+                "why": "Grasp stalls at 0.23 under the strict two-sided grasp, so lift never starts."
+              },
+              {
+                "title": "Apply the toy's four conditions to the arm ladder",
+                "why": "Prefix stages, each step its own stage, unsaturated outputs, success-only replay."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "Seven runs over Nov 22, one seed each. Both v2 runs were killed by mistake near the end, v3 was stopped early, and the inheritance run under-learned.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                     result   note\nharness                   ok       PPO from scratch, state inputs, commands clipped inside the gate's bounds\nreach                     ok       0.80 at 1.0 M steps, 0.96 at 2.0 M\nv1 lift                   ok       0.00 through 5 M; the gripper has to open first\nv2 staged and flat        trouble  killed by mistake at 6 of 7 M; curves to 6 M saved\nv3 staged, no replay      trouble  stopped at 2.0 M to free the CPU\ninheritance and control   trouble  3.0 M each; main run under-learned, not readable"
+          },
+          {
+            "kind": "text",
+            "text": "Three things went wrong. A cleanup command I ran for the toy matched the workers of both v2 runs and killed them just before they finished. I stopped v3 early to free the CPU for the inheritance runs. And the inheritance run itself did not learn reach well enough to test anything."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Committed in `2f9786a` (harness), `8e03fd3` (ladder v2), `fe57aa4` (results), `d3df4c8` (inheritance runs). Written up in Result 3 of `notes/rg-toy-20261122.md`. Missing: a research-log entry."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/rg-toy-20261122.md",
+                "note": "the write-up (Result 3 and what it means); every number here comes from it"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/rg_arm_20261122/v1_logs/reach_then_lift_s0.log",
+                "note": "reach 0.80 / 0.96 (checked)"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/rg_arm_20261122/inherit_reach_all_s0.log",
+                "note": "inheritance run, per-half curves (checked)"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/rg_arm_20261122/inherit_reach_L_s0.log",
+                "note": "control run (checked)"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/rg_arm_20261122/v2_runs",
+                "note": "staged and flat curves to 6 M steps"
+              },
+              {
+                "path": "tools/rg_arm.py",
+                "note": "the harness"
+              },
+              {
+                "path": "memory/overnight-rg-vla-20261122.md",
+                "note": "project memory note for the night"
+              },
+              {
+                "path": "commits 2f9786a · 8e03fd3 · fe57aa4 · d3df4c8",
+                "note": "harness · ladder v2 · results · inheritance runs"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

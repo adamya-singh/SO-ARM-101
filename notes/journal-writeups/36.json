@@ -341,5 +341,704 @@
         "note": "analysis · docs · intern note"
       }
     ]
+  },
+  "post": {
+    "title": "36. How far off is the jaw when it closes, and does the second look fix it?",
+    "tldr": "Measured in millimetres, the arm lands about 10 mm off against an 8 mm tolerance, and its second look at the cube fixes none of it. So the next fix is in the training data, not more data or a bigger model.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "The placement policies stopped memorizing, but they still score only 6 to 15 of 30 and catch the cube by an edge. I had concluded the loss had stopped predicting success.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Every placement policy scored somewhere from 6 to 15 out of 30, and the failures were cubes caught by an edge. A placement is one position and angle of the square target and the cube on the table. The policies had stopped memorizing their training placements, so that was not it anymore. I had concluded the loss (how far the network's commands are from the teacher's) had stopped predicting success."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* that conclusion was wrong. The policy that works 30/30 on a fixed target has a loss 150x lower than these. What I didn't know was how big that gap is at the jaw, how much error a grasp can take, and which part of the policy to fix."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "A policy is the network that drives the arm. Ours watches the wrist camera and outputs the next 90 joint commands at once, a chunk, at steps 0, 90, 180, 270 and so on. The task is to pick a 20 mm cube off a square target, lift it and put it back, in simulation. A scripted teacher that knows the cube's exact position solves the task, and the network learns to copy it from images alone. The loss is the mean squared difference between the network's chunk and the teacher's."
+          },
+          {
+            "kind": "text",
+            "text": "Held-out means ten placements the network never trained on. Closed loop means the network drives the simulated arm, and we count successes out of 30 (ten held-out placements, three tries each). The chunk that matters starts at step 90: the arm is in a survey pose looking down at the whole table, and the network must read where the cube is and plan the descent. The working policy is the older one that scores 30/30 held-out when the square never moves."
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "No new training. For every held-out rollout from experiments 32 to 35, I computed where the jaw was just before closing, relative to the cube, with the working policy's jaw position as the target.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "This is an analysis of existing rollouts, not a new run. For every rollout I computed where the jaw was just before closing, relative to the cube, using the working policy's jaw position as the target. Then I checked whether the error is a bias or a scatter, and whether the second chunk shrinks it. That chunk is predicted at step 180, when the camera is close above the cube."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* how big the grasp tolerance is, how far off we are, and which part of the policy to fix."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Runs",
+                "experiments 32 to 35: random shift 4 and 12, 480k steps, 2400 placements at three seeds, 4800 placements"
+              ],
+              [
+                "Closure point",
+                "jaw midpoint from the logged joint angles at step 250, just before closing"
+              ],
+              [
+                "Sample",
+                "first of three tries at each of 10 held-out placements, per run"
+              ],
+              [
+                "Target",
+                "the working policy's jaw point: same on all ten placements, median scatter 1.7 mm, max 4.1 mm"
+              ],
+              [
+                "Loss conversion",
+                "one normalised action unit is pi radians, so joint error = sqrt(loss) x 180 degrees"
+              ],
+              [
+                "Bias test",
+                "regress jaw position on target position about the centre of the training placements"
+              ],
+              [
+                "Second-look test",
+                "lateral error rms at step 179 (end of the first descent chunk) against step 250"
+              ],
+              [
+                "At step 180",
+                "the arm has finished its first descent and the camera is 46 mm above the cube"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Lateral error is the sideways distance between where the jaw is and where it should be. Open-loop means acting without using new observations to correct."
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "The grasp tolerates about 8 mm and the policies scatter by about 10 mm, so a third to a half land inside. The second look corrects nothing.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Every run lands far fewer placements than the working policy:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 10,
+              "rows": [
+                {
+                  "label": "working policy, fixed square",
+                  "value": 10,
+                  "note": "reference",
+                  "tone": "grey"
+                },
+                {
+                  "label": "1200 / 120k / shift 0",
+                  "value": 0,
+                  "note": "no shift",
+                  "tone": "grey"
+                },
+                {
+                  "label": "1200 / 120k / shift 4",
+                  "value": 3,
+                  "note": "",
+                  "tone": "accent"
+                },
+                {
+                  "label": "1200 / 120k / shift 12",
+                  "value": 3,
+                  "note": "",
+                  "tone": "accent"
+                },
+                {
+                  "label": "1200 / 480k / shift 12",
+                  "value": 0,
+                  "note": "",
+                  "tone": "accent"
+                },
+                {
+                  "label": "2400 / shift 12 / seed 202",
+                  "value": 5,
+                  "note": "",
+                  "tone": "blue"
+                },
+                {
+                  "label": "2400 / shift 12 / seed 101",
+                  "value": 2,
+                  "note": "",
+                  "tone": "blue"
+                },
+                {
+                  "label": "2400 / shift 12 / seed 303",
+                  "value": 4,
+                  "note": "",
+                  "tone": "blue"
+                },
+                {
+                  "label": "4800 / shift 12",
+                  "value": 2,
+                  "note": "",
+                  "tone": "soft",
+                  "strong": true
+                }
+              ]
+            },
+            "caption": "**No placement run gets near the working policy.** Successes out of 10 held-out placements, first try at each. Labels are placements / training steps / random image shift in pixels."
+          },
+          {
+            "kind": "text",
+            "text": "The policy is open-loop after the survey frame: one distant look has to deliver all the sideways precision, and it can't. The decision is a perturbed-teacher capture, so the second look learns to centre. What is still unknown is whether that works."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Run (10 placements)",
+              "Succeed",
+              "Lateral error median / max (mm)",
+              "Not descended",
+              "Yaw error median (deg)"
+            ],
+            "rows": [
+              [
+                "working fixed-square policy (baseline)",
+                "10",
+                "1.7 / 4.1",
+                "0",
+                "n/a"
+              ],
+              [
+                "1200 / 120k / shift 0 (baseline)",
+                "0",
+                "21.7 / 57.3",
+                "4",
+                "8.4"
+              ],
+              [
+                "1200 / 120k / shift 4",
+                "3",
+                "9.3 / 22.7",
+                "3",
+                "6.2"
+              ],
+              [
+                "1200 / 120k / shift 12",
+                "3",
+                "8.8 / 18.0",
+                "3",
+                "3.5"
+              ],
+              [
+                "1200 / 480k / shift 12",
+                "0",
+                "12.5 / 23.2",
+                "3",
+                "3.7"
+              ],
+              [
+                "2400 / shift 12 / seed 202",
+                "5",
+                "10.0 / 16.5",
+                "4",
+                "2.0"
+              ],
+              [
+                "2400 / shift 12 / seed 101",
+                "2",
+                "11.9 / 15.0",
+                "3",
+                "3.7"
+              ],
+              [
+                "2400 / shift 12 / seed 303",
+                "4",
+                "9.4 / 44.5",
+                "3",
+                "3.9"
+              ],
+              [
+                "4800 / shift 12",
+                "2",
+                "5.1 / 12.9",
+                "2",
+                "2.7"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Pooled over the six shift-12 runs (60 rollouts): successes have a lateral median of 4.6 mm, edge-lifts 12.0 mm, misses 14.0 mm. Yaw is not the limit: 2 to 4 degrees median, and successes reach 10."
+          }
+        ]
+      },
+      {
+        "name": "Why · loss in millimetres",
+        "gist": "**The loss was right all along.** In real units the placement policies are about ten times too imprecise, and the loss said so.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The loss was right all along.** A number means nothing alone. Their loss looked small next to where the tranche started, so I never checked it against a policy that works. In real units it's about 0.3 degrees of joint error versus 3, or roughly 1.7 mm versus 10 mm at the jaw. Think of a ruler you only ever compared with a worse ruler."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "policy",
+              "log": true,
+              "bars": [
+                {
+                  "label": "working policy",
+                  "value": 2.5e-06,
+                  "tone": "grey",
+                  "top": "1.7 mm"
+                },
+                {
+                  "label": "placement, best",
+                  "value": 0.00034,
+                  "tone": "accent",
+                  "top": "~10 mm"
+                },
+                {
+                  "label": "placement, worst",
+                  "value": 0.0006,
+                  "tone": "accent",
+                  "top": "~10 mm"
+                }
+              ]
+            },
+            "caption": "**The placement policies sit about 150x above the working policy.** Loss on the step-90 chunk, log scale, labelled with the error it means at the jaw."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Policy",
+              "Loss, step-90 chunk",
+              "Joint error (rms)",
+              "Error at the jaw"
+            ],
+            "rows": [
+              [
+                "working policy, fixed square (baseline)",
+                "2.5e-6",
+                "0.28 deg",
+                "about 1.7 mm"
+              ],
+              [
+                "placement policies",
+                "3.4e-4 to 6e-4",
+                "3.1 deg at 3e-4",
+                "about 10 mm"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "The tranche started from a loss of 4e-3, which is why 3e-4 looked small. This corrects two earlier statements: that the policies were \"within 2 to 4x of the working policy\" and that \"the loss stops predicting success near 3e-4\". Both are marked in place in the Sep 12 and Sep 13 notebook entries."
+          }
+        ]
+      },
+      {
+        "name": "Why · tolerance vs scatter",
+        "gist": "**The grasp takes about 8 mm of error, and the policies scatter by about 10.** That is exactly why only a third to a half succeed.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The grasp takes about 8 mm of error, and the policies scatter by about 10.** Within 8 mm, 13 of 20 tries succeeded. Beyond it, 3 of 22. The scatter is 11 mm at 1200 placements and 8 at 4800, so a third to a half land inside. That's the 6 to 15 of 30. It's like throwing darts at a board slightly smaller than your spread."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "run",
+              "log": false,
+              "bars": [
+                {
+                  "label": "working",
+                  "value": 1.7,
+                  "tone": "grey",
+                  "top": "10/10"
+                },
+                {
+                  "label": "1200 s0",
+                  "value": 21.7,
+                  "tone": "grey",
+                  "top": "0/10"
+                },
+                {
+                  "label": "1200 s4",
+                  "value": 9.3,
+                  "tone": "accent",
+                  "top": "3/10"
+                },
+                {
+                  "label": "1200 s12",
+                  "value": 8.8,
+                  "tone": "accent",
+                  "top": "3/10"
+                },
+                {
+                  "label": "480k s12",
+                  "value": 12.5,
+                  "tone": "accent",
+                  "top": "0/10"
+                },
+                {
+                  "label": "2400 s202",
+                  "value": 10.0,
+                  "tone": "blue",
+                  "top": "5/10"
+                },
+                {
+                  "label": "2400 s101",
+                  "value": 11.9,
+                  "tone": "blue",
+                  "top": "2/10"
+                },
+                {
+                  "label": "2400 s303",
+                  "value": 9.4,
+                  "tone": "blue",
+                  "top": "4/10"
+                },
+                {
+                  "label": "4800",
+                  "value": 5.1,
+                  "tone": "soft",
+                  "top": "2/10"
+                }
+              ],
+              "marks": [
+                {
+                  "y": 8,
+                  "label": "tolerance, about 8 mm"
+                }
+              ]
+            },
+            "caption": "**Most runs land their median outside the tolerance.** Median lateral error at closure in mm, labelled with successes out of 10. s = random image shift in pixels; 2400 runs are labelled by seed."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The 8 mm tolerance is read from the 42 rollouts that descended, in 4 mm bins (4/10, 9/10, 2/10, 1/12). It is an estimate, not a sharp edge. File: `tranche_analysis_20260918/closure_error_vs_reference.txt`."
+          }
+        ]
+      },
+      {
+        "name": "Why · scatter, not bias",
+        "gist": "**The error is an even scatter, not a pull toward the middle.** One distant look at a tiny cube is just good to about 10 mm.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The error is an even scatter, not a pull toward the middle.** A pull toward the middle of the table would mean the network is under-fitted, and more training fixes it. An even scatter means it can't see well enough. The slopes are basically 1, so it's scatter. One distant look at a cube 12 to 25 pixels wide is just good to about 10 mm, like reading a number plate from across a car park."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Regression of jaw position on target position about the centre of the training placements: slopes 0.95 to 1.00 (1 means no pull toward the middle), mean radial errors -0.2 to -5 mm. File: `tranche_analysis_20260918/shrinkage.txt`."
+          }
+        ]
+      },
+      {
+        "name": "Why · the second look",
+        "gist": "**The second look corrects nothing.** The teacher is always perfectly centred at step 180 in training, so the network never saw an off-centre view with its fix.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The second look corrects nothing.** At step 180 the cube fills a large part of the image, so fixing the error from there should be easy. It isn't fixed. In training the teacher is always perfectly centred at step 180, so the network never saw an off-centre view together with its fix. It's covariate shift again (the policy visits states in closed loop that its training data never contained), hidden one chunk later."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "lines",
+              "x": "episode step",
+              "log": false,
+              "series": [
+                {
+                  "name": "1200 placements",
+                  "tone": "accent",
+                  "points": [
+                    [
+                      179,
+                      11.4
+                    ],
+                    [
+                      250,
+                      11.2
+                    ]
+                  ],
+                  "end": "11.2"
+                },
+                {
+                  "name": "2400, seed 202",
+                  "tone": "blue",
+                  "points": [
+                    [
+                      179,
+                      11.6
+                    ],
+                    [
+                      250,
+                      10.9
+                    ]
+                  ]
+                },
+                {
+                  "name": "2400, seed 101",
+                  "tone": "blue",
+                  "thin": true,
+                  "points": [
+                    [
+                      179,
+                      11.4
+                    ],
+                    [
+                      250,
+                      10.7
+                    ]
+                  ]
+                },
+                {
+                  "name": "2400, seed 303",
+                  "tone": "blue",
+                  "dashed": true,
+                  "points": [
+                    [
+                      179,
+                      16.6
+                    ],
+                    [
+                      250,
+                      17.0
+                    ]
+                  ],
+                  "end": "17.0"
+                },
+                {
+                  "name": "4800, seed 202",
+                  "tone": "soft",
+                  "points": [
+                    [
+                      179,
+                      9.7
+                    ],
+                    [
+                      250,
+                      8.1
+                    ]
+                  ],
+                  "end": "8.1"
+                }
+              ],
+              "marks": [
+                {
+                  "y": 4,
+                  "label": "target for the next tranche, 4 mm"
+                }
+              ]
+            },
+            "caption": "**The lines are flat: the second chunk removes almost none of the error.** Lateral error rms in mm at step 179 (end of the first descent) and step 250 (just before closing), shift-12 runs."
+          },
+          {
+            "kind": "text",
+            "text": "Worse, in some rollouts the second chunk doesn't even finish the descent. The jaw stalls 40 to 47 mm above the cube. Those rollouts hold zero successes and all the collisions."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Run (shift 12)",
+              "Step 179 (mm rms)",
+              "Step 250 (mm rms)",
+              "Slope at 179 / 250"
+            ],
+            "rows": [
+              [
+                "1200 placements",
+                "11.4",
+                "11.2",
+                "0.98 / 0.99"
+              ],
+              [
+                "2400, seed 202",
+                "11.6",
+                "10.9",
+                "0.98 / 0.98"
+              ],
+              [
+                "2400, seed 101",
+                "11.4",
+                "10.7",
+                "1.00 / 1.00"
+              ],
+              [
+                "2400, seed 303",
+                "16.6",
+                "17.0",
+                "0.95 / 0.95"
+              ],
+              [
+                "4800, seed 202",
+                "9.7",
+                "8.1",
+                "0.99 / 0.98"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Not descended: 18 of 60 rollouts, holding 0 successes and all 11 collisions. Offline the step-180 chunk scores 1e-6, because it is scored on the teacher's centred frames."
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "The target comes from a policy that works, and the jaw error is steadier across seeds than the score. But n is 10 per run, the tolerance is an estimate, and it is simulation only.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "The target comes from a policy that succeeds on all ten held-out placements, with a median scatter of 1.7 mm.",
+                "ok": true
+              },
+              {
+                "text": "The jaw error at closing is steadier across seeds than the success count: median 10.0, 11.9 and 9.4 mm against 15, 6 and 12 of 30.",
+                "ok": true
+              },
+              {
+                "text": "Each run uses only the first of three tries at each of 10 placements, so n is 10 per run and 60 pooled.",
+                "ok": false
+              },
+              {
+                "text": "The 8 mm tolerance is read from 42 rollouts that descended, in 4 mm bins (4/10, 9/10, 2/10, 1/12). It is an estimate, not a sharp edge.",
+                "ok": false
+              },
+              {
+                "text": "The millimetre figures tied to the loss (1.7 mm, 10 mm) go through a conversion via joint angles, which the source calls approximate.",
+                "ok": false
+              },
+              {
+                "text": "It is an analysis after the fact, with no bar written down before it, and it is simulation only.",
+                "ok": false
+              },
+              {
+                "text": "It corrects two claims in the Sep 12 and Sep 13 notebook entries, and both are marked in place.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "Convert your loss into real units, compare it to something that works, and measure the failing thing directly.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Convert your loss into real units, compare it to something that works, and measure the failing thing directly in closed loop. A model trained only on perfect runs can't fix mistakes, no matter how good the loss looks. More data does help (11 to 8 mm from 1200 to 4800 placements), but on the scaling ladder's exponent the road to 2 to 3 mm is tens of thousands of placements. And a square localiser would attack the same distant look."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Push the teacher off course on purpose so the second look learns to centre, report closure error in mm for every run, and only then try fitting checks or a localiser.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Does a teacher that makes and corrects aiming mistakes teach the second look to centre?",
+                "why": "A DART-style perturbed-teacher capture: a random lateral offset of about 15 mm on the pre-grasp waypoint during steps 90 to 179, and the teacher corrects in 180 to 269. Judged by step-250 error against step 179 (target under 4 mm), not-descended (target 0), then pooled rollouts."
+              },
+              {
+                "title": "Closure error in mm as a standing metric",
+                "why": "Report it beside held-out loss for every placement run, and promote the analysis script to a tool."
+              },
+              {
+                "title": "Fitting checks, then a localiser",
+                "why": "The v3 encoder and 240k steps at 4800 placements, then a square localiser. Only after the second look works, and only if the survey chunk still limits."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "Finished on Sep 18 as an analysis of existing rollouts, with no new training. Nothing went wrong; the analysis script is not a tool yet.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage               result   note\nbaseline check      ok       working policy's step-90 loss, converted to deg and mm\nclosure error       ok       jaw vs cube at step 250, by outcome and distance\nshrinkage test      ok       jaw on target regression, slopes 0.95 to 1.00\nsecond-chunk test   ok       lateral error at step 179 vs step 250\ncorrections         ok       wrong claims fixed in notebook, runbook, README"
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Committed in `851e8b1` (analysis), `c574b99` (docs made consistent), `51d2cc2` (intern explanation). Notebook entry, intern note and research-log entry 36 written. Missing: the analysis script is not yet a tool; the notebook says to promote it with the next tranche."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/research-log/36-closure-in-mm.md",
+                "note": "the log entry"
+              },
+              {
+                "path": "notes/vision-rung-notebook.md",
+                "note": "entry 'Tranche analysis (2026-09-18)': all tables and the decision"
+              },
+              {
+                "path": "notes/placement-generalisation-explained.md",
+                "note": "intern explanation, sections 7 to 10"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/tranche_analysis_20260918/closure_error_vs_reference.txt",
+                "note": "per-run and per-outcome closure errors, the 8 mm bins"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/tranche_analysis_20260918/shrinkage.txt",
+                "note": "slopes and rms at steps 179 and 250"
+              },
+              {
+                "path": "~/.claude/projects/-home-win10ubuntu-projects-SO-ARM-101/memory/tranche-analysis-20260918.md",
+                "note": "memory note: findings and the correction"
+              },
+              {
+                "path": "commits 851e8b1 · c574b99 · 51d2cc2",
+                "note": "analysis · docs · intern note"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

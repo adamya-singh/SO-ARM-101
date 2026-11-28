@@ -325,5 +325,601 @@
         "note": "built and queued · results · addendum"
       }
     ]
+  },
+  "post": {
+    "title": "53. Can a curriculum build one skill on top of another?",
+    "tldr": "Two skills stack in one policy and combine in one episode, but teaching one first does not make the other cheaper. These two skills do not depend on each other, so the real curriculum test needs a skill that does.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "We can now give a policy one skill with one data change. A curriculum needs more: skills that build on each other.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "A policy is the network that drives the arm. Earlier we showed that one change to the training data gives the policy one skill. A teacher that corrects its own mistakes teaches it to follow the cube when it moves (\"look\"). Randomized servo physics teaches it to cope when the elbow goes soft (\"motor\"). A curriculum (teaching skills in a planned order) needs those skills to build on each other."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* the probes of experiment 52 show each skill in the policy trained on its own data change. What I didn't know was whether two skills can live in one policy, work together in one episode, or make each other cheaper to learn."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Follow gain: how far the jaws follow a cube moved 20 mm mid-episode, from 0 (ignored) to 1 (followed). Pickups kept: how many pickups survive a soft elbow, against the same episodes left alone. All policies here are ACT."
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "Three tests: train on both data changes and check both skills, probe both changes in one episode, and teach one skill first to see if the other gets cheaper.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Stack: I trained one policy on half of each kind of data, and one on all of each, then moved the cube mid-episode and separately softened the elbow. Combine: a new probe does both in the same episode, which no training episode ever contains. Order: I started from a policy with and without the other skill and trained a little more on growing amounts of data for the new one."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if both skills stack and combine, skills add up. If having one skill makes the next one cheaper, the order you teach them in saves data, and a curriculum is worth building."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Stack",
+                "one policy on half of each kind of data (same 7,200-placement budget), and one on all of each"
+              ],
+              [
+                "Combine",
+                "new probe: cube moved and elbow softened in the same episode"
+              ],
+              [
+                "Order",
+                "start with or without the other skill, then 5,000 more steps on 300, 1,200 or 4,800 placements"
+              ],
+              [
+                "Order starts",
+                "both trained 40,000 steps on 7,200 placements"
+              ],
+              [
+                "Test",
+                "same 100 placements and the same shift plans for every policy"
+              ],
+              [
+                "Queue",
+                "about 22 GPU hours"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Predictions",
+        "gist": "I wrote six predictions down before the run. Three held, one half held, and both order predictions failed.",
+        "story": [
+          {
+            "kind": "predictions",
+            "items": [
+              {
+                "text": "The policy trained on both kinds of data follows a moved cube.",
+                "result": "held"
+              },
+              {
+                "text": "It keeps at least 80% of its pickups when the elbow goes soft.",
+                "result": "failed"
+              },
+              {
+                "text": "The mixed policy handles a moved cube and a soft elbow in the same episode.",
+                "result": "half"
+              },
+              {
+                "text": "The baseline, the look-only policy and every CNN do not handle both at once.",
+                "result": "held"
+              },
+              {
+                "text": "When adding motor, the start that already has look leads by 0.10.",
+                "result": "failed"
+              },
+              {
+                "text": "When adding look, the start that already has motor leads by 0.10.",
+                "result": "failed"
+              }
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Registered in `notes/recursive-generalization-20261119-predictions.json`."
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "Stack: yes. Combine: yes, when replanning often. Order: no effect. Skills add up, but these two do not depend on each other.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Both skills fit in one policy. The look skill is fully there:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 1,
+              "rows": [
+                {
+                  "label": "neither (baseline)",
+                  "value": 0.04,
+                  "note": "",
+                  "tone": "grey"
+                },
+                {
+                  "label": "look only",
+                  "value": 0.73,
+                  "note": "",
+                  "tone": "grey"
+                },
+                {
+                  "label": "motor only",
+                  "value": 0.38,
+                  "note": "",
+                  "tone": "grey"
+                },
+                {
+                  "label": "both, half of each",
+                  "value": 0.74,
+                  "note": "",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "both, all of each",
+                  "value": 0.81,
+                  "note": "",
+                  "tone": "accent"
+                }
+              ]
+            },
+            "caption": "**Training on both data changes keeps the look skill.** Follow gain at execute 90 (whole chunks) when the cube moves 20 mm. 0 is ignored, 1 is followed."
+          },
+          {
+            "kind": "text",
+            "text": "Stacking and combining are supported. Order is not, but this pair was a weak test of order: neither skill needs the other. A real test needs a skill that depends on an earlier one."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "ACT policy",
+              "Successes, no probe",
+              "Follow gain (execute 90 / 30)",
+              "Pickups kept, soft elbow"
+            ],
+            "rows": [
+              [
+                "neither (baseline)",
+                "87",
+                "+0.04 / +0.06",
+                "35 of 87 / 2 of 87"
+              ],
+              [
+                "look only",
+                "76",
+                "+0.73",
+                "26 of 77"
+              ],
+              [
+                "motor only",
+                "66",
+                "+0.38 / +0.87",
+                "62 of 73 / 59 of 67"
+              ],
+              [
+                "both, half of each",
+                "83",
+                "+0.74 / +0.91",
+                "63 of 87 / 65 of 82"
+              ],
+              [
+                "both, all of each",
+                "76 / 80",
+                "+0.81 / +0.89",
+                "63 of 86 / 55 of 88"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "The first three rows are the baselines. Execute 90 runs whole chunks, execute 30 replans every 30 commands."
+          }
+        ]
+      },
+      {
+        "name": "Why · stacking",
+        "gist": "**The two skills do not interfere, but motor gets a little diluted.** The mixed policy keeps most pickups with a soft elbow, just under the bar, and twice the data did not fix it.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The two skills do not interfere, but motor gets a little diluted.** If training on both changes gave neither skill, no curriculum could work. That did not happen. The mixed policy follows the cube as well as the look-only one, and keeps most of its pickups with a soft elbow. It lands just under the 80% bar, and the policy trained on twice the data did not get past it either. Think of a student taking two classes at once: both stick, one a little less."
+          },
+          {
+            "kind": "table",
+            "head": [
+              "ACT policy",
+              "Pickups kept, soft elbow (execute 90 / 30)"
+            ],
+            "rows": [
+              [
+                "neither (baseline)",
+                "35 of 87 / 2 of 87"
+              ],
+              [
+                "look only",
+                "26 of 77"
+              ],
+              [
+                "motor only",
+                "62 of 73 / 59 of 67"
+              ],
+              [
+                "both, half of each",
+                "63 of 87 / 65 of 82"
+              ],
+              [
+                "both, all of each",
+                "63 of 86 / 55 of 88"
+              ]
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The half-and-half policy keeps 72% and 79% against the 80% bar. The policy on all of each keeps 73% and 63%. One training seed."
+          }
+        ]
+      },
+      {
+        "name": "Why · combining",
+        "gist": "**Replanning often, the two skills combine like independent parts.** Replanning only every 90 steps, nothing handles both at once.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Replanning often, the two skills combine like independent parts.** No training episode has both changes at once, so this tests whether skills compose or were only learned separately. The report gives, for each policy, the share it would keep if the two skills were independent. At execute 30 the mixed policy keeps a bit more than that. At execute 90 nothing handles both."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 1,
+              "rows": [
+                {
+                  "label": "motor only, execute 30, kept",
+                  "value": 0.81,
+                  "note": "",
+                  "tone": "grey"
+                },
+                {
+                  "label": "motor only, if independent",
+                  "value": 0.75,
+                  "note": "",
+                  "tone": "grey"
+                },
+                {
+                  "label": "both, execute 30, kept",
+                  "value": 0.77,
+                  "note": "",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "both, if independent",
+                  "value": 0.73,
+                  "note": "",
+                  "tone": "accent"
+                },
+                {
+                  "label": "both, execute 90, kept",
+                  "value": 0.3,
+                  "note": "",
+                  "tone": "soft"
+                },
+                {
+                  "label": "both, execute 90, if independent",
+                  "value": 0.28,
+                  "note": "",
+                  "tone": "soft"
+                }
+              ]
+            },
+            "caption": "**Pickups kept when the cube moves and the elbow softens in one episode.** Share of pickups kept, against what independent skills would predict."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "ACT policy",
+              "Follow gain",
+              "Pickups kept",
+              "If the skills were independent"
+            ],
+            "rows": [
+              [
+                "neither, execute 90",
+                "+0.01",
+                "0.08",
+                "0.06"
+              ],
+              [
+                "look only, execute 90",
+                "+0.48",
+                "0.12",
+                "0.25"
+              ],
+              [
+                "motor only, execute 90 / 30",
+                "+0.23 / +0.71",
+                "0.37 / 0.81",
+                "0.30 / 0.75"
+              ],
+              [
+                "both, execute 90 / 30",
+                "+0.44 / +0.80",
+                "0.30 / 0.77",
+                "0.28 / 0.73"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "The first three rows are baselines. One training seed."
+          }
+        ]
+      },
+      {
+        "name": "Why · order",
+        "gist": "**Having one skill does not make the other cheaper.** Each skill is learned from the smallest amount of data from any start.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Having one skill does not make the other cheaper.** This is the curriculum question: if yes, the order you teach skills in saves data. I trained from a start with and without the other skill. The two starts end up in the same place, and both learn the new skill from the smallest data size tested. The bar for an order effect was a lead of 0.10, and the leads were basically zero."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "lines",
+              "x": "placements trained on",
+              "log": false,
+              "series": [
+                {
+                  "name": "look, from baseline",
+                  "tone": "grey",
+                  "points": [
+                    [
+                      0,
+                      0.04
+                    ],
+                    [
+                      300,
+                      0.62
+                    ],
+                    [
+                      1200,
+                      0.68
+                    ],
+                    [
+                      4800,
+                      0.68
+                    ]
+                  ],
+                  "end": "+0.68"
+                },
+                {
+                  "name": "look, from motor only",
+                  "tone": "accent",
+                  "points": [
+                    [
+                      0,
+                      0.38
+                    ],
+                    [
+                      300,
+                      0.64
+                    ],
+                    [
+                      1200,
+                      0.68
+                    ],
+                    [
+                      4800,
+                      0.71
+                    ]
+                  ],
+                  "end": "+0.71"
+                }
+              ],
+              "marks": [],
+              "callouts": []
+            },
+            "caption": "**Follow gain after adding look, from two starts.** 5,000 more steps on each number of placements. The start that already has motor begins far ahead, and the gap is nearly gone after the smallest data size."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Skill added, start",
+              "N = 0",
+              "300",
+              "1,200",
+              "4,800"
+            ],
+            "rows": [
+              [
+                "motor, from baseline",
+                "0.40",
+                "0.74 / 0.73",
+                "0.75 / 0.74",
+                "0.79 / 0.75"
+              ],
+              [
+                "motor, from look only",
+                "0.34",
+                "0.74 / 0.70",
+                "0.76 / 0.76",
+                "0.75 / 0.78"
+              ],
+              [
+                "look, from baseline",
+                "+0.04",
+                "+0.62",
+                "+0.68",
+                "+0.68"
+              ],
+              [
+                "look, from motor only",
+                "+0.38",
+                "+0.64",
+                "+0.68",
+                "+0.71"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Motor rows are pickups kept with a soft elbow, look rows are follow gain. The measured lead was -0.00 when adding motor and +0.02 when adding look, against the 0.10 bar."
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "Placements, budgets and starts are matched. One seed, two skills, different capture scenes, and experiment 52 later weakened its premise.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "Every policy ran on the same 100 placements with the same shift plans.",
+                "ok": true
+              },
+              {
+                "text": "The half-and-half policy has the same 7,200-placement budget as the three single policies.",
+                "ok": true
+              },
+              {
+                "text": "Both starts in the order test had the same training: 40,000 steps on 7,200 placements.",
+                "ok": true
+              },
+              {
+                "text": "The motor data and the look data were captured on different scenes.",
+                "ok": false
+              },
+              {
+                "text": "There is one training seed for the stacking and combining tests, only two skills, and it is simulation only.",
+                "ok": false
+              },
+              {
+                "text": "Its premise, that one data change gives one skill, holds for the aimed pair only. Experiment 52's full matrix (read 2026-11-25) shows skills nobody aimed at: every policy follows a moved square (gain +0.51 to +0.96 on the nominal scene, teacher 0.00), and the motor data alone brings shift-following when replanning every 30 steps.",
+                "ok": false
+              },
+              {
+                "text": "The proposed next step, a skill built on an earlier one such as set-down on a moved square, is weaker than it reads, because every policy already sets down on a moved square.",
+                "ok": false
+              },
+              {
+                "text": "This experiment's combination stage rewrote experiment 52's nominal-scene result files with three probes only, which is why 18 of 52's predictions went unread until 2026-11-25.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "The two \"failed\" marks only mean something because the bar was written down before the run.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The two \"failed\" marks only mean something because the bar was written down before the run. With the bar fixed in advance, a lead of basically zero is a clear no: for this pair of skills, order does not matter."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Test order on a skill that really needs an earlier one, and find out why the motor skill gets diluted in mixed policies.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Does a retry after a failed grasp need look first?",
+                "why": "A skill built on an earlier one. Retry needs look first, so this is a real test of order."
+              },
+              {
+                "title": "Why is the motor skill diluted in mixed policies?",
+                "why": "Twice the data did not fix it (73% / 63%)."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "All six stages finished on Nov 21. One training stopped on a CUDA error and was resumed.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                 result\nrehearsal gate        ok       40 steps, the new probe on 3 placements, the report\ncombination           ok       new probe on existing policies and teacher controls\nboth, half of each    ok       trainer, then its probe cells\norder                 ok       18 trainers, each followed by its probe cell\nboth, all of each     trouble  CUDA error at step 17,500; resumed, finished Nov 21\nreport                ok       three tables, and which predictions held"
+          },
+          {
+            "kind": "text",
+            "text": "The one hiccup was the policy trained on all of each kind of data. It stopped on a CUDA error partway through, and I resumed it. A side effect turned up later: the combination stage rewrote experiment 52's nominal-scene result files with fewer probes."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Committed in `473c47d` (results) and `f20bec5` (addendum); built and queued in `1e9e69b`. Write-up and predictions file updated. Missing: a research-log entry."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/recursive-generalization-20261119.md",
+                "note": "the write-up"
+              },
+              {
+                "path": "notes/recursive-generalization-20261119-predictions.json",
+                "note": "registered predictions"
+              },
+              {
+                "path": "experiments/recursive_generalization_20261119/report.json",
+                "note": "the numbers"
+              },
+              {
+                "path": "simulation_code/queue_recursive_generalization_20261119.sh",
+                "note": "the queue, about 22 GPU hours"
+              },
+              {
+                "path": "commits 1e9e69b · 473c47d · f20bec5",
+                "note": "built and queued · results · addendum"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

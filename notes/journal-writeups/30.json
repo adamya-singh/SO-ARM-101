@@ -228,5 +228,386 @@
         "note": "queued · result"
       }
     ]
+  },
+  "post": {
+    "title": "30. Does more data stop the vision policy from memorizing its placements?",
+    "tldr": "No. Three times the placements and twice the training steps got the same held-out score, and the memorization gap grew. Data is not the bottleneck for this network, which rules out the cheapest fix.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "Run 4 memorized its training placements instead of learning where the cube is. The usual fix for memorizing is more data.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "A policy is the network that drives the arm. Ours looks at the wrist camera image and the joint angles and outputs the next 90 joint commands at once, a chunk. On the real arm the policy went to one learned spot, so I changed the training data: the square and cube can now be anywhere in a 14 by 10 inch rectangle, rotated on the table. One position and angle is a placement. Run 4 trained on 400 of them and memorized them (experiment 29)."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* run 4 scored 3 of 30 on held-out placements (ones it never trained on). Its loss on the chunk that starts at step 90 was 136 times higher on held-out placements than on training ones. That is memorization: the network stored its training scenes instead of the rule \"cube here, so go there\". What I didn't know was whether more scenes would fix it."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The loss is the mean squared difference between the network's chunk and the teacher's, in normalized joint units. The teacher is a script that knows the cube's exact position and solves the task in sim; the network learns to copy it from images. An episode is 480 steps at 30 Hz, about 16 seconds, and a new chunk is made at steps 0, 90, 180 and so on."
+          },
+          {
+            "kind": "text",
+            "text": "The arm first rises to a survey pose so the camera sees the table. The step-90 chunk is made from that survey image and plans the descent. It is the one chunk that must read where the cube is, and the cube is 12 to 25 pixels wide in that 256-pixel image."
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "Run 5: three times the placements and twice the training steps, same recipe and same held-out placements as run 4.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "I trained run 5 on 1200 placements for twice the steps, with everything else the same as run 4. Then I scored it two ways: closed loop (the network drives the simulated arm on the same ten held-out placements, three tries each) and the training-versus-held-out loss on the step-90 chunk. I also ran the offline real-frame gate, the check on recorded real camera frames that has to pass before any live trial."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if data is the problem, held-out loss falls and the gap between the two losses shrinks. If the gap stays or grows, more data is not the fix."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Placements",
+                "1200 (run 4: 400)"
+              ],
+              [
+                "Training steps",
+                "240k (run 4: 120k)"
+              ],
+              [
+                "Frame stride",
+                "every 9th frame (run 4: every 3rd)"
+              ],
+              [
+                "Held-out test",
+                "10 placements x 3 tries = score out of 30"
+              ],
+              [
+                "Queue flags",
+                "--train-count 1200 --frame-stride 9 --max-steps 240000"
+              ],
+              [
+                "W&B run",
+                "pfavtk49"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "Same score as run 4 and a bigger memorization gap. No live trial, and the fixed-square policy stays on the arm.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Same score, same kind of failures:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 30,
+              "rows": [
+                {
+                  "label": "run 4, held-out",
+                  "value": 3,
+                  "note": "400 placements",
+                  "tone": "grey"
+                },
+                {
+                  "label": "run 5, held-out",
+                  "value": 3,
+                  "note": "1200 placements",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "run 4, random looks",
+                  "value": 0,
+                  "note": "400",
+                  "tone": "grey"
+                },
+                {
+                  "label": "run 5, random looks",
+                  "value": 3,
+                  "note": "1200",
+                  "tone": "accent"
+                }
+              ]
+            },
+            "caption": "**Three times the placements bought nothing in closed loop.** Successes out of 30 on the same ten held-out placements. Random looks means the held-out scenes with randomized appearance. Nominal (the default scene) was 0 of 3 for both runs."
+          },
+          {
+            "kind": "text",
+            "text": "The three successes are again one placement, just a different one. The survey move is still learned, and it passes on real frames. The descent is what fails. So I ran no live trial with this checkpoint, and the fixed-square policy stays the one that runs on the arm. What I still don't know is whether the limit is the small image encoder or something missing in the inputs."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Run",
+              "Placements / steps",
+              "Nominal",
+              "Held-out",
+              "Held-out, random looks",
+              "Safety frames (held-out)"
+            ],
+            "rows": [
+              [
+                "run 4 (exp. 29)",
+                "400 / 120k",
+                "0/3",
+                "3/30",
+                "0/30",
+                "293"
+              ],
+              [
+                "run 5",
+                "1200 / 240k",
+                "0/3",
+                "3/30",
+                "3/30",
+                "846"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Run 5's failures: 18 safety invalidations and 9 incomplete pickups. Its three successes are the far/centre placement; run 4's were mid/right. The survey-move prefix is 63 of 63. The fixed-square policy is W&B ytn3eygr."
+          }
+        ]
+      },
+      {
+        "name": "Why · memorization gap",
+        "gist": "**It memorized 1200 images as easily as 400.** Training loss on the descent chunk halved while held-out loss rose, so the gap tripled.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**It memorized 1200 images as easily as 400.** Like handing a bigger flashcard deck to someone who memorizes cards. A learner that generalizes should lower its held-out loss when it sees three times as many scenes. Here training loss on the descent chunk went down and held-out loss went up. The other chunks, which don't need to find the cube, barely care."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "lines",
+              "x": "training placements",
+              "log": true,
+              "series": [
+                {
+                  "name": "held-out, step-90 chunk",
+                  "tone": "accent",
+                  "points": [
+                    [
+                      400,
+                      0.0019
+                    ],
+                    [
+                      1200,
+                      0.0029
+                    ]
+                  ],
+                  "end": "2.9e-3"
+                },
+                {
+                  "name": "training, step-90 chunk",
+                  "tone": "grey",
+                  "points": [
+                    [
+                      400,
+                      1.4e-05
+                    ],
+                    [
+                      1200,
+                      7e-06
+                    ]
+                  ],
+                  "end": "7.0e-6"
+                }
+              ]
+            },
+            "caption": "**The gap between the two losses grew from 136x to 417x.** Loss on the chunk that plans the descent from the survey image, log scale. Run 4 is at 400 placements and run 5 at 1200; run 5 also trained twice as long."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Chunk start",
+              "Run 4: train / held-out (ratio)",
+              "Run 5: train / held-out (ratio)"
+            ],
+            "rows": [
+              [
+                "step 0 (survey move)",
+                "3.0e-6 / 1.2e-5 (4.1x)",
+                "6.5e-7 / 1.4e-6 (2x)"
+              ],
+              [
+                "step 90 (descent from the survey image)",
+                "1.4e-5 / 1.9e-3 (136x)",
+                "7.0e-6 / 2.9e-3 (417x)"
+              ],
+              [
+                "steps 180, 270, 360",
+                "5.6e-6 / 1.8e-5 (3.2x)",
+                "3.2e-6 / 1.6e-5 (5x)"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Run 5 was scored with the run-4 method on the same held-out capture. Files: each run's `heldout_fit.json`."
+          }
+        ]
+      },
+      {
+        "name": "Why · real frames",
+        "gist": "**The first move transfers to real frames.** The real-frame gate passed on both recorded episodes; the descent is what fails.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The first move transfers to real frames.** The real-frame gate replays recorded real camera frames, with photometric edits (changes to brightness and colour), through the policy offline. It passed on both recorded episodes, every edit. So the problem is not that the network can't see the real table. It is the descent, which already fails in sim."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "PASS on episodes 02 and 10, 16 of 16 photometric edits each."
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "Same recipe, seed and test as run 4. But two things changed at once, it is one seed, and the closed-loop counts are too small to compare on their own.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "Same recipe, seed, held-out placements and scoring method as run 4, and both runs' numbers match their heldout_fit.json.",
+                "ok": true
+              },
+              {
+                "text": "Two things changed at once, three times the placements and twice the steps, so their effects are not separated here.",
+                "ok": false
+              },
+              {
+                "text": "One training seed, and 3 of 30 against 3 of 30 is too few successes to compare on their own, so the loss carries the argument.",
+                "ok": false
+              },
+              {
+                "text": "Run 5 trained on every 9th frame and run 4 on every 3rd; the notes argue this does not matter because chunks only start at multiples of 90.",
+                "ok": false
+              },
+              {
+                "text": "The later explainer note quotes 8e-7 against 4e-3 (5000x) for a 1200-placement policy, but that is a scaling-ladder model, not this run; run 5 is 417x.",
+                "ok": true
+              },
+              {
+                "text": "Simulation only, with no live trial.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "When more data makes the gap bigger, data is not the bottleneck.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "When more data makes the gap bigger, data isn't the bottleneck. More data was the cheapest fix, and it is now ruled out. Instead of guessing the next knob, I started a scaling ladder: three encoder sizes at 300 to 2400 placements, plus a steps sweep. If bigger encoders bend the held-out curve down, the encoder was the bottleneck. If everything is flat, the next lever is input augmentation such as random shifts."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "A scaling ladder to separate a capacity problem from an input problem, and random shifts if every curve is flat.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Does a bigger encoder, more placements or more steps lower held-out loss? (experiment 31)",
+                "why": "A scaling ladder over placements x encoder size x steps separates a capacity problem from a problem in what the inputs can tell the network."
+              },
+              {
+                "title": "Does random-shift augmentation stop the memorizing?",
+                "why": "Named as the next lever if every encoder is flat. It forces the network to locate the cube instead of memorizing images."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "Finished on Sep 10 in one queue job, about four hours of wall time, with nothing going wrong.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                   result\nQueued                  ok   tsp job 3 at 15:04\nCapture                 ok   1200 placements, about 150 min\nTraining                ok   240k steps, about 31 min, about 134 steps/s, GPU frame store\nEvaluation              ok   nominal 0/3, held-out 3/30, random looks 3/30, prefix 63/63\nReal-frame check        ok   PASS on episodes 02 and 10, 16/16 edits each\nTrain against held-out  ok   scored by hand with the run-4 method: start 90 at 417x"
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Sep 10, finished 19:11, 247 min wall, [W&B pfavtk49](https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/pfavtk49) (fifth bench run, 1200 placements, 240k steps). Committed in `ecc8603` (queued) and `09bcd02` (result: held-out 3/30, start-90 gap 417x, no live trial). Written up in the notebook and in research-log entry 30; `evaluation_summary.json` and `heldout_fit.json` match the write-up. Nothing missing."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/research-log/30-placement-run-5.md",
+                "note": "the research-log entry"
+              },
+              {
+                "path": "notes/vision-rung-notebook.md",
+                "note": "section 'Run 5 (2026-09-10): 3x the placements, same result, larger gap'; run 4 sections for the baseline"
+              },
+              {
+                "path": "notes/placement-generalisation-explained.md",
+                "note": "the later intern explanation; its 5000x row is a ladder model"
+              },
+              {
+                "path": "memory/placement-randomization-20260910.md",
+                "note": "project memory note: run 5 flags, times, result"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/seed202_120k_placement_20260910b/evaluation_summary.json",
+                "note": "run 5 success counts by region, safety frames"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/seed202_120k_placement_20260910b/heldout_fit.json",
+                "note": "run 5 losses and ratios"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/seed202_120k_placement_20260910/heldout_fit.json",
+                "note": "run 4 losses and ratios (baseline)"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/seed202_120k_placement_20260910/evaluation_summary.json",
+                "note": "run 4 counts (baseline)"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

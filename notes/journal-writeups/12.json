@@ -303,5 +303,568 @@
       }
     ]
   },
-  "log": "**TL;DR:** Decaying the learning rate cut bad frames 17x and got 12/15, but\nbigger budgets made it worse and seeds scattered 12, 12 and 3.\n\n**Problem.** The best policy got 9/15, failing on small gripper overshoots.\n\n*How we know:* 210 safety frames across the 15 tries (entry 11). I didn't know\nif better optimization would polish them away.\n\n**Experiment.** Three stages, rules written down beforehand: cosine\nlearning-rate decay to a small floor versus a fixed rate; then bigger budgets\n(150k steps, 300k steps, or width 1024); then two more seeds of the best one.\n\n*What we hope to learn:* if decay polishes the overshoot away and it holds\nacross seeds, this rung is done.\n\n**Outcome.** Cosine got 12/15 with 12 safety frames, down from 210. The rest\ndidn't hold up:\n\n- Bigger budgets went backwards (9, 9 and 3 out of 15). The schedule stretches\n  with the budget, so a longer run spends longer at a high learning rate and\n  ends less polished.\n- Seeds came out 12, 12 and 3. Which start failed moved around too: the normal\n  start failed while all the shifted ones passed.\n\nCosine helps because it takes big steps early and tiny ones at the end to\nsettle. Like parking: fast down the street, slow into the spot.\n\n**Takeaway:** a 12 vs 3 spread across seeds means you're standing on a knife\nedge. Don't celebrate one seed, and don't assume a bigger budget is a better\none when the schedule depends on it."
+  "log": "**TL;DR:** Decaying the learning rate cut bad frames 17x and got 12/15, but\nbigger budgets made it worse and seeds scattered 12, 12 and 3.\n\n**Problem.** The best policy got 9/15, failing on small gripper overshoots.\n\n*How we know:* 210 safety frames across the 15 tries (entry 11). I didn't know\nif better optimization would polish them away.\n\n**Experiment.** Three stages, rules written down beforehand: cosine\nlearning-rate decay to a small floor versus a fixed rate; then bigger budgets\n(150k steps, 300k steps, or width 1024); then two more seeds of the best one.\n\n*What we hope to learn:* if decay polishes the overshoot away and it holds\nacross seeds, this rung is done.\n\n**Outcome.** Cosine got 12/15 with 12 safety frames, down from 210. The rest\ndidn't hold up:\n\n- Bigger budgets went backwards (9, 9 and 3 out of 15). The schedule stretches\n  with the budget, so a longer run spends longer at a high learning rate and\n  ends less polished.\n- Seeds came out 12, 12 and 3. Which start failed moved around too: the normal\n  start failed while all the shifted ones passed.\n\nCosine helps because it takes big steps early and tiny ones at the end to\nsettle. Like parking: fast down the street, slow into the spot.\n\n**Takeaway:** a 12 vs 3 spread across seeds means you're standing on a knife\nedge. Don't celebrate one seed, and don't assume a bigger budget is a better\none when the schedule depends on it.",
+  "post": {
+    "title": "12. Does a decaying learning rate polish away the last gripper overshoots?",
+    "tldr": "Partly. Decaying the learning rate cut the bad frames about 17x and got 12 of 15, but bigger budgets made it worse and the seeds scattered 12, 12 and 3. The policy is standing on a knife edge, so the next fix is the teacher, not more tuning.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "The best policy so far gets 9 of 15 tries clean and fails on small gripper overshoots. I didn't know if better optimization would polish them away.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The policy here is a chunked clone: a network that copies a hand-written teacher script (one that reads exact simulator state), looks at the state once, and outputs the next 90 commands for the arm to run blind. The best one from experiment 11 fails on small gripper overshoots. A try only counts if it is clean, meaning the cube ends up in place with zero safety frames (steps where a guard tripped)."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* the control tripped the guards on every failing try, and all of its violations were the gripper. Most of them came after step 450, where the teacher's recording has ended but the try goes on to step 480. What I didn't know was whether better optimization would polish them away."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Control (best arm of experiment 11)",
+              ""
+            ],
+            "rows": [
+              [
+                "Width",
+                "512 units per hidden layer"
+              ],
+              [
+                "Steps",
+                "90,000"
+              ],
+              [
+                "Learning rate",
+                "fixed 1e-3"
+              ],
+              [
+                "Clean successes",
+                "9 of 15"
+              ],
+              [
+                "Total safety frames",
+                "210"
+              ],
+              [
+                "Violations after step 450",
+                "27 of 33"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Safety frames come in three kinds. Clipped: the command was outside the safe joint range. Limited: the command asked for too large a move in one step. Unsafe: an unsafe contact. A try with any safety frame does not count, even if the cube ends up in place. The 33 is the number of distinct violations in the unique failing tries; the 210 is the total over all 15 tries."
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "Three stages, rules written down beforehand: cosine learning-rate decay against a fixed rate, then bigger budgets, then two more seeds of the best cell.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Three stages, run in order, with the rules written down beforehand. First, a cosine schedule against the fixed rate. The learning rate is the size of each training update, and cosine starts high and glides down to a small floor by the last step. Cosine is kept only if it strictly improves. Second, bigger budgets under the same schedule: more steps or more width. Third, two more seeds (the random starting weights and training noise) of the best cell, to see how much of a score is luck."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if decay polishes the overshoot away and it holds across seeds, this rung is done. If it does not, the problem is not optimization."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Data",
+                "teacher recorded from 5 cube starts, 2,250 rows"
+              ],
+              [
+                "Score",
+                "clean successes of 15 (5 cube starts x 3 tries), plus total safety frames"
+              ],
+              [
+                "Pass bar",
+                "15 of 15 with zero safety frames"
+              ],
+              [
+                "Schedule stage",
+                "width 512, 90,000 steps, cosine_floor_v1 from 1e-3 to 1e-5"
+              ],
+              [
+                "Budget stage",
+                "150,000 steps, 300,000 steps, or width 1024 at 90,000 steps, all cosine"
+              ],
+              [
+                "Seeds stage",
+                "seeds 202 and 303 of the best cell; seed 101 is the schedule-stage record"
+              ],
+              [
+                "Schedule rule",
+                "the glide is stretched over however many steps the run has"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Predictions",
+        "gist": "I wrote down four predictions before the runs. All four failed, including the caveat that decay would not fix the frames past step 450.",
+        "story": [
+          {
+            "kind": "predictions",
+            "items": [
+              {
+                "text": "The cosine cell passes 15 of 15 with zero safety frames.",
+                "result": "failed"
+              },
+              {
+                "text": "Caveat: decaying the learning rate is not expected to fix the frames past step 450.",
+                "result": "failed"
+              },
+              {
+                "text": "Some budget cell passes 15 of 15 with zero safety frames.",
+                "result": "failed"
+              },
+              {
+                "text": "Seeds 202 and 303 both pass 15 of 15 with zero safety frames.",
+                "result": "failed"
+              }
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The caveat failed in the good direction: the spike after the end of the recording went away, which it did not expect."
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "Cosine went from 9 to 12 of 15. Bigger budgets went backwards, and nothing reached 15 of 15.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Cosine helped. Everything after it went backwards:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 15,
+              "rows": [
+                {
+                  "label": "control, fixed rate",
+                  "value": 9,
+                  "note": "210 frames",
+                  "tone": "grey"
+                },
+                {
+                  "label": "cosine, 90k steps",
+                  "value": 12,
+                  "note": "12 frames",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "cosine, 150k steps",
+                  "value": 9,
+                  "note": "33 frames",
+                  "tone": "blue"
+                },
+                {
+                  "label": "cosine, 300k steps",
+                  "value": 9,
+                  "note": "15 frames",
+                  "tone": "blue"
+                },
+                {
+                  "label": "cosine, width 1024",
+                  "value": 3,
+                  "note": "66 frames",
+                  "tone": "blue"
+                }
+              ]
+            },
+            "caption": "**Cosine is the only cell that beats the control.** Clean successes out of 15, seed 101; the note is total safety frames."
+          },
+          {
+            "kind": "text",
+            "text": "Cosine is adopted as the standard schedule for later chunked training. But no cell passed, and the seeds say the policy sits on a boundary. The pre-registered caveat named the next action: stop tuning and align the teacher with the task."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Cell",
+              "Width",
+              "Steps",
+              "Learning rate",
+              "Clean successes",
+              "Total safety frames",
+              "Offline MSE"
+            ],
+            "rows": [
+              [
+                "control (experiment 11)",
+                "512",
+                "90,000",
+                "fixed 1e-3",
+                "9 of 15",
+                "210",
+                ""
+              ],
+              [
+                "cosine_w512_90k",
+                "512",
+                "90,000",
+                "cosine 1e-3 to 1e-5",
+                "12 of 15",
+                "12",
+                "1.13e-7"
+              ],
+              [
+                "steps150k",
+                "512",
+                "150,000",
+                "cosine",
+                "9 of 15",
+                "33",
+                "6.81e-8"
+              ],
+              [
+                "steps300k",
+                "512",
+                "300,000",
+                "cosine",
+                "9 of 15",
+                "15",
+                "2.89e-8"
+              ],
+              [
+                "width1024",
+                "1,024",
+                "90,000",
+                "cosine",
+                "3 of 15",
+                "66",
+                "1.21e-7"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Stage statuses: schedule_selected_cosine_floor_v1, budget_not_resolved, seeds_not_resolved."
+          }
+        ]
+      },
+      {
+        "name": "Why · cosine decay",
+        "gist": "**Cosine takes big steps early and tiny ones at the end to settle.** It cut the safety frames about 17x and removed the spike after the recording ends.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Cosine takes big steps early and tiny ones at the end to settle.** Like parking: fast down the street, slow into the spot. The spike of violations after the end of the recording is gone. What is left is the gripper at set-down and release in the normal start. The failing start moved too: the normal start now fails while all four shifted starts pass."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "cell",
+              "log": false,
+              "bars": [
+                {
+                  "label": "fixed rate",
+                  "value": 210,
+                  "tone": "grey",
+                  "top": "9/15"
+                },
+                {
+                  "label": "cosine",
+                  "value": 12,
+                  "tone": "accent",
+                  "top": "12/15"
+                }
+              ]
+            },
+            "caption": "**Total safety frames over 15 tries, seed 101.** Violations after step 450 went from 27 of 33 to 0 of 4."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The 4 remaining violations in the cosine cell are the gripper at set-down and release in the normal start, over the bound by at most 0.005797. Files: `notes/precision-schedule-failure-analysis.md` (cosine cell), `notes/scaling-failure-frame-analysis.md` (the control's 33 violations)."
+          }
+        ]
+      },
+      {
+        "name": "Why · bigger budgets",
+        "gist": "**Training error kept falling while the closed-loop score got worse.** The schedule stretches with the budget, so a longer run spends longer at a high learning rate.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Training error kept falling while the closed-loop score got worse.** Offline MSE (the error on the recorded teacher rows) went down with more steps, and the tries got worse. The note's reading: the glide is stretched over the whole run, so a longer run spends longer at a high learning rate and ends less polished. More width did not help either."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "cell, width 512 unless noted",
+              "log": false,
+              "bars": [
+                {
+                  "label": "90k",
+                  "value": 1.13e-07,
+                  "tone": "accent",
+                  "top": "12/15"
+                },
+                {
+                  "label": "150k",
+                  "value": 6.81e-08,
+                  "tone": "blue",
+                  "top": "9/15"
+                },
+                {
+                  "label": "300k",
+                  "value": 2.89e-08,
+                  "tone": "blue",
+                  "top": "9/15"
+                },
+                {
+                  "label": "w1024, 90k",
+                  "value": 1.21e-07,
+                  "tone": "blue",
+                  "top": "3/15"
+                }
+              ]
+            },
+            "caption": "**Lower offline MSE did not buy more clean tries.** Bars are offline MSE; the label on top is clean successes of 15."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Why · seeds",
+        "gist": "**One seed in three collapses.** The best recipe gave 12, 12 and 3, and which start fails changes with the seed.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**One seed in three collapses.** Same recipe, same data, different random starting weights. Two seeds land at 12 and the third falls to 3. Which start fails moves around with the seed too. A score that swings that far is a coin landing on its edge, not a recipe that is nearly done."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 15,
+              "rows": [
+                {
+                  "label": "seed 101",
+                  "value": 12,
+                  "note": "12 frames",
+                  "tone": "accent"
+                },
+                {
+                  "label": "seed 202",
+                  "value": 12,
+                  "note": "6 frames",
+                  "tone": "accent"
+                },
+                {
+                  "label": "seed 303",
+                  "value": 3,
+                  "note": "63 frames",
+                  "tone": "accent"
+                }
+              ]
+            },
+            "caption": "**The best cell across three seeds.** Clean successes out of 15; the note is total safety frames."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Seed",
+              "Clean successes",
+              "Total safety frames",
+              "Failing starts"
+            ],
+            "rows": [
+              [
+                "101",
+                "12 of 15",
+                "12",
+                "normal"
+              ],
+              [
+                "202",
+                "12 of 15",
+                "6",
+                "cube x + 1.5 mm"
+              ],
+              [
+                "303",
+                "3 of 15",
+                "63",
+                "four of five starts"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "The rules were fixed before the runs and every cell changed one thing. But one stage report stored the wrong best cell, the repeats are identical, and most cells are one seed.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "The cells, selection rules, pass bar and caveat were written down before any run, and each stage report embeds the hash of the one before.",
+                "ok": true
+              },
+              {
+                "text": "Every cell used the same 2,250 rows and the same frozen recipe, and changed only the registered factor.",
+                "ok": true
+              },
+              {
+                "text": "All cells trained under the same pinned GPU setup (numerics regime v2).",
+                "ok": true
+              },
+              {
+                "text": "The budget report stored steps300k as the best cell because the code left the schedule cell out of the ranking. It was caught before the seeds stage, fixed and pinned by a test; under the written rule the best cell is cosine_w512_90k.",
+                "ok": false
+              },
+              {
+                "text": "An earlier version of the notes gave the control 33 safety frames, which is the count of distinct violations in the unique failing tries. The total over 15 tries is 210 (corrected 2026-09-30), and that is what I use here.",
+                "ok": false
+              },
+              {
+                "text": "The three tries per start are identical repeats, so 15 tries are really 5 distinct results per policy.",
+                "ok": false
+              },
+              {
+                "text": "Only the best cell got extra seeds; every other cell is one seed, and it is all simulation.",
+                "ok": false
+              },
+              {
+                "text": "I ran the frame analysis for seed 101 only, so where seeds 202 and 303 fail within the episode is not in the notes.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "A 12 against 3 spread across seeds means you are standing on a knife edge.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "A 12 vs 3 spread across seeds means you're standing on a knife edge. Don't celebrate one seed, and don't assume a bigger budget is a better one when the schedule depends on it."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Extend the teacher to the full length of the try, and use at least three seeds from now on.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Does extending the teacher to 480 steps fix the end of the try?",
+                "why": "The pre-registered next action: train the final chunk instead of letting the policy improvise it. This became horizon alignment, experiment 13."
+              },
+              {
+                "title": "Use at least three seeds from now on",
+                "why": "The measured spread makes single-seed results unreliable on this recipe."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "All three stages finished on Aug 6. The budget report stored the wrong best cell, which was caught and corrected before the seeds stage.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                     result\nfailure-frame analysis    ok       control: 33 violations, all gripper, 27 past step 450\nschedule                  ok       cosine kept, 12 of 15, 12 frames, about 13 min\nbudget                    trouble  budget_not_resolved, wrong best-cell field, about 55 min\nseeds                     ok       seeds_not_resolved, 12, 12, 3, about 25 min"
+          },
+          {
+            "kind": "text",
+            "text": "One thing went wrong. The budget stage's code left the schedule cell out of its ranking, so the report named the wrong best cell. I caught it before the seeds stage, fixed it and pinned it with a test. The report itself is immutable, so the correction lives in the proposal note."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "command",
+            "text": "so-arm101-v2-sim run-precision-stage --stage {schedule,budget,seeds}"
+          },
+          {
+            "kind": "text",
+            "text": "Committed in `3d38205` (the precision tranche) and `1abfbea` (the frame-analysis tool); research-log entry 12 in `87667eb`. Results for all three stages are in the proposal note. Missing: the immutable budget report still carries the wrong best_cell field. Stage reports: schedule `precision_gates/f0a6169e8c0f05e7`, budget `precision_gates/0cb6ded4f78a0a68`, seeds `precision_gates/6d2c95a8f577c95b`."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/research-log/12-learning-rate-schedule.md",
+                "note": "the log entry"
+              },
+              {
+                "path": "notes/precision-tranche-proposal.md",
+                "note": "the proposal, the caveat, all three stage results"
+              },
+              {
+                "path": "notes/precision-schedule-failure-analysis.md",
+                "note": "the 4 remaining violating frames of the cosine cell"
+              },
+              {
+                "path": "notes/scaling-failure-frame-analysis.md",
+                "note": "the control's 33 violations"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/oracle_distillation/precision_gates/f0a6169e8c0f05e7/report.json",
+                "note": "schedule stage report"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/oracle_distillation/precision_gates/0cb6ded4f78a0a68/report.json",
+                "note": "budget stage report"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/oracle_distillation/precision_gates/6d2c95a8f577c95b/report.json",
+                "note": "seeds stage report"
+              },
+              {
+                "path": "simulation_code/queue_precision_tranche_20260806.sh",
+                "note": "the queue script"
+              },
+              {
+                "path": "memory: precision-tranche.md",
+                "note": "project memory note with the findings"
+              },
+              {
+                "path": "commits 3d38205 · 1abfbea",
+                "note": "precision tranche · frame analysis"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
 }

@@ -214,5 +214,424 @@
         "note": "gate report: status, 4818 rows, 11 sites, thresholds, stop rule"
       }
     ]
+  },
+  "post": {
+    "title": "6. Can the small clone learn from the teacher fixing its own mistakes?",
+    "tldr": "The capture worked: the teacher corrected the clone cleanly from every state I picked. The small network could not fit those corrections, so by the rule I wrote down first it never drove the arm, and I closed the step-by-step lane.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "The clone drifts into a whole range of off-path states, and so far it had only been shown a handful of them.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The clone is a small network trained to copy a recording of the teacher (a script that cheats by reading the cube's true position). In closed loop it drifts into states the recording never visited, and then it has no idea what to do. So far it had been shown only 8 of them (entry 05)."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* velocity inputs could tell those states apart and it still failed every try. It needed coverage, not features. What I didn't know was whether recording the teacher's fix from the clone's real states would be enough."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Policy",
+                "the network that drives the arm"
+              ],
+              [
+                "Teacher",
+                "a script that reads the cube's true position"
+              ],
+              [
+                "Clone",
+                "a small network trained to copy a 450-step recording of the teacher"
+              ],
+              [
+                "ACT units",
+                "the motor-range units of the commands"
+              ],
+              [
+                "Offline",
+                "comparing the network to recorded rows without running the simulator"
+              ],
+              [
+                "Offline gate",
+                "the memorization bar from experiment 02"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "DAgger: let the clone drive, stop it at points where it drifts, hand control to the teacher from that exact state and record the whole fix. Then retrain the same model once.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "I used DAgger (dataset aggregation), the standard fix for drift. Let the clone drive, stop it at a state it actually reached, hand control to the teacher from that exact state, and record everything the teacher does. Those rows are corrections. I picked 11 sites: the 8 phase points from experiment 03 plus the steps where the drift starts. Then I retrained the same model once, with only the rows changed."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if the model fits the corrections and the normal path together, it gets a real try in the sim. The rule written down beforehand: if it can't pass offline, stop and record the loss floor. No relaxing the gate and no bigger model inside this experiment."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Clone",
+                "width 256, about 68k parameters, 10 inputs"
+              ],
+              [
+                "Normal recording",
+                "450 rows"
+              ],
+              [
+                "Correction sites",
+                "the 8 phase points from experiment 03, plus steps 31, 74 and 194"
+              ],
+              [
+                "Each correction",
+                "438 actions, a full pick and place"
+              ],
+              [
+                "New rows",
+                "4,818 (11 x 438)"
+              ],
+              [
+                "Training rows",
+                "5,268 (450 + 4,818), 10.7x more"
+              ],
+              [
+                "Training",
+                "30,000 steps; inputs, width, seed, schedule, normalization and loss weight unchanged"
+              ],
+              [
+                "Offline gate",
+                "on the 450 normal rows: MSE at most 1e-6 and largest error at most 0.01 ACT"
+              ],
+              [
+                "Stop rule",
+                "blocked_offline: terminal_stop_record_loss_floor"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "MSE is mean squared error against the recorded commands. Only a model that passes the offline gate gets a closed-loop try."
+          }
+        ]
+      },
+      {
+        "name": "Predictions",
+        "gist": "Two things were written down before training. The model failed the gate, and the stop rule held.",
+        "story": [
+          {
+            "kind": "predictions",
+            "items": [
+              {
+                "text": "With the gate unchanged, the retrained model fits the 450 normal rows to an MSE of at most 1e-6 and a largest error of at most 0.01 ACT.",
+                "result": "failed"
+              },
+              {
+                "text": "If it is blocked offline, I stop, record the loss floor and run no closed-loop evaluation.",
+                "result": "held"
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Outcome",
+        "gist": "The capture worked perfectly. The training didn't: it stalled far above the bar, so the clone never got a real try, and I closed the small-network lane.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The capture worked. The training didn't:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "training error (MSE), log scale",
+              "log": true,
+              "bars": [
+                {
+                  "label": "450 rows only",
+                  "value": 9.999720305e-07,
+                  "tone": "grey",
+                  "top": "passed"
+                },
+                {
+                  "label": "with corrections",
+                  "value": 0.00011058597738,
+                  "tone": "accent",
+                  "top": "blocked"
+                },
+                {
+                  "label": "correction rows",
+                  "value": 5.109e-05,
+                  "tone": "blue",
+                  "top": "not a gate"
+                }
+              ],
+              "marks": [
+                {
+                  "y": 1e-06,
+                  "label": "the gate, 1e-6"
+                }
+              ]
+            },
+            "caption": "**With corrections, the error on the normal rows stalls about 110 times above the gate.** The first two bars are the error on the 450 normal rows; the third is the error on the correction rows, which is not gated."
+          },
+          {
+            "kind": "text",
+            "text": "By the stop rule, nothing ran in closed loop. Three data-side fixes had now failed on this small step-by-step network: sparse recovery rows, richer inputs, and full corrections at a fixed size. So on Aug 3 I closed that lane and moved to a policy that predicts chunks (a run of future commands at once), which is experiment 07. I also retired the near-exact memorization bar as not predictive."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Measurement",
+              "450 rows only",
+              "With corrections",
+              "Gate"
+            ],
+            "rows": [
+              [
+                "Normal-row MSE",
+                "9.999720305e-7 (passed at step 28,718)",
+                "1.1058597738e-4",
+                "<=1e-6"
+              ],
+              [
+                "Largest error (ACT)",
+                "0.007196128",
+                "0.1921165586",
+                "<=0.01"
+              ],
+              [
+                "Unsafe training commands",
+                "0",
+                "0",
+                "0"
+              ],
+              [
+                "Correction-row MSE / largest error",
+                "n/a",
+                "5.109e-5 / 0.1184",
+                "not a gate"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "\"450 rows only\" is the baseline clone; \"With corrections\" is this experiment. It stopped after the full 30,000 steps."
+          }
+        ]
+      },
+      {
+        "name": "Why · capture design",
+        "gist": "**A grasp can't be rushed.** My first plan squeezed each correction into the time left in the episode, and it failed at every site.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**A grasp can't be rushed.** My first plan squeezed each correction into whatever time was left in the episode. That failed at all 11 sites, because a firm grasp takes about 160 actions to settle and can't be sped up. With the user's approval I changed the plan before anything was saved: run each correction at normal speed as a fresh sub-episode. That version worked everywhere."
+          },
+          {
+            "kind": "table",
+            "head": [
+              "Capture design",
+              "Sites accepted",
+              "Rows",
+              "Safety events"
+            ],
+            "rows": [
+              [
+                "time-compressed corrections (first plan)",
+                "failed at all 11 sites",
+                "none saved",
+                "limiter trips or missed deadline"
+              ],
+              [
+                "normal-speed corrections as fresh sub-episodes",
+                "11 of 11",
+                "4,818 (438 actions each)",
+                "zero"
+              ]
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "In the first plan only the site at step 31 ever worked, and only with a hand-tuned schedule. In the final capture each correction completed the full pick and place in 438 actions, was captured twice with bitwise-identical rows, and had zero clipped, limited, non-finite or unsafe frames. DAgger only works if the expert can produce a good correction from every state the learner reaches, including after contact."
+          }
+        ]
+      },
+      {
+        "name": "Why · same input, two answers",
+        "gist": "**The worst error sits at the first correction site.** There the clone's state is only a hair off the normal one, but the right answer is a whole different correction.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The worst error sits at the first correction site.** At step 31, on wrist flex, the clone's state is only a hair off the normal one, but the right answer is a whole different correction. Two near-identical inputs, two answers, and the network can only split the difference. The note records this as a hypothesis, not a proven cause. It was also a small network asked to absorb ten times more rows on the same budget."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Where the worst error is",
+                "row 31, wrist flex, the first correction site"
+              ],
+              [
+                "State difference there",
+                "about 0.005 ACT from the normal state"
+              ],
+              [
+                "Largest error on normal rows",
+                "0.1921165586 ACT (gate 0.01)"
+              ],
+              [
+                "Rows to absorb",
+                "10.7x more, on the same 30,000 steps"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "The comparison is clean: only the rows changed and the stop rule was stored first. But the retrain ran on the wrong MuJoCo version, and no corrected policy ever drove.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "Only the training rows changed. Inputs, width, seed, schedule, normalization, loss weight and the gate are all the same.",
+                "ok": true
+              },
+              {
+                "text": "The stop rule and both thresholds are stored in the gate report, written before training.",
+                "ok": true
+              },
+              {
+                "text": "I repeated the capture on the correct MuJoCo version (3.9.0) and got the same 4,818 rows with all 11 sites accepted.",
+                "ok": true
+              },
+              {
+                "text": "The retrain ran on MuJoCo 3.11.0 by accident and was never repeated on 3.9.0.",
+                "ok": false
+              },
+              {
+                "text": "No correction-trained policy drove in closed loop here, so this does not show corrections can't fix the drift. A later probe of this checkpoint, outside this experiment, lifted the cube 18.5 mm with 326 clipped and 27 unsafe frames per rollout.",
+                "ok": false
+              },
+              {
+                "text": "The log says ten times more rows and the gate note says 10.7 times. One seed, simulation only.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Stored in the gate report: `blocked_offline_policy: terminal_stop_record_loss_floor`, thresholds 1e-06 and 0.01. MuJoCo is the physics engine; the version mix-up is experiment 09."
+          }
+        ]
+      },
+      {
+        "name": "Takeaway",
+        "gist": "The idea was right; the model couldn't hold it.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The idea was right; the model couldn't hold it. Writing the stop rule down first kept this a clean result instead of a round of quiet threshold changes."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Move to a policy that predicts chunks of commands, and probe the blocked checkpoint once in closed loop.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Predict chunks of actions instead of one at a time",
+                "why": "Fewer decisions per episode means fewer chances for errors to compound. This is experiment 07."
+              },
+              {
+                "title": "Probe the blocked checkpoint once in closed loop",
+                "why": "Run on Aug 3 as a diagnostic that could not promote anything. Behaviour moved (an 18.5 mm lift), but safety got worse."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "Finished, blocked offline. The first capture plan failed, and the retrain ran on the wrong MuJoCo version and was never repeated.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                            result   note\ntime-compressed capture          trouble  all 11 sites; only step 31 worked, hand-tuned\nredesign, approved by the user   ok       normal-speed sub-episodes, before any save\ncapture 11 corrections           ok       438 actions each, twice, bitwise identical\nretrain on 5,268 rows            trouble  floor 1.1059e-4 MSE after 30,000 steps\nclosed-loop evaluation           ok       not run, by the stop rule\nre-capture on MuJoCo 3.9.0       ok       4,818 rows, all 11 sites accepted"
+          },
+          {
+            "kind": "text",
+            "text": "Two things went wrong. My first capture plan was physically impossible, so I redesigned it before saving anything. And the capture and retrain ran on the wrong MuJoCo version. I redid the capture on the right one, but not the retrain."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Aug 2 to 3, 2026. Committed in `453f628` (capture and gate); research-log entry in `87667eb`. Written up in `notes/dagger-correction-gate.md`. Missing: the gate report sits under `artifacts/so_arm101_v2/quarantine_mujoco_3_11_0/`, and the retrain was not repeated on 3.9.0. The 3.9.0 re-capture is `corrections/53ad45590cfb60c0`."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/research-log/06-dagger.md",
+                "note": "the log entry"
+              },
+              {
+                "path": "notes/dagger-correction-gate.md",
+                "note": "the decision note: capture design, dataset, training table"
+              },
+              {
+                "path": "notes/karpathy-style-rebuild-plan.md",
+                "note": "rebuild plan; its Progress status block has the numbers"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/quarantine_mujoco_3_11_0/oracle_distillation/correction_gates/faf13e95b8caa2e8/report.json",
+                "note": "gate report: status, 4818 rows, 11 sites, thresholds, stop rule"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

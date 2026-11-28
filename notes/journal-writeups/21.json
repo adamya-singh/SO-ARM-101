@@ -232,5 +232,444 @@
         "note": "calibration · photo anchor · sign-off · photo filed"
       }
     ]
+  },
+  "post": {
+    "title": "21. What lens does the real wrist camera have, and are the joint zeros right now?",
+    "tldr": "The lens is 44 degrees with strong barrel distortion, not the 72 the sim used, and three joint zeros needed one more fix. A checkerboard on my phone and one side photo of the arm were enough, and the camera gate closed so training could start.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "Even with the measured joint map, the sim still put the white square below the frame and much too small. I didn't know the lens, where the camera sat, or whether the joint zeros were finally right.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Experiment 19 found the sim camera doesn't show what the real camera shows. Experiment 20 measured the joint map (the conversion between motor counts and model joint angles), but even with it the sim still put the square below the frame and much too small. Something about the camera, or the arm itself, was still wrong."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* redoing experiment 19's overlay on the corrected arm still gave a sim square 2.6 times smaller than the real one. I didn't know the lens, the mount position, or whether the joint zeros (the motor count that means angle 0 for each joint) were finally right."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Sim square on the corrected arm",
+                "218 px wide"
+              ],
+              [
+                "Real square",
+                "574 px wide"
+              ],
+              [
+                "Sim lens before",
+                "72 deg vertical field of view, from the arm model"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "I showed a checkerboard on my phone to the camera to fit the lens. Then I laid the phone flat on the mat, moved the arm around it, and checked whether the board always came out in the same place.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Show a checkerboard on my iPhone to the camera, many views, and fit the lens with OpenCV (lens calibration: fitting the field of view and the distortion from pictures of a board of known size). Then lay the phone flat on the mat and pose the arm by hand around it, torque off. For each frame, compute where the board is in the world through the arm model and the camera. The board doesn't move, so if the arm model is right, every view should put it in the same place. One side photo of the resting arm broke a tie at the end."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* the lens's field of view and distortion, where the camera sits, and whether the joint zeros are right."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Board",
+                "checkerboard at true size on an iPhone 15 Plus, squares of 8.835 mm"
+              ],
+              [
+                "Lens views",
+                "38: 29 hand-held plus 9 flat on the table"
+              ],
+              [
+                "Lens model",
+                "OpenCV, principal point fixed at the image centre, five distortion coefficients"
+              ],
+              [
+                "Flat-board frames",
+                "9, each with all 98 board corners seen and a joint reading (882 corners)"
+              ],
+              [
+                "Camera position",
+                "pinned to the known mount (within 10 mm), not fitted freely"
+              ],
+              [
+                "Tie-break",
+                "one side photo of the arm at rest"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Field of view is the angle the lens sees; fovy is the vertical one. Barrel distortion is the way a wide lens bends straight lines outward near the edges. RMS error is the typical distance in pixels between where the fitted model puts a board corner and where it was seen. Forward kinematics is computing where the camera is from the joint angles and the arm model. PnP is computing where the camera is from a picture of a known board. If the two disagree, the arm model or its zeros are wrong."
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "The lens is much narrower than the sim's, with strong barrel distortion, and the mount is the official part. Three joint zeros needed one more correction. The teacher re-certified 15 of 15 and gate 1 closed.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The lens is 44 degrees, not 72, with strong barrel distortion. The mount is the official part. Three joint zeros needed one more correction, and a side photo settled which one. The teacher re-certified 15/15, deterministic, zero safety frames, and I signed the camera review, so gate 1 (the camera review before data capture) closed on Sep 8."
+          },
+          {
+            "kind": "text",
+            "text": "The first bench training run launched that night (experiment 22). At this point the sim still rendered a perfect pinhole image, so the plan was to undistort real frames before the policy saw them. A day later that plan was replaced by making the sim render through the real lens (experiment 23)."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Joint zeros",
+              "Board scatter over 9 frames",
+              "Pixel RMS over 882 corners"
+            ],
+            "rows": [
+              [
+                "Sep 7 map (hand-held reference)",
+                "61 mm",
+                ""
+              ],
+              [
+                "board-only fit: lift -72.3, elbow +60.0, wrist flex +20.0 deg",
+                "21 mm (19 mm in the tie-break comparison)",
+                "73 (72 in the tie-break comparison)"
+              ],
+              [
+                "photo-anchored, final: -93.25, +81.0, +20.0 deg",
+                "23 mm",
+                "78"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "The final map is `measured_20260908b`; the board-only one is `measured_20260908`. Teacher certified on scene 6477c4bd."
+          }
+        ]
+      },
+      {
+        "name": "Why · the lens",
+        "gist": "**The real lens is much narrower than any number we had, and it bends the image hard.** No earlier figure for it had been measured.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The real lens is much narrower than any number we had, and it bends the image hard.** The sim used the arm model's figure, a spec I found online for this camera family said something much wider, and my night-one guess was too narrow. None was measured. The fit says 44 degrees with strong barrel distortion. The mount turned out to be the official SO-ARM101 small camera mount, the same part the model already puts on the gripper. So the camera position was known, and only the lens and the joint zeros were in question."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "source",
+              "log": false,
+              "bars": [
+                {
+                  "label": "sim before",
+                  "value": 72,
+                  "tone": "grey",
+                  "top": "pinhole"
+                },
+                {
+                  "label": "spec online",
+                  "value": 103,
+                  "tone": "grey",
+                  "top": "wrong"
+                },
+                {
+                  "label": "night-one guess",
+                  "value": 36,
+                  "tone": "grey",
+                  "top": "guess"
+                },
+                {
+                  "label": "measured",
+                  "value": 44.0,
+                  "tone": "accent",
+                  "top": "44.0"
+                }
+              ]
+            },
+            "caption": "**The measured lens is 44 degrees.** Vertical field of view in degrees. Measured from 38 checkerboard views: fovx 71.5 deg, 1.9 px RMS, k1 -0.57 (strong barrel)."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Source",
+              "Vertical field of view",
+              "Notes"
+            ],
+            "rows": [
+              [
+                "sim before (Menagerie model)",
+                "72 deg",
+                "pinhole, no distortion"
+              ],
+              [
+                "spec found online",
+                "103 deg",
+                "wrong for this lens"
+              ],
+              [
+                "measured, 38 checkerboard views",
+                "44.0 deg",
+                "fovx 71.5 deg, 1.9 px RMS, k1 -0.57 (strong barrel)"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Why · the still board",
+        "gist": "**A board lying still should come out in the same place from every pose, and with the old zeros it didn't.** Correcting three zeros pulled it much closer together.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**A board lying still should come out in the same place from every pose, and with the old zeros it didn't.** Like triangulating a landmark from several spots: if your own position is wrong, the landmark wanders. The rotations from the encoders matched the camera's to within a few degrees, so the scales and signs were right. But the camera height disagreed with the arm model by up to 10 cm, so the arm's shape was wrong. The cause was the hand-held zero pose from Sep 7: it had the upper arm raised and the elbow bent."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "joint zeros",
+              "log": false,
+              "bars": [
+                {
+                  "label": "Sep 7 map",
+                  "value": 61,
+                  "tone": "grey",
+                  "top": "61 mm"
+                },
+                {
+                  "label": "board-only fit",
+                  "value": 21,
+                  "tone": "blue",
+                  "top": "21 mm"
+                },
+                {
+                  "label": "photo-anchored",
+                  "value": 23,
+                  "tone": "accent",
+                  "top": "23 mm"
+                }
+              ]
+            },
+            "caption": "**Corrected zeros shrink the board scatter.** Spread of the still board's computed position over 9 frames, in mm. The rotation agreement was 2.5 degrees."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Why · the side photo",
+        "gist": "**The board couldn't tell a shoulder error from an elbow error, so one side photo settled it.** The photo-anchored zeros make the arm lie flat and put the board on the table.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The board couldn't tell a shoulder error from an elbow error, so one side photo settled it.** Two quite different sets of zeros fit the board almost equally well, and the data couldn't separate them. So I took one side photo of the arm at rest: upper arm flat pointing backward, forearm flat pointing forward on top of it. I chose the zeros that make both bars flat in the sim. Under the board-only zeros the sim's upper arm was tilted and the board floated above the table. The photo-anchored zeros make both bars flat and put the board at table height."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              "board-only zeros",
+              "photo-anchored zeros"
+            ],
+            "rows": [
+              [
+                "Sim upper arm at rest",
+                "tilted 21 deg",
+                "flat"
+              ],
+              [
+                "Board height",
+                "27 mm above the table",
+                "at table height"
+              ],
+              [
+                "Board scatter (tie-break comparison)",
+                "19 mm",
+                "23 mm"
+              ],
+              [
+                "Rest pose",
+                "",
+                "lift -178.6, elbow 173.5, wrist flex 61.6 deg"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "Three separate checks agree, and the side photo is independent of the board data. A residual of about 1.6 cm remains, and the lens fit only held near the centre.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "Three separate checks point the same way: rotation agreement (2.5 degrees), camera height (off by up to 10 cm), and board scatter (61 mm down to about 21 mm).",
+                "ok": true
+              },
+              {
+                "text": "The side photo is an independent measurement the board data could not give.",
+                "ok": true
+              },
+              {
+                "text": "The camera position was pinned to the known mount (within 10 mm) instead of fitted freely, because free fits diverged.",
+                "ok": true
+              },
+              {
+                "text": "A residual of 73 to 78 px RMS remains, about 1.6 cm at working distance.",
+                "ok": false
+              },
+              {
+                "text": "The lens fit only held near the centre: valid to 929 px from the centre while the corners are 1101 px out. It was refitted the next day to 44.85 degrees (experiment 23).",
+                "ok": false
+              },
+              {
+                "text": "Joint readings come from hand-held poses, good to about 1 unit. The real square is a folded paper towel, larger than the 50.8 mm model square.",
+                "ok": false
+              },
+              {
+                "text": "Sources differ on view counts: the research log and notebook say 38 views; the saved centre-only lens file lists 29. The runbook explains it as 29 hand-held plus 9 flat.",
+                "ok": false
+              },
+              {
+                "text": "Two withdrawn claims from Sep 7 sit in the older notes: \"the board is rotated 180 degrees\" and \"the mount is a different part\".",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "A still object seen from many poses is a free calibration rig.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "A still object seen from many poses is a free calibration rig. When your data can't separate two explanations, get one more independent measurement."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Two follow-ups: the first bench training run on the calibrated scene, and a lens refit with views at the edges and corners.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Does the August vision recipe learn the bench task on the calibrated scene?",
+                "why": "The teacher and camera gates were both closed. That is experiment 22."
+              },
+              {
+                "title": "Can the lens model cover the whole frame?",
+                "why": "The Sep 8 fit had no valid model for the outer 11% of the frame. That is experiment 23."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "All five stages finished on Sep 8. The first flat board was symmetric, flipped its corner order, and had to be replaced.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                                 result   note\nlens fit                              ok       38 views: fovy 44.0, fovx 71.5, 1.9 px RMS\nflat-board frames                     trouble  first board was symmetric and flipped its corner order; replaced\nzeros from board scatter              ok       61 mm to 21 mm, map measured_20260908\nphoto anchor                          ok       -93.25 / +81.0 / +20.0, map measured_20260908b\nteacher re-certified, gate 1 signed   ok       15/15 on scene 6477c4bd"
+          },
+          {
+            "kind": "text",
+            "text": "One thing went wrong. The first checkerboard I laid flat was symmetric, it flipped its corner order, and I replaced it before collecting the 9 frames that count."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Committed in `0965b8c` (calibrate the camera, correct the zeros), `037fbc1` (photo anchor), `2065457` (gate 1 sign-off) and `4e12e09` (side photo filed). Research-log entry 21 exists, and the review record is at `inspection/camera_review_20260908.json`. Nothing is missing."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/research-log/21-lens-and-zeros.md",
+                "note": "research-log entry"
+              },
+              {
+                "path": "notes/bench-pick-replace-v1.md",
+                "note": "runbook: 'Camera calibration and joint-zero correction (2026-09-08)'"
+              },
+              {
+                "path": "notes/vision-rung-notebook.md",
+                "note": "September 8 entry"
+              },
+              {
+                "path": "memory/camera-hand-eye-20260908.md",
+                "note": "project memory note: method and findings"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/camera_calibration/camera_intrinsics_20260908_centre.json",
+                "note": "the Sep 8 centre-only lens fit (opened: 29 views, coverage note)"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/camera_calibration/zero_and_camera_refine.json",
+                "note": "hand-eye record (listed, not opened)"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/camera_calibration/zero_refine_photo_anchored.json",
+                "note": "photo-anchored zeros (listed, not opened)"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/inspection/camera_review_20260908.json",
+                "note": "signed gate 1 record (listed, not opened)"
+              },
+              {
+                "path": "readme-assets/bench-rest-side-20260908.jpg",
+                "note": "the side photo of the rest pose"
+              },
+              {
+                "path": "src/so_arm101_v2/data/resources/physical_joint_map_20260908b.json",
+                "note": "the final joint map (listed, not opened)"
+              },
+              {
+                "path": "commits 0965b8c · 037fbc1 · 2065457 · 4e12e09",
+                "note": "calibration · photo anchor · sign-off · photo filed"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }
