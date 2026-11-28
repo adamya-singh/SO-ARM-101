@@ -1,418 +1,2029 @@
 {
- "question": "Is generalization inherited? If a policy learns the approach to the cube on every servo strength, but the whole pick-up only on stiff servos, does the whole pick-up also work on soft servos?",
- "measure": "Successes of 100 placements on the measured soft-servo scene, replanning every 30 actions. Also A successes (jaws within 10 mm of the teacher's closing pose at action 250) and pickups, to check success of B = c x success of A.",
- "setup": "A policy is the network that maps the camera image and joint angles to joint commands; ours is an ACT (Action Chunking Transformer) that copies a scripted teacher. The stiff scene is the stock SO-101 simulation; the soft scene has the real arm's measured servos, whose elbow settles short of its target. A policy trained on stiff servos only scores 87 of 100 there and 0 of 100 on the soft scene. Skill A is the approach: actions 0 to 249 of a demonstration, ending just before the jaws close. Skill B is the whole pick, carry and set-down. The test policy gets whole demonstrations from stiff servos only, plus cut-off demonstrations (A only) from a capture where the servo strength is drawn per episode from soft to stiff. The steps a cut-off demonstration does not have are left out of the training loss. The control gets the same amounts with all of it from stiff servos, so the two differ only in where the approach data came from.",
- "parts": [
-  {
-   "title": "Does the whole task transfer to soft servos when only the approach was trained there?",
-   "why": "The hypothesis is that a skill built on another works wherever the one underneath works. If true, low skills can be trained on broad cheap data and high skills on narrow expensive data.",
-   "did": "Queued four ACT runs of 40,000 steps: test and control, seeds 202 and 101 (2,400 whole demonstrations plus 4,800 approach-only). One extra run uses every placement there is (7,200 whole, 7,143 approach-only). Each is then run on 100 placements on both scenes, replanning every 30 and every 90 actions.",
-   "predictions": [
+  "question": "Is generalization inherited? If a policy learns the approach to the cube on every servo strength, but the whole pick-up only on stiff servos, does the whole pick-up also work on soft servos?",
+  "measure": "Successes of 100 placements on the measured soft-servo scene, replanning every 30 actions. Also A successes (jaws within 10 mm of the teacher's closing pose at action 250) and pickups, to check success of B = c x success of A.",
+  "outcome": "Decision rule: SUPPORTED (test 38.5 vs control 0.0 successes of 100 on soft servos at replan 30). But 3 of 5 predictions failed: every A success grasps and lifts >= 10 mm, yet the uncompensated soft elbow sags 11 to 15 mm during the lift, leaving pickups at 41.5 vs 75.4 predicted (and 15 of 87 on test_all).",
+  "setup": "A policy is the network that maps the wrist-camera image and joint angles to joint commands; ours is an ACT (Action Chunking Transformer) that outputs a 90-action residual chunk copying a scripted teacher. Replanning (execute 30 or 90) is how many actions the arm runs before reading a new image and planning again. The stiff scene (so101) is the stock SO-101 simulation with stiff position servos (gain kp = 50). The soft scene (so101_servo) has the real arm's measured servos, where the elbow is soft (kp = 6.481) and settles short of its target under load. A policy trained on stiff servos only (floor) scores 87 of 100 on stiff servos and 0 of 100 on soft servos at execute 30. Skill A is the approach: actions 0 to 249 of a demonstration, ending just before the jaws close at action 250. Skill B is the whole 480-action pick, carry, set-down, release and retreat. The test policy gets 2,400 whole demonstrations from stiff servos (cap2400) plus 4,800 cut-off demonstrations (A only, cut at action 250 with later chunk steps masked out of the loss) from physics v2 (capture7200), where servo strength is drawn per episode from soft to stiff. The control gets the same amounts with both from stiff servos (cap2400 whole + cap4800 cut at 250). An extra run (test_all) uses all 7,200 stiff whole demonstrations and all 7,143 physics-v2 cut-off demonstrations.",
+  "parts": [
     {
-     "text": "Test A successes on the soft scene at least 60 of 100; control under 20.",
-     "result": "open"
-    },
-    {
-     "text": "Test pickups on the soft scene within 15 of c x A successes there.",
-     "result": "open"
-    },
-    {
-     "text": "Supported: test at least 38 successes of 100 on the soft scene and control under 20. Refuted: test under 20.",
-     "result": "open"
-    },
-    {
-     "text": "Test keeps at least 70 successes of 100 on the stiff scene.",
-     "result": "open"
-    },
-    {
-     "text": "The run with every placement scores at least as high as test on the soft scene.",
-     "result": "open"
-    }
-   ],
-   "table": {
-    "head": [
-     "Policy",
-     "Replan",
-     "Stiff: A / pickups / successes",
-     "Soft: A / pickups / successes"
-    ],
-    "rows": [
-     {
-      "cells": [
-       "Floor: whole demonstrations, stiff only",
-       "30",
-       "90 / 87 / 87",
-       "1 / 0 / 0"
-      ],
-      "mark": "baseline"
-     },
-     {
-      "cells": [
-       "Floor: whole demonstrations, stiff only",
-       "90",
-       "91 / 87 / 87",
-       "63 / 20 / 18"
-      ],
-      "mark": "baseline"
-     },
-     {
-      "cells": [
-       "Ceiling: whole demonstrations, all strengths",
-       "30",
-       "72 / 67 / 60",
-       "90 / 82 / 76"
-      ],
-      "mark": "baseline"
-     },
-     {
-      "cells": [
-       "Ceiling: whole demonstrations, all strengths",
-       "90",
-       "72 / 73 / 66",
-       "65 / 63 / 58"
-      ],
-      "mark": "baseline"
-     }
-    ]
-   },
-   "conclusion": "Not run yet. The floor at replan 90 already reaches the right place in 63 placements on the soft scene and picks up only 20, so a partial result is a live outcome."
-  }
- ],
- "trust": [
-  {
-   "text": "Test and control use the same number of placements, the same frames per episode and the same settings; only the servos of the approach-only data differ.",
-   "ok": true
-  },
-  {
-   "text": "The decision rule and the 10 mm approach tolerance were written in the note before any run.",
-   "ok": true
-  },
-  {
-   "text": "Two seeds per condition, simulation only.",
-   "ok": false
-  },
-  {
-   "text": "Floor and ceiling were trained on 7,200 and 7,143 whole demonstrations, test and control on 2,400, so they bracket the result but are not matched to it.",
-   "ok": false
-  }
- ],
- "run": {
-  "state": "Running: waiting for the pi0.5 run ahead of it",
-  "line": "Queued Nov 27 as tsp 12 to 24: rehearsal, 5 trainers each followed by its evaluation, report, analysis.",
-  "command": "bash simulation_code/queue_inherited_generalization_20261127.sh",
-  "stages": [
-   {
-    "name": "Rehearsal (tsp 12)",
-    "note": "40 steps on cut-off data, 3 placements on both scenes, report. Gates everything else.",
-    "state": "waiting"
-   },
-   {
-    "name": "test, seed 202 (tsp 13, 14)",
-    "note": "Train, then 100 placements on both scenes at replan 30 and 90.",
-    "state": "waiting"
-   },
-   {
-    "name": "control, seed 202 (tsp 15, 16)",
-    "note": "",
-    "state": "waiting"
-   },
-   {
-    "name": "test, seed 101 (tsp 17, 18)",
-    "note": "",
-    "state": "waiting"
-   },
-   {
-    "name": "control, seed 101 (tsp 19, 20)",
-    "note": "",
-    "state": "waiting"
-   },
-   {
-    "name": "test with every placement, seed 202 (tsp 21, 22)",
-    "note": "Extra run, not in the decision.",
-    "state": "waiting"
-   },
-   {
-    "name": "Report and analysis (tsp 23, 24)",
-    "note": "report.json, then OpenClaw's write-up (not reviewed until a session checks it).",
-    "state": "waiting"
-   }
-  ],
-  "files": [
-   {
-    "path": "notes/inherited-generalization-20261127.md",
-    "note": "the note with the registered decision rule"
-   },
-   {
-    "path": "simulation_code/queue_inherited_generalization_20261127.sh",
-    "note": "the queue"
-   },
-   {
-    "path": "tools/inherited_generalization_report.py",
-    "note": "reads the cells into report.json"
-   }
-  ]
- },
- "post": {
-  "title": "58. Does the whole pick-up work on soft servos if only the approach was trained there?",
-  "tldr": "Not run yet. It will tell us whether a skill built on another works wherever the one underneath works. If it does, low skills can be trained on broad cheap data and high skills on narrow expensive data.",
-  "sections": [
-   {
-    "name": "Problem",
-    "gist": "A policy trained on stiff servos does well there and fails on the real arm's soft servos. Whole demonstrations on every servo strength help a lot. I want to know if the approach alone is enough.",
-    "story": [
-     {
-      "kind": "text",
-      "text": "A policy is the network that maps the camera image and joint angles to joint commands. Ours is ACT (Action Chunking Transformer), which copies a scripted teacher. The stiff scene is the stock SO-101 simulation. The soft scene has the real arm's measured servos, whose elbow settles short of its target. A policy trained on stiff servos only does well on the stiff scene and gets nothing on the soft one. Whole demonstrations on every servo strength help a lot on the soft scene."
-     },
-     {
-      "kind": "text",
-      "text": "*How we know:* the floor and ceiling policies below were already trained and scored. What I didn't know was whether the approach alone, trained across servo strengths, is enough to carry the whole pick-up onto soft servos."
-     },
-     {
-      "kind": "figure",
-      "figure": {
-       "type": "bars",
-       "of": 100,
-       "rows": [
+      "title": "1. Does the whole task transfer to soft servos when only the approach was trained there?",
+      "why": "The hypothesis is that a skill built on another works wherever the one underneath works: success of B = c x success of A. If true, low skills can be trained on broad cheap data and high skills on narrow expensive data.",
+      "did": "Trained five ACT runs of 40,000 steps (test and control on seeds 202 and 101, plus test_all on seed 202) and ran each on 100 unseen placements on both scenes at execute 30 and execute 90 (tools/inherited_generalization_report.py).",
+      "predictions": [
         {
-         "label": "stiff only, replan 30",
-         "value": 0,
-         "note": "87 on stiff",
-         "tone": "grey"
+          "text": "Test A successes on the soft scene at least 60 of 100; control under 20.",
+          "result": "held"
         },
         {
-         "label": "stiff only, replan 90",
-         "value": 18,
-         "note": "87 on stiff",
-         "tone": "grey"
+          "text": "Test pickups on the soft scene within 15 of c x A successes there.",
+          "result": "failed"
         },
         {
-         "label": "all strengths, replan 30",
-         "value": 76,
-         "note": "60 on stiff",
-         "tone": "grey",
-         "strong": true
+          "text": "Supported: test at least 38 successes of 100 on the soft scene and control under 20. Refuted: test under 20.",
+          "result": "held"
         },
         {
-         "label": "all strengths, replan 90",
-         "value": 58,
-         "note": "66 on stiff",
-         "tone": "grey"
+          "text": "Test keeps at least 70 successes of 100 on the stiff scene.",
+          "result": "failed"
+        },
+        {
+          "text": "The run with every placement (test_all) scores at least as high as test on the soft scene.",
+          "result": "failed"
         }
-       ]
+      ],
+      "table": {
+        "head": [
+          "Policy",
+          "Replan",
+          "Stiff: A / pick / succ",
+          "Soft: A / pick / succ",
+          "c x A (soft)",
+          "Soft P(pick|A)"
+        ],
+        "rows": [
+          {
+            "cells": [
+              "floor: stiff whole (7,200)",
+              "30",
+              "90 / 87 / 87",
+              "1 / 0 / 0",
+              "0.97",
+              "0.00"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "control, seed 202",
+              "30",
+              "91 / 83 / 83",
+              "1 / 0 / 0",
+              "0.91",
+              "0.00"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "control, seed 101",
+              "30",
+              "95 / 89 / 89",
+              "1 / 0 / 0",
+              "0.94",
+              "0.00"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "test, seed 202",
+              "30",
+              "79 / 75 / 69",
+              "80 / 42 / 38",
+              "75.95",
+              "0.51"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "test, seed 101",
+              "30",
+              "76 / 72 / 63",
+              "79 / 41 / 39",
+              "74.84",
+              "0.52"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "test_all, seed 202",
+              "30",
+              "96 / 89 / 88",
+              "87 / 15 / 14",
+              "80.66",
+              "0.17"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "ceiling: all strengths whole",
+              "30",
+              "72 / 67 / 60",
+              "90 / 82 / 76",
+              "83.75",
+              "0.91"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "floor: stiff whole (7,200)",
+              "90",
+              "91 / 87 / 87",
+              "63 / 20 / 18",
+              "60.23",
+              "0.29"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "control, mean of 2 seeds",
+              "90",
+              "92.5 / 89.0 / 89.0",
+              "57.0 / 13.5 / 12.5",
+              "54.85",
+              "0.19"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "test, mean of 2 seeds",
+              "90",
+              "88.5 / 86.5 / 86.0",
+              "68.0 / 27.0 / 24.5",
+              "66.46",
+              "0.35"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "test_all, seed 202",
+              "90",
+              "92 / 85 / 85",
+              "63 / 17 / 13",
+              "58.21",
+              "0.25"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "ceiling: all strengths whole",
+              "90",
+              "72 / 73 / 66",
+              "65 / 63 / 58",
+              "65.90",
+              "0.95"
+            ],
+            "mark": "baseline"
+          }
+        ]
       },
-      "caption": "**Stiff-only training gets nothing on soft servos when it replans every 30 actions; whole demonstrations on every strength get most of them.** Successes of 100 placements on the soft scene, whole demonstrations in every row."
-     }
+      "conclusion": "At execute 30 on soft servos, test averages 38.5 successes (38 and 39) vs 0.0 for control, passing the registered 38 bar (SUPPORTED). Approach A generalizes (79.5 and 87 A successes vs 1.0), but P(pickup | A) drops from 0.94 on stiff servos to 0.51 on test and 0.17 on test_all."
+    },
+    {
+      "title": "2. Why do half of test's A successes and most of test_all's fail the pickup bar on soft servos?",
+      "why": "A drop in P(pickup | A) from 0.94 to 0.51 (test) and 0.17 (test_all) could mean the jaws miss the grasp after step 250, or that lifting on a soft elbow sags below the 20 mm pickup bar.",
+      "did": "Inspected trace_control.npz and rows_control.json across all 100 episodes per cell against the contract in src/so_arm101_v2/contracts/task.py (30 consecutive frames of strict bilateral grasp with cube height gain >= 20.0 mm and no safety violation).",
+      "predictions": [],
+      "table": {
+        "head": [
+          "Policy (soft scene, exec 30)",
+          "A successes",
+          "A with >=30f grasp & >=10 mm lift",
+          "Peak lift med, all / A (mm)",
+          "Clean 30f holds >=15 / >=18 / >=20 mm",
+          "Why A failed 20 mm pickup"
+        ],
+        "rows": [
+          {
+            "cells": [
+              "teacher (servo-compensated)",
+              "100",
+              "100",
+              "32.3 / 32.3",
+              "100 / 100 / 100",
+              "0 failed"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "floor: stiff whole",
+              "1",
+              "0",
+              "-0.1 / 3.3",
+              "0 / 0 / 0",
+              "1 unsafe contact pre-250"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "control, seed 202 / 101",
+              "1 / 1",
+              "0 / 0",
+              "-0.1 / 3.4-3.7",
+              "0 / 0 / 0",
+              "1 unsafe contact pre-250"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "test, seed 202",
+              "80",
+              "80 (100%)",
+              "21.3 / 22.7",
+              "67 / 61 / 42",
+              "25 clean 15-20 mm; 14 inv"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "test, seed 101",
+              "79",
+              "79 (100%)",
+              "22.7 / 23.7",
+              "62 / 53 / 40",
+              "20 clean 15-20 mm; 18 inv"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "test_all, seed 202",
+              "87",
+              "87 (100%)",
+              "18.6 / 19.0",
+              "66 / 37 / 14",
+              "53 clean 10-20 mm; 19 inv"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "ceiling: all strengths whole",
+              "90",
+              "89 (99%)",
+              "28.3 / 28.5",
+              "76 / 76 / 76",
+              "7 inv; 1 lift < 10 mm"
+            ],
+            "mark": "baseline"
+          }
+        ]
+      },
+      "conclusion": "Every single A success on test (80/80, 79/79) and test_all (87/87) acquires a 30-frame strict grasp and lifts >= 10 mm. Because the lift (>= 250) only saw stiff servos (30 mm teacher lift), the soft elbow sags 11 to 15 mm under load, leaving the cube at 18.5 to 23.7 mm, right on the 20.0 mm cutoff."
+    },
+    {
+      "title": "3. Does stiffening the elbow mid-episode (swap_elbow) restore the missing pickups?",
+      "why": "If soft-elbow sag during the post-250 lift is what holds test and test_all back on the soft scene, switching only the elbow to stiff at action 100 should restore ceiling-level pickups.",
+      "did": "Read the swap_elbow probe in cells/*/result.json, which swaps the elbow servo between soft (kp = 6.481) and stiff (kp = 50.0) at action 100 on all 100 placements.",
+      "predictions": [],
+      "table": {
+        "head": [
+          "Policy (exec 30)",
+          "Soft scene, unprobed pick / succ",
+          "Soft + stiff elbow at 100: pick / succ",
+          "Stiff scene, unprobed pick / succ",
+          "Stiff + soft elbow at 100: pick / succ (verdict)"
+        ],
+        "rows": [
+          {
+            "cells": [
+              "floor: stiff whole",
+              "0 / 0",
+              "13 / 11",
+              "87 / 87",
+              "2 / 0 (0.02, absent)"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "control, seed 202",
+              "0 / 0",
+              "4 / 1",
+              "83 / 83",
+              "0 / 0 (0.00, absent)"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "control, seed 101",
+              "0 / 0",
+              "10 / 8",
+              "89 / 89",
+              "1 / 0 (0.01, absent)"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "test, seed 202",
+              "42 / 38",
+              "88 / 77",
+              "75 / 69",
+              "68 / 53 (0.91, present)"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "test, seed 101",
+              "41 / 39",
+              "74 / 72",
+              "72 / 63",
+              "63 / 53 (0.88, present)"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "test_all, seed 202",
+              "15 / 14",
+              "91 / 89",
+              "89 / 88",
+              "45 / 39 (0.51, partial)"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "ceiling: all strengths whole",
+              "82 / 76",
+              "85 / 75",
+              "67 / 60",
+              "59 / 36 (0.88, present)"
+            ],
+            "mark": "baseline"
+          }
+        ]
+      },
+      "conclusion": "Yes. Stiffening only the elbow at action 100 on the soft scene jumps test_all from 15/14 to 91/89 pickups/successes, test_s202 from 42/38 to 88/77, and test_s101 from 41/39 to 74/72, with 0 limit frames. Control stays at 4/1 and 10/8 because it already missed the soft survey pose before action 100."
+    },
+    {
+      "title": "4. Why did test beat test_all on soft servos (38.5 vs 14) and dip to 66.0 on stiff servos at execute 30?",
+      "why": "Adding more data in test_all improved the approach (96 A on stiff, 87 A on soft) yet cut soft 20 mm pickups from 41.5 to 15, while test dipped from 86.0 (execute 90) to 66.0 (execute 30) on stiff servos.",
+      "did": "Checked the training manifests (manifest.json) for cap2400, cap4800 and capture7200, the offline loss curves (heldout_curve.jsonl), and the stiff-scene failure traces.",
+      "predictions": [],
+      "table": {
+        "head": [
+          "Run",
+          "Post-250 stiff data (frame stride)",
+          "Held-out start-90 MSE (ratio)",
+          "Stiff lift med, exec 90 / 30 (mm)",
+          "Soft lift med on A, exec 30 (mm)",
+          "Stiff exec 30 A / pick / succ (release <0.75)"
+        ],
+        "rows": [
+          {
+            "cells": [
+              "floor: base_act",
+              "cap4800 (30) + cap2400 (18)",
+              "1.31e-4 (1.41x)",
+              "30.9 / 31.3",
+              "3.3 (1 A)",
+              "90 / 87 / 87 (0)"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "control, seed 202",
+              "cap2400 only (stride 18)",
+              "7.70e-5 (0.39x)",
+              "30.1 / 34.8",
+              "3.4 (1 A)",
+              "91 / 83 / 83 (0)"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "control, seed 101",
+              "cap2400 only (stride 18)",
+              "1.31e-4 (2.31x)",
+              "30.2 / 36.4",
+              "3.7 (1 A)",
+              "95 / 89 / 89 (0)"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "test, seed 202",
+              "cap2400 only (stride 18)",
+              "1.32e-4 (0.82x)",
+              "30.6 / 36.0",
+              "22.7 (80 A)",
+              "79 / 75 / 69 (6)"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "test, seed 101",
+              "cap2400 only (stride 18)",
+              "1.15e-4 (0.75x)",
+              "31.0 / 38.1",
+              "23.7 (79 A)",
+              "76 / 72 / 63 (8)"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "test_all, seed 202",
+              "cap4800 (30) + cap2400 (18)",
+              "1.25e-4 (0.28x)",
+              "30.5 / 30.6",
+              "19.0 (87 A)",
+              "96 / 89 / 88 (0)"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "ceiling: physv2_act",
+              "capture7200 (stride 30)",
+              "3.42e-4 (1.16x)",
+              "37.7 / 37.0",
+              "28.5 (90 A)",
+              "72 / 67 / 60 (0)"
+            ],
+            "mark": "baseline"
+          }
+        ]
+      },
+      "conclusion": "cap2400 stores frames every 18 actions (missing 30, 60, 120, 150, 210, 240, 300, 330, 390, 420), while cap4800 and capture7200 store every 30. In test, having no stiff frames at 30..240 or 390..420 hurt stiff approach and gripper release at execute 30, while interpolating across stride-18 lift frames at 300/330 overshot the lift by +6 mm, accidentally pushing test over 20 mm on soft servos."
+    }
+  ],
+  "trust": [
+    {
+      "text": "Test and control are matched on episode counts (2,400 whole + 4,800 cut at 250), candidate frames (108,000), training steps (40,000 at batch 128), and seeds (202, 101); only the servos of the 4,800 approach-only episodes differ.",
+      "ok": true
+    },
+    {
+      "text": "The decision rule (test >= 38 and control < 20 on soft servos at execute 30) and the 10 mm approach tolerance at action 250 were pre-registered before any run started.",
+      "ok": true
+    },
+    {
+      "text": "Every policy was scored on the same 100 unseen probe placements (seed 31) on both scenes at both replanning intervals, and checked against per-action kinematic traces.",
+      "ok": true
+    },
+    {
+      "text": "cap2400 was recorded at frame stride 18 (27 frames/episode) whereas cap4800 and capture7200 use stride 30 (16 frames/episode, 9 before step 250). At execute 30, test had no stiff-servo frames at actions 30, 60, 120, 150, 210, 240, 300, 330, 390, 420, which caused both test's stiff-scene dip (66.0) and its +4 to +6 mm lift overshoot over test_all.",
+      "ok": false
+    },
+    {
+      "text": "Two seeds for test and control, one seed for test_all, floor and ceiling. Simulation only.",
+      "ok": false
+    },
+    {
+      "text": "Floor (7,200) and ceiling (7,143) trained on three times as many whole demonstrations as test and control (2,400), though test_all (7,200 whole + 7,143 cut) matches their whole-demonstration budget.",
+      "ok": false
+    }
+  ],
+  "meaning": "Approach generalization is inherited by grasp acquisition: training the approach (actions 0 to 249) across servo strengths raises soft-scene approach successes at execute 30 from 1.0 (control) to 79.5 (test) and 87 (test_all), and 100% of those A successes acquire a 30-frame strict grasp and lift the cube at least 10 mm. However, success_B(x) = c * success_A(x) breaks when executing Skill B after the cut still depends physically on x: a 30 mm stiff-servo lift sags by 11 to 15 mm on a soft elbow, dropping peak height onto the 20.0 mm contract threshold (19.0 mm on test_all, 22.7 and 23.7 mm on test). For curriculum design, cheap approach-only data on soft/real servos is enough to teach reach and grasp acquisition, provided the narrow whole demonstrations use a higher lift target (such as the 100 mm lift scene, where a 12 mm sag stays well above 20 mm) or include the lift in the broad capture.",
+  "lesson": "Always inspect the continuous physical measurement behind a binary pass/fail bar: test_all's 87 A successes and 15 pickups looked like grasp failure, but 87 of 87 grasped and lifted to 19.0 mm median, missing the 20.0 mm step threshold by 1.0 mm from soft-elbow sag.",
+  "next": [
+    {
+      "title": "Check Experiment 59 (training order, jobs 25 to 49) at both 15 mm and 20 mm lift thresholds",
+      "why": "Experiment 59 uses the same cap2400 (stride 18) and capture7200 (stride 30) data at execute 30; reading 15 mm clean holds alongside 20 mm pickups prevents a 1 to 2 mm lift shift from being misread as an approach effect."
+    },
+    {
+      "title": "Re-run the inheritance test with 100 mm high-lift stiff demonstrations and matched stride-30 captures",
+      "why": "On a 100 mm target lift (so101_servo_lift100_rel30), a 12 to 15 mm soft-elbow sag still clears the 20 mm pickup bar by 65 mm, isolating whether P(pickup | A) on soft servos reaches >= 0.85 without soft-servo lift data."
+    },
+    {
+      "title": "Test cutting demonstrations at action 330 (top of the lift) instead of action 250 (before jaw closure)",
+      "why": "Including the 80 actions of grasp and lift in the broad physics-v2 capture directly tests whether test_all's soft-scene P(pickup | A) jumps from 0.17 (15/87) to >= 0.85 while keeping carry and set-down narrow."
+    }
+  ],
+  "log": "",
+  "run": {
+    "state": "Finished",
+    "line": "Nov 27 to 28 · 7 of 7 stages (tsp 12 to 23, ~15.4 GPU hours) · all finished with exit 0",
+    "watch": [
+      {
+        "title": "test_s202",
+        "note": "2,400 stiff whole + 4,800 physv2 cut, seed 202",
+        "href": "https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/lb1bwz26"
+      },
+      {
+        "title": "test_s101",
+        "note": "2,400 stiff whole + 4,800 physv2 cut, seed 101",
+        "href": "https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/788nj1gj"
+      },
+      {
+        "title": "control_s202",
+        "note": "2,400 stiff whole + 4,800 stiff cut, seed 202",
+        "href": "https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/z98xq0lw"
+      },
+      {
+        "title": "control_s101",
+        "note": "2,400 stiff whole + 4,800 stiff cut, seed 101",
+        "href": "https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/zqyguktm"
+      },
+      {
+        "title": "test_all_s202",
+        "note": "7,200 stiff whole + 7,143 physv2 cut, seed 202",
+        "href": "https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/z7c1608x"
+      }
     ],
-    "detail": [
-     {
-      "kind": "table",
-      "head": [
-       "Policy",
-       "Replan",
-       "Stiff: A / pickups / successes",
-       "Soft: A / pickups / successes"
-      ],
-      "rows": [
-       [
-        "Floor: whole demonstrations, stiff only",
-        "30",
-        "90 / 87 / 87",
-        "1 / 0 / 0"
-       ],
-       [
-        "Floor: whole demonstrations, stiff only",
-        "90",
-        "91 / 87 / 87",
-        "63 / 20 / 18"
-       ],
-       [
-        "Ceiling: whole demonstrations, all strengths",
-        "30",
-        "72 / 67 / 60",
-        "90 / 82 / 76"
-       ],
-       [
-        "Ceiling: whole demonstrations, all strengths",
-        "90",
-        "72 / 73 / 66",
-        "65 / 63 / 58"
-       ]
-      ]
-     },
-     {
-      "kind": "text",
-      "text": "Replan is how many actions the policy runs before it plans again. An A success means the jaws end the approach within 10 mm of the teacher's closing pose at action 250. The floor and ceiling were trained on 7,200 and 7,143 whole demonstrations."
-     }
-    ]
-   },
-   {
-    "name": "Experiment",
-    "gist": "The test policy gets whole demonstrations on stiff servos plus approach-only demonstrations across all servo strengths. The control gets the same amounts, all stiff. Both are scored on soft servos.",
-    "story": [
-     {
-      "kind": "text",
-      "text": "Split the task in two. Skill A is the approach: the first part of a demonstration, ending just before the jaws close. Skill B is the whole pick, carry and set-down. The test policy gets whole demonstrations from stiff servos only, plus cut-off demonstrations (A only) from a capture where the servo strength is drawn per episode from soft to stiff. The steps a cut-off demonstration does not have are left out of the training loss. The control gets the same amounts with all of it from stiff servos, so the two differ only in where the approach data came from."
-     },
-     {
-      "kind": "text",
-      "text": "*What we hope to learn:* if the test policy picks up on soft servos and the control does not, the whole pick-up inherits where the approach works. If the test policy also fails, the high skill needs its own data on every servo strength."
-     }
+    "command": "bash simulation_code/queue_inherited_generalization_20261127.sh",
+    "stages": [
+      {
+        "name": "Rehearsal (tsp 12)",
+        "note": "40 steps on cut-off data, 3 placements on both scenes, report. Finished in 2.5 min (exit 0).",
+        "state": "done"
+      },
+      {
+        "name": "test, seed 202 (tsp 13, 14)",
+        "note": "40k steps (2.22 h), then 100 placements x 2 scenes x 2 replans (39.9 min). Soft exec 30: 80 A, 42 pickups, 38 successes.",
+        "state": "done"
+      },
+      {
+        "name": "control, seed 202 (tsp 15, 16)",
+        "note": "40k steps (2.23 h), then cells (40.7 min). Soft exec 30: 1 A, 0 pickups, 0 successes; stiff: 91 A, 83 successes.",
+        "state": "done"
+      },
+      {
+        "name": "test, seed 101 (tsp 17, 18)",
+        "note": "40k steps (2.28 h), then cells (40.8 min). Soft exec 30: 79 A, 41 pickups, 39 successes.",
+        "state": "done"
+      },
+      {
+        "name": "control, seed 101 (tsp 19, 20)",
+        "note": "40k steps (2.23 h), then cells (40.5 min). Soft exec 30: 1 A, 0 pickups, 0 successes; stiff: 95 A, 89 successes.",
+        "state": "done"
+      },
+      {
+        "name": "test_all, seed 202 (tsp 21, 22)",
+        "note": "40k steps (2.40 h), then cells (40.1 min). Soft exec 30: 87 A, 15 pickups, 14 successes; stiff: 96 A, 88 successes.",
+        "state": "done"
+      },
+      {
+        "name": "Report and analysis (tsp 23, 24)",
+        "note": "report.json written in 14.6 s (decision: SUPPORTED), then OpenClaw analysis and journal write-up.",
+        "state": "done"
+      }
     ],
-    "detail": [
-     {
-      "kind": "table",
-      "head": [
-       "",
-       ""
-      ],
-      "rows": [
-       [
-        "Policy",
-        "ACT, 40,000 training steps"
-       ],
-       [
-        "Test data",
-        "2,400 whole demonstrations on stiff servos + 4,800 approach-only across soft to stiff"
-       ],
-       [
-        "Control data",
-        "the same amounts, all on stiff servos"
-       ],
-       [
-        "Seeds",
-        "202 and 101 for test and control"
-       ],
-       [
-        "Extra run",
-        "every placement there is: 7,200 whole and 7,143 approach-only, seed 202; not in the decision"
-       ],
-       [
-        "Approach (A)",
-        "actions 0 to 249 of a demonstration"
-       ],
-       [
-        "Scoring",
-        "100 placements on both scenes, replanning every 30 and every 90 actions"
-       ],
-       [
-        "Headline",
-        "successes of 100 on the soft scene, replanning every 30"
-       ],
-       [
-        "Also counted",
-        "A successes (jaws within 10 mm of the teacher's closing pose at action 250) and pickups"
-       ]
-      ]
-     },
-     {
-      "kind": "text",
-      "text": "The extra counts check whether success of B equals c times success of A, the relation the note writes down."
-     }
-    ]
-   },
-   {
-    "name": "Predictions",
-    "gist": "I wrote down five predictions and the decision rule before any run. All of them are open.",
-    "story": [
-     {
-      "kind": "predictions",
-      "items": [
-       {
-        "text": "The test policy gets at least 60 A successes of 100 on the soft scene, and the control fewer than 20.",
-        "result": "open"
-       },
-       {
-        "text": "The test policy's pickups on the soft scene land within 15 of c times its A successes there.",
-        "result": "open"
-       },
-       {
-        "text": "Decision rule. Supported if the test policy gets at least 38 successes of 100 on the soft scene and the control fewer than 20. Refuted if the test policy gets fewer than 20.",
-        "result": "open"
-       },
-       {
-        "text": "The test policy keeps at least 70 successes of 100 on the stiff scene.",
-        "result": "open"
-       },
-       {
-        "text": "The run with every placement scores at least as high as the test policy on the soft scene.",
-        "result": "open"
-       }
-      ]
-     }
-    ],
-    "detail": [
-     {
-      "kind": "text",
-      "text": "A partial result is a live outcome: the stiff-only floor at replan 90 already reaches the right place in 63 placements on the soft scene and picks up only 20. The rule and the 10 mm tolerance are written in `notes/inherited-generalization-20261127.md`."
-     }
-    ]
-   },
-   {
-    "name": "Can I trust it?",
-    "gist": "Test and control are matched except for the servos of the approach data, and the rule was written first. It is two seeds in simulation, and the floor and ceiling are not matched to the test.",
-    "story": [
-     {
-      "kind": "checks",
-      "items": [
-       {
-        "text": "Test and control use the same number of placements, the same frames per episode and the same settings. Only the servos of the approach-only data differ.",
+    "housekeeping": [
+      {
+        "text": "All 12 queue jobs (tsp 12 to 23) exited 0 and wrote report.json",
         "ok": true
-       },
-       {
-        "text": "The decision rule and the 10 mm approach tolerance were written in the note before any run.",
+      },
+      {
+        "text": "Results section appended to notes/inherited-generalization-20261127.md",
         "ok": true
-       },
-       {
-        "text": "Two seeds per condition, simulation only.",
+      },
+      {
+        "text": "Journal write-up 58.json validated and uploaded",
+        "ok": true
+      },
+      {
+        "text": "No separate research-log entry yet",
         "ok": false
-       },
-       {
-        "text": "The floor and ceiling were trained on 7,200 and 7,143 whole demonstrations and test and control on 2,400, so they bracket the result but are not matched to it.",
-        "ok": false
-       }
-      ]
-     }
+      }
     ],
-    "detail": []
-   },
-   {
-    "name": "How it ran",
-    "gist": "Not started. It is queued behind the pi0.5 run, and a short rehearsal gates every other job.",
-    "story": [
-     {
-      "kind": "listing",
-      "text": "stage                                    result    note\nRehearsal (tsp 12)                       waiting   40 steps on cut-off data, 3 placements on both scenes, report; gates the rest\ntest, seed 202 (tsp 13, 14)              waiting   train, then 100 placements on both scenes at replan 30 and 90\ncontrol, seed 202 (tsp 15, 16)           waiting\ntest, seed 101 (tsp 17, 18)              waiting\ncontrol, seed 101 (tsp 19, 20)           waiting\nevery placement, seed 202 (tsp 21, 22)   waiting   extra run, not in the decision\nReport and analysis (tsp 23, 24)         waiting   report.json, then OpenClaw's write-up (not reviewed until a session checks it)"
-     }
-    ],
-    "detail": [
-     {
-      "kind": "command",
-      "text": "bash simulation_code/queue_inherited_generalization_20261127.sh"
-     },
-     {
-      "kind": "text",
-      "text": "Queued Nov 27 as tsp 12 to 24: rehearsal, 5 trainers each followed by its evaluation, report, analysis."
-     },
-     {
-      "kind": "files",
-      "files": [
-       {
+    "files": [
+      {
         "path": "notes/inherited-generalization-20261127.md",
-        "note": "the note with the registered decision rule"
-       },
-       {
+        "note": "the note with the pre-registered decision rule and results"
+      },
+      {
+        "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/inherited_generalization_20261127/report.json",
+        "note": "headline table, means, and SUPPORTED verdict"
+      },
+      {
         "path": "simulation_code/queue_inherited_generalization_20261127.sh",
-        "note": "the queue"
-       },
-       {
+        "note": "the queue script (tsp 12 to 24)"
+      },
+      {
         "path": "tools/inherited_generalization_report.py",
-        "note": "reads the cells into report.json"
-       }
-      ]
-     }
+        "note": "computes A successes, pickups, successes, c, and decision"
+      },
+      {
+        "path": "src/so_arm101_v2/learning/pi05.py",
+        "note": "CaptureSource.cut_action: cuts episodes and masks later chunk steps with NaN"
+      },
+      {
+        "path": "src/so_arm101_v2/learning/vla_models.py",
+        "note": "ACTModel.loss: leaves NaN steps out of the L1 loss and CVAE encoder"
+      }
     ]
-   }
-  ]
- }
+  },
+  "post": {
+    "title": "58. Does the whole pick-up work on soft servos if only the approach was trained there?",
+    "tldr": "Halfway. The test policy clears the pre-registered bar (38.5 vs 0.0 on control) and every soft-servo approach success grasps and lifts the cube, but because the lift itself was only trained on stiff servos, the soft elbow sags 11 to 15 mm and leaves half of test's lifts and most of test_all's just under the 20 mm pickup bar.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "A policy trained on stiff servos does well there and fails on the real arm's soft servos. Whole demonstrations on every servo strength fix it. I wanted to know if training only the approach on every strength is enough.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "A policy is the network that maps the wrist-camera image and joint angles to joint commands. Ours is ACT (Action Chunking Transformer), which copies a scripted teacher by predicting 90 commands at a time. The stiff scene is the stock SO-101 simulation. The soft scene has the real arm's measured servos, whose elbow settles short of its target under load. A policy trained only on stiff servos does well on the stiff scene and gets nothing on the soft one when it replans every 30 actions. Whole demonstrations across servo strengths recover most of the soft scene."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* the floor (stiff only) and ceiling (all servo strengths) policies below were already trained and scored. What I didn't know was whether training only the open-jaw approach across servo strengths is enough to carry the whole pick-and-place onto soft servos."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 100,
+              "rows": [
+                {
+                  "label": "stiff only, replan 30",
+                  "value": 0,
+                  "note": "87 on stiff",
+                  "tone": "grey"
+                },
+                {
+                  "label": "stiff only, replan 90",
+                  "value": 18,
+                  "note": "87 on stiff",
+                  "tone": "grey"
+                },
+                {
+                  "label": "all strengths, replan 30",
+                  "value": 76,
+                  "note": "60 on stiff",
+                  "tone": "grey",
+                  "strong": true
+                },
+                {
+                  "label": "all strengths, replan 90",
+                  "value": 58,
+                  "note": "66 on stiff",
+                  "tone": "grey"
+                }
+              ]
+            },
+            "caption": "**Stiff-only training gets nothing on soft servos when replanning every 30 actions; whole demonstrations across strengths get 76 of 100.** Successes of 100 placements on the soft scene, whole demonstrations in every row."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Anchor policy",
+              "Replan",
+              "Stiff: A / pickups / successes",
+              "Soft: A / pickups / successes"
+            ],
+            "rows": [
+              [
+                "Floor: whole demonstrations, stiff only",
+                "30",
+                "90 / 87 / 87",
+                "1 / 0 / 0"
+              ],
+              [
+                "Floor: whole demonstrations, stiff only",
+                "90",
+                "91 / 87 / 87",
+                "63 / 20 / 18"
+              ],
+              [
+                "Ceiling: whole demonstrations, all strengths",
+                "30",
+                "72 / 67 / 60",
+                "90 / 82 / 76"
+              ],
+              [
+                "Ceiling: whole demonstrations, all strengths",
+                "90",
+                "72 / 73 / 66",
+                "65 / 63 / 58"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Replan is how many actions the policy runs before planning again. An A success means the jaws end the approach within 10 mm of the teacher's closing pose at action 250. Floor and ceiling were trained on 7,200 and 7,143 whole demonstrations."
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "The test policy gets whole demonstrations on stiff servos plus cut-off approach demonstrations across soft-to-stiff servos. The control gets the same amounts, all stiff. Both are scored on soft servos.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Split the 480-action demonstration in two. Skill A is the approach: actions 0 to 249, ending just before the jaws close on the cube at action 250. Skill B is the whole pick, carry, set-down, release and retreat. The test policy gets 2,400 whole demonstrations from stiff servos plus 4,800 cut-off demonstrations (A only) from physics v2, where servo strength is drawn per episode from soft to stiff. Steps at or after action 250 in a cut-off demonstration are masked out of the training loss so the model is not taught to stop at the cube. The control gets the same amounts with all of it from stiff servos."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if the test policy completes the task on soft servos and the control does not, the whole task inherits where the approach works. If it fails, later stages need their own soft-servo data."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Setting",
+              "Value"
+            ],
+            "rows": [
+              [
+                "Policy",
+                "ACT (51.6M parameters), 40,000 steps, batch 128"
+              ],
+              [
+                "Test data",
+                "2,400 whole on stiff (cap2400) + 4,800 approach-only across strengths (capture7200)"
+              ],
+              [
+                "Control data",
+                "2,400 whole on stiff (cap2400) + 4,800 approach-only on stiff (cap4800)"
+              ],
+              [
+                "Seeds",
+                "202 and 101 for test and control"
+              ],
+              [
+                "Extra run (test_all)",
+                "7,200 whole on stiff + 7,143 approach-only across strengths, seed 202"
+              ],
+              [
+                "Approach cut (A)",
+                "actions 0 to 249 (--cut-actions 250); steps >= 250 masked with NaN"
+              ],
+              [
+                "Evaluation",
+                "100 unseen placements (seed 31) on stiff (so101) and soft (so101_servo), replan 30 and 90"
+              ],
+              [
+                "Decision bar",
+                "mean soft successes at replan 30: >= 38 supported (with control < 20), < 20 refuted"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Predictions",
+        "gist": "I wrote five predictions down before the run. Two held (the soft approach and the headline decision bar) and three failed (the c x A pickup formula, stiff-scene retention at replan 30, and test_all).",
+        "story": [
+          {
+            "kind": "predictions",
+            "items": [
+              {
+                "text": "The test policy gets at least 60 A successes of 100 on the soft scene (79.5), and the control fewer than 20 (1.0 at replan 30).",
+                "result": "held"
+              },
+              {
+                "text": "The test policy's pickups on the soft scene land within 15 of c times its A successes there (41.5 actual vs 75.4 predicted, off by 33.9).",
+                "result": "failed"
+              },
+              {
+                "text": "Decision rule: supported if test gets at least 38 successes of 100 on the soft scene and control fewer than 20 (38.5 vs 0.0).",
+                "result": "held"
+              },
+              {
+                "text": "The test policy keeps at least 70 successes of 100 on the stiff scene (66.0 mean at replan 30: 69 and 63; 86.0 at replan 90).",
+                "result": "failed"
+              },
+              {
+                "text": "The run with every placement (test_all) scores at least as high as test on the soft scene (14 vs 38.5 at replan 30).",
+                "result": "failed"
+              }
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Registered in `notes/inherited-generalization-20261127.md` before any training job started. At replan 90, prediction 4 holds (86.0 on stiff), while control gets 57.0 A successes on the soft scene (like the floor's 63) and 12.5 successes."
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "Test cleared the registered decision bar (38.5 vs 0.0 on control, SUPPORTED), but pickups fell well short of c x A (41.5 vs 75.4) and test_all dropped to 14 despite 87 approach successes.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Training the approach across servo strengths lifted soft-scene successes from zero to just over the pass bar, while adding all stiff demonstrations in `test_all` unexpectedly pulled successes back down:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 100,
+              "rows": [
+                {
+                  "label": "ceiling: all strengths, whole",
+                  "value": 76,
+                  "note": "90 A, 82 pick",
+                  "tone": "grey"
+                },
+                {
+                  "label": "test, seed 101",
+                  "value": 39,
+                  "note": "79 A, 41 pick",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "test, seed 202",
+                  "value": 38,
+                  "note": "80 A, 42 pick",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "test_all, seed 202",
+                  "value": 14,
+                  "note": "87 A, 15 pick",
+                  "tone": "warn"
+                },
+                {
+                  "label": "control, seed 202",
+                  "value": 0,
+                  "note": "1 A, 0 pick",
+                  "tone": "grey"
+                },
+                {
+                  "label": "control, seed 101",
+                  "value": 0,
+                  "note": "1 A, 0 pick",
+                  "tone": "grey"
+                },
+                {
+                  "label": "floor: stiff only, whole",
+                  "value": 0,
+                  "note": "1 A, 0 pick",
+                  "tone": "grey"
+                }
+              ]
+            },
+            "caption": "**Soft-scene successes out of 100 placements, replanning every 30 actions.** The registered bar for SUPPORTED was a test mean of at least 38 with control under 20; test averaged 38.5 and control 0.0."
+          },
+          {
+            "kind": "text",
+            "text": "The headline bar passed, but the simple rule `success of B = c x success of A` failed. Both `test` and `test_all` got the jaws to the cube on soft servos nearly every time, yet `P(pickup | A)` fell from above 0.92 on stiff servos to 0.51 on `test` and 0.17 on `test_all`. Tracing the rollouts showed why."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Policy",
+              "Replan",
+              "Stiff: A / pick / succ",
+              "Soft: A / pick / succ",
+              "c (stiff)",
+              "c x A (soft)",
+              "Soft P(pick|A)"
+            ],
+            "rows": [
+              [
+                "floor (base_act)",
+                "30",
+                "90 / 87 / 87",
+                "1 / 0 / 0",
+                "0.97",
+                "0.97",
+                "0.00"
+              ],
+              [
+                "control_s202",
+                "30",
+                "91 / 83 / 83",
+                "1 / 0 / 0",
+                "0.91",
+                "0.91",
+                "0.00"
+              ],
+              [
+                "control_s101",
+                "30",
+                "95 / 89 / 89",
+                "1 / 0 / 0",
+                "0.94",
+                "0.94",
+                "0.00"
+              ],
+              [
+                "test_s202",
+                "30",
+                "79 / 75 / 69",
+                "80 / 42 / 38",
+                "0.95",
+                "75.95",
+                "0.51"
+              ],
+              [
+                "test_s101",
+                "30",
+                "76 / 72 / 63",
+                "79 / 41 / 39",
+                "0.95",
+                "74.84",
+                "0.52"
+              ],
+              [
+                "test_all_s202",
+                "30",
+                "96 / 89 / 88",
+                "87 / 15 / 14",
+                "0.93",
+                "80.66",
+                "0.17"
+              ],
+              [
+                "ceiling (physv2_act)",
+                "30",
+                "72 / 67 / 60",
+                "90 / 82 / 76",
+                "0.93",
+                "83.75",
+                "0.91"
+              ],
+              [
+                "floor (base_act)",
+                "90",
+                "91 / 87 / 87",
+                "63 / 20 / 18",
+                "0.96",
+                "60.23",
+                "0.29"
+              ],
+              [
+                "control_s202",
+                "90",
+                "91 / 88 / 88",
+                "57 / 14 / 13",
+                "0.97",
+                "55.12",
+                "0.19"
+              ],
+              [
+                "control_s101",
+                "90",
+                "94 / 90 / 90",
+                "57 / 13 / 12",
+                "0.96",
+                "54.57",
+                "0.19"
+              ],
+              [
+                "test_s202",
+                "90",
+                "88 / 86 / 86",
+                "61 / 25 / 22",
+                "0.98",
+                "59.61",
+                "0.36"
+              ],
+              [
+                "test_s101",
+                "90",
+                "89 / 87 / 86",
+                "75 / 29 / 27",
+                "0.98",
+                "73.31",
+                "0.35"
+              ],
+              [
+                "test_all_s202",
+                "90",
+                "92 / 85 / 85",
+                "63 / 17 / 13",
+                "0.92",
+                "58.21",
+                "0.25"
+              ],
+              [
+                "ceiling (physv2_act)",
+                "90",
+                "72 / 73 / 66",
+                "65 / 63 / 58",
+                "1.01",
+                "65.90",
+                "0.95"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Why · the lift sags",
+        "gist": "**Every single soft-scene approach success grasps and lifts the cube, but the soft elbow sags 11 to 15 mm during the lift.** That drops a 30 mm stiff lift right onto the 20 mm pickup bar.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Every single soft-scene approach success grasps and lifts the cube, but the soft elbow sags during the lift.** I checked the per-action traces (`trace_control.npz`) for all 100 episodes. On `test_s202` (80 A), `test_s101` (79 A) and `test_all_s202` (87 A), 100% of the placements that reached the cube within 10 mm closed both jaws in a strict grasp for at least 30 frames and lifted the cube at least 10 mm off the table. None missed the grasp. What went wrong is the lift height: because demonstrations were cut at action 250, the lift (actions 270 to 350) was only ever trained on stiff servos, where the teacher lifts to 30 mm. On the soft elbow, that same command sags by 11 to 15 mm under the weight of the arm and cube, leaving the cube hovering right around the 20.0 mm contract line."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "lines",
+              "x": "action step during grasp and lift",
+              "log": false,
+              "series": [
+                {
+                  "name": "teacher, soft scene",
+                  "tone": "grey",
+                  "dashed": true,
+                  "points": [
+                    [
+                      250,
+                      0.0
+                    ],
+                    [
+                      260,
+                      0.04
+                    ],
+                    [
+                      270,
+                      0.03
+                    ],
+                    [
+                      280,
+                      0.0
+                    ],
+                    [
+                      290,
+                      0.0
+                    ],
+                    [
+                      300,
+                      0.0
+                    ],
+                    [
+                      310,
+                      2.42
+                    ],
+                    [
+                      320,
+                      16.94
+                    ],
+                    [
+                      330,
+                      28.84
+                    ],
+                    [
+                      340,
+                      30.97
+                    ],
+                    [
+                      350,
+                      31.34
+                    ],
+                    [
+                      360,
+                      31.59
+                    ]
+                  ],
+                  "end": "31.6 mm"
+                },
+                {
+                  "name": "ceiling (all strengths whole)",
+                  "tone": "grey",
+                  "points": [
+                    [
+                      250,
+                      0.0
+                    ],
+                    [
+                      260,
+                      0.02
+                    ],
+                    [
+                      270,
+                      0.0
+                    ],
+                    [
+                      280,
+                      0.0
+                    ],
+                    [
+                      290,
+                      0.0
+                    ],
+                    [
+                      300,
+                      0.0
+                    ],
+                    [
+                      310,
+                      1.6
+                    ],
+                    [
+                      320,
+                      12.55
+                    ],
+                    [
+                      330,
+                      21.38
+                    ],
+                    [
+                      340,
+                      26.68
+                    ],
+                    [
+                      350,
+                      27.18
+                    ],
+                    [
+                      360,
+                      27.47
+                    ]
+                  ],
+                  "end": "27.5 mm"
+                },
+                {
+                  "name": "test, seed 101",
+                  "tone": "accent",
+                  "points": [
+                    [
+                      250,
+                      0.0
+                    ],
+                    [
+                      260,
+                      0.0
+                    ],
+                    [
+                      270,
+                      0.02
+                    ],
+                    [
+                      280,
+                      0.0
+                    ],
+                    [
+                      290,
+                      0.0
+                    ],
+                    [
+                      300,
+                      0.0
+                    ],
+                    [
+                      310,
+                      6.42
+                    ],
+                    [
+                      320,
+                      16.25
+                    ],
+                    [
+                      330,
+                      19.06
+                    ],
+                    [
+                      340,
+                      22.36
+                    ],
+                    [
+                      350,
+                      22.58
+                    ],
+                    [
+                      360,
+                      22.69
+                    ]
+                  ],
+                  "end": "22.7 mm"
+                },
+                {
+                  "name": "test, seed 202",
+                  "tone": "blue",
+                  "points": [
+                    [
+                      250,
+                      0.0
+                    ],
+                    [
+                      260,
+                      0.07
+                    ],
+                    [
+                      270,
+                      0.17
+                    ],
+                    [
+                      280,
+                      0.0
+                    ],
+                    [
+                      290,
+                      0.0
+                    ],
+                    [
+                      300,
+                      0.0
+                    ],
+                    [
+                      310,
+                      6.26
+                    ],
+                    [
+                      320,
+                      15.63
+                    ],
+                    [
+                      330,
+                      18.22
+                    ],
+                    [
+                      340,
+                      20.97
+                    ],
+                    [
+                      350,
+                      21.16
+                    ],
+                    [
+                      360,
+                      21.29
+                    ]
+                  ],
+                  "end": "21.3 mm"
+                },
+                {
+                  "name": "test_all, seed 202",
+                  "tone": "warn",
+                  "points": [
+                    [
+                      250,
+                      0.0
+                    ],
+                    [
+                      260,
+                      0.0
+                    ],
+                    [
+                      270,
+                      0.0
+                    ],
+                    [
+                      280,
+                      0.0
+                    ],
+                    [
+                      290,
+                      0.0
+                    ],
+                    [
+                      300,
+                      0.0
+                    ],
+                    [
+                      310,
+                      1.02
+                    ],
+                    [
+                      320,
+                      11.09
+                    ],
+                    [
+                      330,
+                      17.97
+                    ],
+                    [
+                      340,
+                      18.41
+                    ],
+                    [
+                      350,
+                      18.51
+                    ],
+                    [
+                      360,
+                      18.56
+                    ]
+                  ],
+                  "end": "18.6 mm"
+                }
+              ],
+              "marks": [
+                {
+                  "y": 20.0,
+                  "label": "20 mm pickup bar"
+                }
+              ],
+              "callouts": [
+                {
+                  "x": 350,
+                  "y": 18.51,
+                  "label": "test_all peaks 1.4 mm short",
+                  "tone": "warn"
+                }
+              ]
+            },
+            "caption": "**Median cube height gain (mm) from jaw closure (action 250) through the lift (action 360) on the soft scene at replan 30.** A pickup requires holding the cube at or above 20.0 mm for 30 consecutive frames."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Policy (soft scene, replan 30)",
+              "A successes",
+              "A with >=30f grasp & >=10 mm lift",
+              "Clean 30f hold >=15 mm",
+              "Clean 30f hold >=18 mm",
+              "Contract pickups (>=20 mm)"
+            ],
+            "rows": [
+              [
+                "control (both seeds)",
+                "1",
+                "0",
+                "0",
+                "0",
+                "0"
+              ],
+              [
+                "test, seed 202",
+                "80",
+                "80",
+                "67",
+                "61",
+                "42"
+              ],
+              [
+                "test, seed 101",
+                "79",
+                "79",
+                "62",
+                "53",
+                "41"
+              ],
+              [
+                "test_all, seed 202",
+                "87",
+                "87",
+                "66",
+                "37",
+                "15"
+              ],
+              [
+                "ceiling (physv2_act)",
+                "90",
+                "89",
+                "76",
+                "76",
+                "82"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "At a 15 mm lift bar (with the same 30-frame strict grasp and no safety violations), `test_s202`, `test_s101` and `test_all_s202` complete 67, 62 and 66 clean lifts on the soft scene, matching `c x A` within 8 to 15 placements."
+          }
+        ]
+      },
+      {
+        "name": "Why · the elbow probe",
+        "gist": "**Stiffening only the elbow at action 100 on the soft scene jumps test_all from 15 to 91 pickups and test from 42 to 88.** That proves the soft elbow during the lift is the bottleneck.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The `swap_elbow` probe proves the soft elbow during the lift is what holds the policies back.** Every cell also ran `swap_elbow`, which switches only the elbow servo from soft (`kp = 6.481`) to stiff (`kp = 50.0`) at action 100 on the soft scene, after the survey frame at action 90. With a stiff elbow for the lift, `test_all` jumps from 15 pickups (14 successes) to 91 pickups (89 successes), and `test` jumps to 88 and 74 pickups (77 and 72 successes), while `control` stays near zero because it already lost the cube on the soft survey move before action 100."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "policy on soft scene: unprobed vs stiffened elbow",
+              "log": false,
+              "bars": [
+                {
+                  "label": "ctrl s202",
+                  "value": 0,
+                  "tone": "grey",
+                  "top": "0"
+                },
+                {
+                  "label": "ctrl+swap",
+                  "value": 4,
+                  "tone": "grey",
+                  "top": "4"
+                },
+                {
+                  "label": "test s202",
+                  "value": 42,
+                  "tone": "blue",
+                  "top": "42"
+                },
+                {
+                  "label": "s202+swap",
+                  "value": 88,
+                  "tone": "accent",
+                  "top": "88"
+                },
+                {
+                  "label": "test s101",
+                  "value": 41,
+                  "tone": "blue",
+                  "top": "41"
+                },
+                {
+                  "label": "s101+swap",
+                  "value": 74,
+                  "tone": "accent",
+                  "top": "74"
+                },
+                {
+                  "label": "test_all",
+                  "value": 15,
+                  "tone": "warn",
+                  "top": "15"
+                },
+                {
+                  "label": "all+swap",
+                  "value": 91,
+                  "tone": "good",
+                  "top": "91"
+                }
+              ],
+              "marks": []
+            },
+            "caption": "**Pickups of 100 on the soft scene at replan 30, before and after `swap_elbow` stiffens the elbow at action 100.** Stiffening the elbow also eliminates all relative-limit holds (`limit_frames` drops from 744-1304 to 0)."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "In the reverse direction on the stiff scene (`so101`), where `swap_elbow` softens the elbow at action 100, `test_s202` and `test_s101` keep 68 of 75 (0.91, `present`) and 63 of 72 (0.88, `present`) pickups, matching `ceiling` (59 of 67, 0.88) while `floor` (2 of 87) and `control` (0 of 83, 1 of 89) collapse."
+          }
+        ]
+      },
+      {
+        "name": "Why · frame stride 18 vs 30",
+        "gist": "**A frame-stride mismatch between cap2400 (stride 18) and cap4800 / capture7200 (stride 30) explains why test beat test_all on soft servos and dipped on stiff servos.**",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Why did `test` lift 4 mm higher than `test_all` at replan 30, and why did `test` dip to 66 on stiff servos?** Reading the training manifests (`manifest.json`) uncovered a hidden difference: `cap2400` (the 2,400 stiff whole demonstrations) stores a camera frame every 18 actions, whereas `cap4800` and `capture7200` store a frame every 30 actions. Because `test` only used `cap2400` for whole demonstrations, it had zero stiff-servo training frames at the intermediate replan-30 boundaries (`30, 60, 120, 150, 210, 240, 300, 330, 390, 420`). On stiff servos at replan 30, that cost `test` approach height (`dz > 6 mm` on 17 and 23 placements) and left the gripper at 0.63 to 0.749 rad (just under the 0.75 rad release bar) on 6 and 8 otherwise clean episodes. Meanwhile, interpolating across stride-18 lift frames at steps 300 and 330 made both `test` and `control` overshoot the stiff teacher's 30 mm lift to 35 to 38 mm, which accidentally boosted `test` by 4 mm on soft servos so it cleared the 20 mm bar while `test_all` (with `cap4800`'s exact stride-30 frames) copied the 30.6 mm stiff lift and sagged to 19.0 mm."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "lines",
+              "x": "training steps",
+              "log": true,
+              "series": [
+                {
+                  "name": "test_s202, held-out start 90",
+                  "tone": "accent",
+                  "points": [
+                    [
+                      2500,
+                      0.001238
+                    ],
+                    [
+                      5000,
+                      0.0006667
+                    ],
+                    [
+                      7500,
+                      0.0003855
+                    ],
+                    [
+                      10000,
+                      0.0004733
+                    ],
+                    [
+                      12500,
+                      0.0003478
+                    ],
+                    [
+                      15000,
+                      0.0003271
+                    ],
+                    [
+                      17500,
+                      0.0002447
+                    ],
+                    [
+                      20000,
+                      0.000134
+                    ],
+                    [
+                      22500,
+                      0.0002205
+                    ],
+                    [
+                      25000,
+                      0.0001612
+                    ],
+                    [
+                      27500,
+                      0.000132
+                    ],
+                    [
+                      30000,
+                      0.0001677
+                    ],
+                    [
+                      32500,
+                      0.0001453
+                    ],
+                    [
+                      35000,
+                      0.0001397
+                    ],
+                    [
+                      37500,
+                      0.0001126
+                    ],
+                    [
+                      40000,
+                      0.0001319
+                    ]
+                  ],
+                  "end": "1.32e-4"
+                },
+                {
+                  "name": "test_s101, held-out start 90",
+                  "tone": "blue",
+                  "points": [
+                    [
+                      2500,
+                      0.001793
+                    ],
+                    [
+                      5000,
+                      0.001177
+                    ],
+                    [
+                      7500,
+                      0.0005583
+                    ],
+                    [
+                      10000,
+                      0.0003784
+                    ],
+                    [
+                      12500,
+                      0.0002847
+                    ],
+                    [
+                      15000,
+                      0.000219
+                    ],
+                    [
+                      17500,
+                      0.0002695
+                    ],
+                    [
+                      20000,
+                      0.0001965
+                    ],
+                    [
+                      22500,
+                      0.0002881
+                    ],
+                    [
+                      25000,
+                      0.0001909
+                    ],
+                    [
+                      27500,
+                      0.0001536
+                    ],
+                    [
+                      30000,
+                      0.0001615
+                    ],
+                    [
+                      32500,
+                      0.0001629
+                    ],
+                    [
+                      35000,
+                      0.0001444
+                    ],
+                    [
+                      37500,
+                      0.0001095
+                    ],
+                    [
+                      40000,
+                      0.0001155
+                    ]
+                  ],
+                  "end": "1.15e-4"
+                },
+                {
+                  "name": "test_all_s202, held-out start 90",
+                  "tone": "warn",
+                  "points": [
+                    [
+                      2500,
+                      0.001958
+                    ],
+                    [
+                      5000,
+                      0.0005016
+                    ],
+                    [
+                      7500,
+                      0.0006721
+                    ],
+                    [
+                      10000,
+                      0.000387
+                    ],
+                    [
+                      12500,
+                      0.0002871
+                    ],
+                    [
+                      15000,
+                      0.0002358
+                    ],
+                    [
+                      17500,
+                      0.0001648
+                    ],
+                    [
+                      20000,
+                      0.0003618
+                    ],
+                    [
+                      22500,
+                      0.0001935
+                    ],
+                    [
+                      25000,
+                      0.0001557
+                    ],
+                    [
+                      27500,
+                      0.0001378
+                    ],
+                    [
+                      30000,
+                      0.0001474
+                    ],
+                    [
+                      32500,
+                      0.000108
+                    ],
+                    [
+                      35000,
+                      0.000102
+                    ],
+                    [
+                      37500,
+                      0.0001324
+                    ],
+                    [
+                      40000,
+                      0.0001253
+                    ]
+                  ],
+                  "end": "1.25e-4"
+                },
+                {
+                  "name": "control_s202, held-out start 90",
+                  "tone": "grey",
+                  "points": [
+                    [
+                      2500,
+                      0.001241
+                    ],
+                    [
+                      5000,
+                      0.001229
+                    ],
+                    [
+                      7500,
+                      0.0003238
+                    ],
+                    [
+                      10000,
+                      0.0002844
+                    ],
+                    [
+                      12500,
+                      0.0001664
+                    ],
+                    [
+                      15000,
+                      0.0001932
+                    ],
+                    [
+                      17500,
+                      0.0001027
+                    ],
+                    [
+                      20000,
+                      0.0001951
+                    ],
+                    [
+                      22500,
+                      0.0001172
+                    ],
+                    [
+                      25000,
+                      6.912e-05
+                    ],
+                    [
+                      27500,
+                      8.35e-05
+                    ],
+                    [
+                      30000,
+                      9.8e-05
+                    ],
+                    [
+                      32500,
+                      8.898e-05
+                    ],
+                    [
+                      35000,
+                      8.59e-05
+                    ],
+                    [
+                      37500,
+                      7.704e-05
+                    ],
+                    [
+                      40000,
+                      7.701e-05
+                    ]
+                  ],
+                  "end": "7.70e-5"
+                },
+                {
+                  "name": "control_s101, held-out start 90",
+                  "tone": "grey",
+                  "dashed": true,
+                  "points": [
+                    [
+                      2500,
+                      0.001106
+                    ],
+                    [
+                      5000,
+                      0.0004866
+                    ],
+                    [
+                      7500,
+                      0.0006125
+                    ],
+                    [
+                      10000,
+                      0.0004791
+                    ],
+                    [
+                      12500,
+                      0.0004322
+                    ],
+                    [
+                      15000,
+                      0.0001899
+                    ],
+                    [
+                      17500,
+                      0.000318
+                    ],
+                    [
+                      20000,
+                      0.0001583
+                    ],
+                    [
+                      22500,
+                      0.0001908
+                    ],
+                    [
+                      25000,
+                      0.0001902
+                    ],
+                    [
+                      27500,
+                      0.000129
+                    ],
+                    [
+                      30000,
+                      0.0001442
+                    ],
+                    [
+                      32500,
+                      0.0001275
+                    ],
+                    [
+                      35000,
+                      0.0001351
+                    ],
+                    [
+                      37500,
+                      0.0001229
+                    ],
+                    [
+                      40000,
+                      0.0001305
+                    ]
+                  ],
+                  "end": "1.31e-4"
+                }
+              ],
+              "marks": [
+                {
+                  "y": 0.00025,
+                  "label": "pose threshold 2.5e-4"
+                }
+              ],
+              "callouts": []
+            },
+            "caption": "**Held-out start-90 chunk MSE on the 10-pose stiff capture over 40,000 steps (log scale).** At action 90 (which is a multiple of both 18 and 30), all five runs converge to 7.7e-5 to 1.3e-4 (`1.6 to 2.1 deg` RMS)."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Run",
+              "Post-250 stiff frames",
+              "Stiff lift med, replan 90 / 30",
+              "Soft lift med on A, replan 30",
+              "Stiff replan 90 / 30 successes"
+            ],
+            "rows": [
+              [
+                "floor (base_act)",
+                "cap4800 (30) + cap2400 (18)",
+                "30.9 / 31.3 mm",
+                "3.3 mm (1 A)",
+                "87 / 87"
+              ],
+              [
+                "control_s202",
+                "cap2400 only (stride 18)",
+                "30.1 / 34.8 mm",
+                "3.4 mm (1 A)",
+                "88 / 83"
+              ],
+              [
+                "control_s101",
+                "cap2400 only (stride 18)",
+                "30.2 / 36.4 mm",
+                "3.7 mm (1 A)",
+                "90 / 89"
+              ],
+              [
+                "test_s202",
+                "cap2400 only (stride 18)",
+                "30.6 / 36.0 mm",
+                "22.7 mm (80 A)",
+                "86 / 69"
+              ],
+              [
+                "test_s101",
+                "cap2400 only (stride 18)",
+                "31.0 / 38.1 mm",
+                "23.7 mm (79 A)",
+                "86 / 63"
+              ],
+              [
+                "test_all_s202",
+                "cap4800 (30) + cap2400 (18)",
+                "30.5 / 30.6 mm",
+                "19.0 mm (87 A)",
+                "85 / 88"
+              ],
+              [
+                "ceiling (physv2_act)",
+                "capture7200 (stride 30)",
+                "37.7 / 37.0 mm",
+                "28.5 mm (90 A)",
+                "66 / 60"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "Test and control are matched on budgets and seeds, and the decision bar was written first. But cap2400's stride-18 frames confounded replan 30, and it is two seeds in simulation.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "Test and control use the same number of episodes (2,400 whole + 4,800 cut at 250), candidate frames (108,000), steps (40,000) and seeds (202, 101); only the servos of the 4,800 cut episodes differ.",
+                "ok": true
+              },
+              {
+                "text": "The decision rule (test >= 38, control < 20 on soft servos at replan 30) and the 10 mm approach tolerance were written in the note before any run started.",
+                "ok": true
+              },
+              {
+                "text": "Every policy was scored on the same 100 unseen placements (seed 31) and verified down to the per-action kinematic traces and counterfactual elbow swaps.",
+                "ok": true
+              },
+              {
+                "text": "cap2400 stores frames every 18 actions whereas cap4800 and capture7200 store every 30. At replan 30, having no stiff frames at non-90 multiples hurt test on stiff servos (66.0 vs 86.0 at replan 90) and caused a +4 to +6 mm lift overshoot that helped test clear 20 mm on soft servos.",
+                "ok": false
+              },
+              {
+                "text": "Two seeds for test and control, one seed for test_all, floor and ceiling. Simulation only.",
+                "ok": false
+              },
+              {
+                "text": "Floor and ceiling trained on 7,200 and 7,143 whole demonstrations against 2,400 in test and control, though test_all (7,200 whole + 7,143 cut) matches their whole-demonstration budget.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "A high skill inherits where the low skill puts the arm, not the motor compensation needed after the handoff. Always check the continuous trace behind a binary pass bar.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "A high skill inherits where the low skill puts the arm, not the motor compensation needed after the handoff. Approach-only data on soft servos got the jaws onto the cube and into a 30-frame strict grasp in 100% of A successes, but the uncompensated 30 mm lift sagged to 19 mm on the soft elbow. And always check the continuous trace behind a binary pass bar: `test_all` going from 87 A successes to 15 pickups looked like grasp failure until the trace showed all 87 lifting to a median of 19.0 mm, just 1.0 mm under the 20.0 mm cutoff."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Read Experiment 59 at both 15 mm and 20 mm lift bars, re-test inheritance with the 100 mm high-lift teacher and matched stride-30 data, or move the cut to action 330.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Check Experiment 59 (training order, jobs 25 to 49) at both 15 mm and 20 mm lift thresholds",
+                "why": "Experiment 59 uses the same cap2400 (stride 18) and capture7200 (stride 30) data at execute 30; reading 15 mm clean holds alongside 20 mm pickups prevents a 1 to 2 mm lift shift from being misread as an order effect."
+              },
+              {
+                "title": "Does inheritance hold cleanly when the narrow stiff demonstrations use the 100 mm high-lift teacher and stride-30 frames?",
+                "why": "With a 100 mm target lift (so101_servo_lift100_rel30), a 12 to 15 mm soft-elbow sag stays above 80 mm (well past the 20 mm bar), testing whether P(pickup | A) on soft servos reaches >= 0.85 without soft-servo lift data."
+              },
+              {
+                "title": "Does cutting demonstrations at action 330 (top of the lift) instead of action 250 fix test_all on soft servos?",
+                "why": "Including the 80 actions of grasp and lift in the broad physics-v2 capture directly tests whether test_all's soft P(pickup | A) jumps from 0.17 (15/87) to >= 0.85 while keeping carry and set-down narrow."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "All 12 jobs (tsp 12 to 23) finished cleanly in 15.4 hours on Nov 27 to 28 with exit code 0.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "job     stage                           result   note\n12      ig-rehearsal                    ok       2.5 min: 40 steps, 3 placements on both scenes, report\n13, 14  test, seed 202                  ok       2.22 h train + 39.9 min cells; soft exec 30: 80 A, 42 pick, 38 succ\n15, 16  control, seed 202               ok       2.23 h train + 40.7 min cells; soft exec 30: 1 A, 0 pick, 0 succ\n17, 18  test, seed 101                  ok       2.28 h train + 40.8 min cells; soft exec 30: 79 A, 41 pick, 39 succ\n19, 20  control, seed 101               ok       2.23 h train + 40.5 min cells; soft exec 30: 1 A, 0 pick, 0 succ\n21, 22  test_all, seed 202              ok       2.40 h train + 40.1 min cells; soft exec 30: 87 A, 15 pick, 14 succ\n23, 24  ig-report and analysis          ok       14.6 s report (decision: SUPPORTED), then OpenClaw analysis"
+          },
+          {
+            "kind": "text",
+            "text": "Every job exited 0 on the first try with no restarts. The rehearsal gate (job 12) verified `--cut-actions 250`, the masked L1 loss, and the report script end to end before the five 40,000-step trainers ran."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "command",
+            "text": "bash simulation_code/queue_inherited_generalization_20261127.sh"
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/inherited-generalization-20261127.md",
+                "note": "the note with the registered decision rule and results"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/inherited_generalization_20261127/report.json",
+                "note": "headline table, seed means, and SUPPORTED decision"
+              },
+              {
+                "path": "simulation_code/queue_inherited_generalization_20261127.sh",
+                "note": "the queue script (tsp 12 to 24)"
+              },
+              {
+                "path": "tools/inherited_generalization_report.py",
+                "note": "reads the cells into report.json"
+              },
+              {
+                "path": "src/so_arm101_v2/learning/pi05.py",
+                "note": "CaptureSource.cut_action"
+              },
+              {
+                "path": "src/so_arm101_v2/learning/vla_models.py",
+                "note": "ACTModel.loss with NaN action mask"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
 }
