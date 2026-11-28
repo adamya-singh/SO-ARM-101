@@ -62,8 +62,35 @@ an experiment or for none, since fast and plain runs are not the same numbers.
 
 ## Evaluation cells
 
-`tools/feature_probes.py run --kind vla` ignores `--workers`: a cell is one process on one core (about 8 to 12 minutes).
-The four cells of experiment 58's `test_s202` run at the same time took 871 s against 2,357 s one after another (2.7x).
-They did not match the stored cells bit for bit, but neither did one cell re-run alone: 33 to 60 of 100 episodes differ
-slightly between any two runs (successes 22 and 22, 70 and 69). The cells are not bit-repeatable today, whatever the
-cause, so running four at once stays inside the variation they already have. Not yet wired into a queue script.
+`tools/feature_probes.py run --kind vla` used to ignore `--workers`: a cell was one process on one core.
+
+**Now** (`probes.run_probe`): with `--workers N > 1` an ACT cell runs in a pool of N processes, each with its own
+simulator and its own copy of the network (about 0.8 GB of GPU memory per worker), rows returned in suite order. The
+queue scripts already pass `--workers 10`, so they pick this up. `--workers 1` is the old single process; pi0.5 and
+SmolVLA checkpoints are kept to one process.
+
+| The four cells of experiment 58's `test_s202` | Wall-clock |
+|---|---|
+| one process each, one after another (stored) | 2,357 s |
+| one process each, all four at once | 871 s |
+| 10 workers each, one after another | 533 s |
+
+**Why no run matches another bit for bit.** The wrist frame is rendered by Mesa's D3D12 driver under WSL2, and with
+shadows and anti-aliasing both on a few dozen pixels of the 1600x900 frame flicker by one level from render to render
+(the same simulator state rendered 60 times gave 35 to 58 distinct frames). The policy is bit-stable on a fixed input
+and so is the physics; an episode first diverges at a chunk boundary, where a new frame is read. So 40 to 50 of 100
+episodes differ slightly between any two runs of a cell, pooled or not, and the counts move by at most one:
+
+| Cell (control successes / pickups, swap successes) | Stored | Pooled, 10 workers |
+|---|---|---|
+| execute 90, soft scene | 22 / 25, 70 | 22 / 25, 70 |
+| execute 90, stiff scene | 86 / 86, 35 | 86 / 86, 35 |
+| execute 30, soft scene | 38 / 42, 77 | 38 / 42, 77 |
+| execute 30, stiff scene | 69 / 75, 53 | 68 / 74, 52 |
+
+A sequential re-run of the last cell gave 70 / 75, so one either way is the renderer, not the pool.
+
+Making the render repeatable would need software rendering (4.6x slower per frame and a slightly different image) or
+shadows or anti-aliasing off (a different image). Either changes what every stored result was measured under, so
+nothing was changed. One loose end: in some placements the first render after a reset differs from the second across
+most of the frame, repeatably and under software rendering too. Not investigated.

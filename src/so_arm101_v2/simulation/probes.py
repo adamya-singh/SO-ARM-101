@@ -291,6 +291,7 @@ def run_probe_rollout(adapter: Any, contract: Any, scenario: Any, policy_factory
 
 _ADAPTERS: dict[str, Any] = {}
 _POLICIES: dict[tuple, Any] = {}
+_VLA_POOLS: dict[int, Any] = {}         # worker count -> the process pool of a pooled vla cell (run_probe)
 
 
 def _adapter(model_path: str) -> Any:
@@ -339,6 +340,19 @@ def _rollout_task(task: tuple) -> tuple[dict[str, Any], dict[str, np.ndarray]]:
         if kind in ("teacher", "teacher_informed") and "privileged IK failed" in str(exc):
             return None
         raise
+
+
+def _vla_rollout_task(task: tuple) -> tuple[dict[str, Any], dict[str, np.ndarray]]:
+    """One vla episode in a pool worker: the worker keeps its own simulator and its own copy of the network on the GPU."""
+    model_path, contract_name, scenario, checkpoint, execute, spec, shift = task
+    from so_arm101_v2.contracts.pick_place import load_pick_place_contract
+    adapter = _adapter(model_path)
+    contract = load_pick_place_contract(contract_name, bench_config=adapter.bench)
+    key = ("vla", checkpoint)
+    if key not in _POLICIES:            # one network per worker process; every episode gets a fresh ResidualChunkPolicy
+        from so_arm101_v2.learning.vla_models import load_model
+        _POLICIES[key] = load_model(checkpoint)
+    return run_probe_rollout(adapter, contract, scenario, policy_factory("vla", checkpoint, execute, spec, _POLICIES[key]), spec, shift)
 
 
 def shift_key(spec_name: str) -> str | None:
@@ -408,10 +422,29 @@ def run_probe(model_path: str | Path, suite: Any, kind: str, checkpoint: str | N
     scenarios = [s for s in suite.scenarios if plan is None or key is None or shifts[s.scenario_id] is not None]
     if not scenarios:
         raise RuntimeError(f"the shift plan admits no scenario for {spec.name}")
-    if kind == "vla":
+    if kind == "vla" and workers > 1 and len(scenarios) > 1:
+        # A pool of processes, each with its own simulator, renderer and copy of the network (CUDA needs "spawn").
+        # Episodes do not share state, so the rows and traces are the ones the single process produces, in suite order.
+        if checkpoint is None:
+            raise ValueError("kind 'vla' with workers > 1 needs the checkpoint path: every worker loads its own copy")
+        import multiprocessing
+        from concurrent.futures import ProcessPoolExecutor
+        tasks = [(model_path, suite.task_contract, scenario, str(checkpoint), execute, spec, shifts[scenario.scenario_id]) for scenario in scenarios]
+        pool = _VLA_POOLS.get(int(workers))
+        if pool is None:                # kept for the next probe of the same cell: the workers' networks stay loaded
+            from so_arm101_v2.simulation.rollout import _rollout_worker_init
+            pool = _VLA_POOLS[int(workers)] = ProcessPoolExecutor(min(int(workers), len(tasks)), mp_context=multiprocessing.get_context("spawn"),
+                                                                  initializer=_rollout_worker_init)
+        results = list(pool.map(_vla_rollout_task, tasks))
+    elif kind == "vla":
         from so_arm101_v2.contracts.pick_place import load_pick_place_contract
         adapter = _adapter(model_path)
         contract = load_pick_place_contract(suite.task_contract, bench_config=adapter.bench)
+        if model is None and checkpoint is not None:        # a pooled caller with one scenario left the network unloaded
+            if ("vla", str(checkpoint)) not in _POLICIES:
+                from so_arm101_v2.learning.vla_models import load_model
+                _POLICIES[("vla", str(checkpoint))] = load_model(checkpoint)
+            model = _POLICIES[("vla", str(checkpoint))]
         factory = policy_factory(kind, checkpoint, execute, spec, model)
         results = [run_probe_rollout(adapter, contract, scenario, factory, spec, shifts[scenario.scenario_id]) for scenario in scenarios]
     else:

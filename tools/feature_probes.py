@@ -11,8 +11,8 @@ episode with the same one left alone (so_arm101_v2/simulation/probes.py). Three 
   PYTHONNOUSERSITE=1 MUJOCO_GL=egl ~/miniforge3/envs/lerobot/bin/python tools/feature_probes.py run --kind vla \\
       --checkpoint <act.pt> --execute 30 --scene <scene.xml> --suite <probe_suite.path> --output-dir <root>/cells/<policy>__<scene>
 
-``--kind``: vla (ACT / SmolVLA / pi0.5 residual checkpoint, one process on the GPU), vision_chunked (CNN, ``--workers``
-CPU processes), teacher and teacher_informed (the scripted teacher as the zero and one reference controls, no rendering).
+``--kind``: vla (ACT / SmolVLA / pi0.5 residual checkpoint; ``--workers`` processes, each with its own copy of the network
+on the GPU, or one process with ``--workers 1``), vision_chunked (CNN, ``--workers`` CPU processes), teacher and teacher_informed (the scripted teacher as the zero and one reference controls, no rendering).
 """
 from __future__ import annotations
 
@@ -163,7 +163,13 @@ def cmd_run(args) -> int:
         raise SystemExit(f"{root} holds a different probe run (identity.json differs); use a new --output-dir")
     stored.write_text(json.dumps(identity, indent=2) + "\n")
     model = None
-    if args.kind == "vla":
+    if args.kind == "vla" and args.workers > 1:
+        import torch
+        model_kind = str(torch.load(args.checkpoint, map_location="cpu", weights_only=False, mmap=True).get("model_kind", ""))
+        if not model_kind.startswith("act_residual"):       # a pi0.5 or SmolVLA copy per worker would not fit on the GPU
+            print(f"PROBES {model_kind}: one process (the worker pool is for ACT checkpoints)", flush=True)
+            args.workers = 1
+    if args.kind == "vla" and args.workers <= 1:      # with workers > 1 every pool worker loads its own copy (probes.run_probe)
         from so_arm101_v2.learning.vla_models import load_model
         model = load_model(args.checkpoint)
     started = time.time()
@@ -345,7 +351,7 @@ def main(argv=None) -> int:
     r.add_argument("--magnitude-mm", type=float, default=20.0, help="shift_placement and move_square")
     r.add_argument("--cube-magnitude-mm", type=float, default=10.0, help="shift_cube (the cube stays on its square)")
     r.add_argument("--probe-seed", type=int, default=0)
-    r.add_argument("--workers", type=int, default=8, help="CPU kinds only; vla runs in one process on the GPU")
+    r.add_argument("--workers", type=int, default=8, help="processes; a vla worker holds its own copy of the network on the GPU (<= 1: one process, as before 2026-11-28)")
     r.add_argument("--limit", type=int, default=None, help="first N placements only (rehearsals)")
     r.add_argument("--plan", type=Path, default=None, help="shift plan (default: <output-dir>/../../plans/<scene>.json)")
     r.add_argument("--output-dir", type=Path, required=True)
