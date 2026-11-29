@@ -284,3 +284,174 @@ Inspecting `ResidualChunkPolicy.predict()` (`src/so_arm101_v2/simulation/residua
 1. **Run Experiment 70 (bubble-level check of the physical arm's link angles against the joint map):** Measure the real zero error on the upper arm (`shoulder_lift`), forearm (`elbow_flex`), and gripper (`wrist_flex`) across three poses each, and correct `measured_20260908b_so101` if any link is off by more than `1.5` degrees.
 2. **Patch `MujocoTaskAdapter.measurement()` (`src/so_arm101_v2/simulation/adapter.py` line `620`) and re-run `tools/zero_shift_report.py`:** Under `joint_offset_pose = True`, check the `-92.0` shoulder floor on the readings frame (`observed_act`) rather than `self.mujoco_qpos()[1] < self.bench.mujoco_low[1]`, so step-1 start poses within `[-90.84, -92.0]` in readings are not falsely invalidated before the survey move lifts the shoulder.
 3. **If Experiment 70 finds residual zero uncertainty above `3` degrees (or after Experiment 61 finishes the 3-seed ACT baseline redo), run Experiment 75:** Train with start-pose shift randomization (`joint_offset_pose = True`) at the measured bound so the policy learns vertical closure height (`dz`) from the wrist image rather than from `state`, as `off` partially did at `5` degrees (`dz` median `4.36` and `4.91 mm` vs `base`'s `6.43` and `6.20 mm`).
+
+<!-- written by OpenClaw from the queue's files, 20261129T182855; not reviewed -->
+## Results (2026-11-29)
+
+Experiment 60 (rerun task-spooler jobs `637` to `665`, all `29` finished with exit code `0` in `53.7` minutes after jobs `513` to `541` exposed the step-1 shoulder-floor scoring bug fixed in commit `b2fdf80`; authoritative summary in `artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/zero_shift_20261129/report_floorfix.json`, first run preserved in `report.json`) tested whether existing **Action Chunking with Transformers (ACT)** policies (`51.6M` parameters) still pick up the `20 mm` bench cube when the arm's **joint zeros** (the reference angles where each joint encoder reports zero) are off by up to `1.5`, `3.0`, or `5.0` degrees and every episode starts where the **readings** equal the recorded start pose (`joint_offset_pose = True`).
+
+Definitions for a new reader:
+- A **policy** is the neural network that maps a `256 x 256` RGB wrist-camera image and a **state** vector (the six normalized joint readings, where `1.0` ACT unit equals `pi` radians or `180` degrees and `100` physical servo units, plus episode progress `action_index / 479`, and for `prev` and `offprev` the last `3` commands relative to current joints) to a **chunk** of `90` future joint commands.
+- **Replanning every 30 actions** (`execute 30`) means running the first `30` commands of each `90`-action chunk (`1.0 s` at `30 Hz`) before reading a new camera image and planning again.
+- A **rollout** is one closed-loop simulation episode (`480` actions, `16.0 s`). Each cell ("of `30`") runs the `10` unseen **held-out placements** (`suite seed 8`) with `3` independent physics draws (`EVAL_PHYSICS_SEED = 8`, `EVAL_PHYSICS_STREAM = 7`).
+- **Real-like physics** (`real_like_v1`) uses the measured soft-servo model (`so101_servo`, where the elbow proportional gain is `kp = 6.481` instead of `50.0`), `50 ms` command latency, `0.3` physical units of Gaussian sensor noise, and an `8 g` cube.
+- **Readings-only offsets** (`real_like_offset_v1`, Experiment 51) draw a per-episode, per-joint uniform offset in `[-3.0, +3.0]` degrees on the five arm joints, add it to the joint readings the policy sees, and subtract it from the commands sent to the actuators, while leaving the arm at the **true** reset pose at step `0`.
+- **Shifted-start-pose regimes** (`real_like_zero_shift_1p5deg_v1`, `real_like_zero_shift_3deg_v1`, `real_like_zero_shift_5deg_v1`) draw the exact same per-episode random offset direction (scaled to `1.5`, `3.0`, and `5.0` degrees), place the arm at step `0` at `reset_pose - offset` (`MujocoTaskAdapter._shift_start_pose` in `src/so_arm101_v2/simulation/adapter.py`) so its **readings** equal the reset pose while the true arm and wrist camera start shifted, and evaluate both the command gate (`gate_on_readings = True` in `apply_policy_command`) and the shoulder-floor check (`_floor_check_qpos` in `measurement`, commit `b2fdf80`) on the readings frame.
+- A **pickup** (`pickup_completed` in `src/so_arm101_v2/contracts/pick_place.py`) requires holding the cube in a **strict bilateral grasp** (both jaw pads pressing opposing interior cube faces with at least `0.1 N` and `4.0 mm` edge clearance) at least `20.0 mm` above the table for `30` consecutive frames (`1.0 s`) with **no prior or concurrent safety invalidation** (`unsafe_contact`, `command_bound_violation`, `delta_limiter_activated`, or `nonfinite_command`).
+- A **full success** (`success` and not `invalidated`) requires a completed pickup, setting the cube down at rest inside the `50.8 mm` target square (`2.0 mm` inside its edges) for `10` frames with the gripper opened to at least `0.75` ACT units, retreating the jaws at least `40.0 mm`, and zero safety frames across the entire `480`-action episode.
+- **Closure error** (`src/so_arm101_v2/simulation/closure.py`) measures the true 3D jaw midpoint (via forward kinematics on the true MuJoCo joint angles `robot_qpos`) relative to the cube's initial position at action `250` (just before jaw closure), compared against the working fixed-square reference policy (`ytn3eygr`): **lateral error** (`lat`) is the horizontal distance in the jaw frame (grasp tolerance `<= 8.0 mm`), and **vertical gap** (`dz`) is the absolute height difference from the reference closure height (`32.59 mm` above the cube center; a rollout with `dz > 6.0 mm` is flagged **not descended**, and **within tolerance** requires both `lat <= 8.0 mm` and `dz <= 6.0 mm`).
+
+The decision that hinges on this experiment is whether joint-zero errors on the start pose hurt the existing ACT policies enough to explain the live misses on the physical arm (`6` missed grasps in `15` carries in Experiment 48, stopping about `12 mm` high and short) and justify retraining with start-pose shift randomization or teacher labels (Experiments 61 and 75, after the physical bubble-level check in Experiment 70).
+
+---
+
+### 1. Headline matrix and the pre-registered decision rule (`report_floorfix.json`)
+
+Every number below is copied directly from `artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/zero_shift_20261129/report_floorfix.json` and the per-cell `evals_floorfix/*/result.json` files. Each cell shows **pickups** out of `30` (`pickup_completed`), with full **successes** in parentheses.
+
+| Policy / group | Scene | Role | `real_like_v1` (no offset, baseline) | `real_like_offset_v1` (readings only, 3 deg, baseline) | `zero_shift_1p5deg_v1` (ours, 1.5 deg) | `zero_shift_3deg_v1` (ours, 3 deg) | `zero_shift_5deg_v1` (ours, 5 deg) |
+|---|---|---|---|---|---|---|---|
+| `teacher` (scripted ceiling, of 30) | `lift100` | baseline | 27 | 27 | 27 | 27 | 26 |
+| **`lift_act_ft` (live high-lift ACT, of 30)** | `lift100` | **ours** | **20 (8)** | **19 (7)** | **20 (8)** | **20 (8)** | **16 (5)** |
+| `base_s202` (of 30) | `lift100_rel30` | ours | 18 (17) | 17 (15) | 19 (18) | 19 (18) | 16 (16) |
+| `base_s101` (of 30) | `lift100_rel30` | ours | 18 (18) | 20 (19) | 21 (19) | 19 (17) | 17 (14) |
+| `off_s202` (readings-offset trained, of 30) | `lift100_rel30` | ours | 17 (15) | 17 (14) | 16 (15) | 18 (17) | 18 (17) |
+| `off_s101` (readings-offset trained, of 30) | `lift100_rel30` | ours | 21 (19) | 18 (16) | 17 (14) | 17 (17) | 20 (20) |
+| `prev_s202` (3 prev commands, of 30) | `lift100_rel30` | ours | 19 (13) | 19 (14) | 21 (16) | 21 (16) | 18 (17) |
+| `prev_s101` (3 prev commands, of 30) | `lift100_rel30` | ours | 22 (17) | 23 (19) | 23 (20) | 23 (18) | 19 (16) |
+| `offprev_s202` (both, of 30) | `lift100_rel30` | ours | 20 (15) | 21 (18) | 21 (17) | 20 (15) | 20 (17) |
+| `offprev_s101` (both, of 30) | `lift100_rel30` | ours | 18 (13) | 20 (16) | 21 (16) | 19 (15) | 22 (19) |
+| `base` summed (2 seeds, of 60) | `lift100_rel30` | baseline / ours | 36 (35) | 37 (34) | 40 (37) | 38 (35) | 33 (30) |
+| `off` summed (2 seeds, of 60) | `lift100_rel30` | ours | 38 (34) | 35 (30) | 33 (29) | 35 (34) | 38 (37) |
+| `prev` summed (2 seeds, of 60) | `lift100_rel30` | ours | 41 (30) | 42 (33) | 44 (36) | 44 (34) | 37 (33) |
+| `offprev` summed (2 seeds, of 60) | `lift100_rel30` | ours | 38 (28) | 41 (34) | 42 (33) | 39 (30) | 42 (36) |
+| **Experiment 51 pooled (8 policies, of 240)** | `lift100_rel30` | **ours** | **153 (127)** | **155 (131)** | **159 (135)** | **156 (133)** | **150 (136)** |
+
+Paired rollout transitions against each policy's no-offset twin (`real_like_v1`, from `report_floorfix.json` `paired_vs_no_offset` and per-cell `result.json` `rollout_rows`):
+
+| Regime compared with `real_like_v1` | `lift_act_ft` lost / gained (net, of 30) | `base` lost / gained (net, of 60) | `off` lost / gained (net, of 60) | `prev` lost / gained (net, of 60) | `offprev` lost / gained (net, of 60) | Exp 51 pooled lost / gained (net, of 240) |
+|---|---|---|---|---|---|---|
+| `real_like_offset_v1` (readings only, 3 deg, baseline) | 2 / 1 (-1) | 4 / 5 (+1) | 5 / 2 (-3) | 2 / 3 (+1) | 2 / 5 (+3) | 13 / 15 (+2) |
+| `real_like_zero_shift_1p5deg_v1` (1.5 deg, ours) | 1 / 1 (0) | 1 / 5 (+4) | 5 / 0 (-5) | 0 / 3 (+3) | 1 / 5 (+4) | 7 / 13 (+6) |
+| `real_like_zero_shift_3deg_v1` (3 deg, ours) | 2 / 2 (0) | 6 / 8 (+2) | 5 / 2 (-3) | 3 / 6 (+3) | 4 / 5 (+1) | 18 / 21 (+3) |
+| `real_like_zero_shift_5deg_v1` (5 deg, ours) | 6 / 2 (-4) | 8 / 5 (-3) | 4 / 4 (0) | 11 / 7 (-4) | 7 / 11 (+4) | 30 / 27 (-3) |
+
+- **Pre-registered decision rule outcome (`report_floorfix.json` `verdict`): `unclear` (zero error does not hurt pickups at `1.5` or `3.0` degrees; at `5.0` degrees `lift_act_ft` misses the `>= 17` bar by `1` pickup):**
+  - On `lift_act_ft`, pickups were **`20` of `30`** without an offset, **`20` of `30`** at `1.5` degrees (`1` lost, `1` gained), **`20` of `30`** at `3.0` degrees (`2` lost, `2` gained), and **`16` of `30`** at `5.0` degrees (`6` lost, `2` gained).
+  - By the pre-registered rule (`tools/zero_shift_report.py` lines `72` to `80`), `hurts` required `<= 14` at `3` degrees (observed `20`), and `does_not_hurt` required `>= 17` at **both** `3` and `5` degrees (observed `20` at `3` degrees and `16` at `5` degrees, `1` pickup below `17`). The rule therefore fell through to the Experiment 51 pooled tie-breaker at `3` degrees (`hurts` if `<= 129` of `240`), where the eight policies scored **`156` of `240`** (`3` above their `153` without an offset), yielding `verdict = "unclear"`.
+- **At `1.5` and `3.0` degrees, shifting the start pose causes zero pickup loss:**
+  - `lift_act_ft` matches its no-offset score (`20` pickups, `8` full successes) at both `1.5` and `3.0` degrees, and its `2` lost / `2` gained rollouts at `3.0` degrees (`pose_005_r0` and `pose_007_r1` lost to descent limit holds; `pose_004_r0` and `pose_005_r2` gained) include the exact same two rollouts lost under `real_like_offset_v1`.
+  - Across Experiment 51's eight policies, pooled pickups rise slightly from `153` (`0 deg`) to `159` (`1.5 deg`) and `156` (`3 deg`), and plain `base` rises from `36` (`0 deg`) to `40` (`1.5 deg`) and `38` (`3 deg`).
+- **At `5.0` degrees, policies trained without joint offsets (`lift_act_ft`, `base`, `prev`) lose `3` to `4` net pickups per cell or pair, while policies trained with joint offsets (`off`, `offprev`) lose none:**
+  - `lift_act_ft` drops from `20` to `16` of `30` (`-4`), `base` drops from `36` (`0 deg`) and `38` (`3 deg`) to `33` of `60` (`-3` vs `0 deg`), and `prev` drops from `41` (`0 deg`) and `44` (`3 deg`) to `37` of `60` (`-4` vs `0 deg`).
+  - Conversely, `off` scores `38` of `60` at `5` degrees (matching its `38` at `0 deg`, with full successes rising from `34` to `37`), and `offprev` scores `42` of `60` at `5` degrees (up from `38` at `0 deg`, with full successes rising from `28` to `36`).
+
+---
+
+### 2. Pre-registered predictions: what held and what failed (`in/predictions.json`)
+
+All four predictions registered before the run in `notes/zero-shift-20261129-predictions.json` (`in/predictions.json`) are evaluated on the fixed rerun (`report_floorfix.json`):
+
+| ID | Pre-registered prediction | Target bar | Observed (`report_floorfix.json`) | Verdict |
+|---|---|---|---|---|
+| `hurts_at_3` | With the true start pose shifted by up to 3 degrees, the high-lift ACT picks the cube up 14 times or fewer in 30 (20 without an offset). | `lift_act_ft <= 14 / 30` at `3 deg` | **`20 / 30`** (`2` lost, `2` gained vs `20 / 30` without offset) | **FAILED** |
+| `dose_response` | Pickups of the high-lift ACT do not rise with the size of the shift: 1.5 degrees at least as many as 3, and 3 at least as many as 5. | `pick(1.5) >= pick(3) >= pick(5)` | **`20 >= 20 >= 16`** (also holds on Exp 51 pooled: `159 >= 156 >= 150`) | **HELD** |
+| `small_shift_tolerated` | At 1.5 degrees the high-lift ACT is within 3 pickups of its 20 without an offset. | `17 <= pick(1.5) <= 23` | **`20 / 30`** (difference `0` vs `20 / 30` without offset) | **HELD** |
+| `readings_training_does_not_help` | At 3 degrees, the two policies trained with readings-only offsets (`off`) are not 5 or more pickups of 60 above the two baselines (`base`): experiment 51's randomization does not teach this. | `off - base < +5` of `60` at `3 deg` | `off`: **`35 / 60`** (`18 + 17`) vs `base`: **`38 / 60`** (`19 + 19`), diff **`-3`** (`offprev` `39` vs `prev` `44`, diff `-5`) | **HELD** |
+
+Plain summary of what held and what failed:
+- **`hurts_at_3` failed** (`20` of `30` observed vs `<= 14` predicted): at `3` degrees, eye-in-hand replanning every `30` actions keeps `lift_act_ft` at its exact no-offset pickup and success counts (`20` pickups, `8` successes).
+- **`dose_response`, `small_shift_tolerated`, and `readings_training_does_not_help` all held.** At `1.5` degrees `lift_act_ft` tied its baseline (`20` of `30`), pickups stayed non-increasing across `1.5`, `3`, and `5` degrees (`20 >= 20 >= 16`), and at `3` degrees `off` did not beat `base` (`35` vs `38` of `60`) because `base` suffered no loss at `3` degrees. At `5` degrees, however, `off` (`38` of `60`) and `offprev` (`42` of `60`) beat `base` (`33` of `60`) and `prev` (`37` of `60`) by `+5` pickups each.
+
+---
+
+### 3. What the floor-check fix (`b2fdf80`) changed between the first run (`report.json`) and the rerun (`report_floorfix.json`)
+
+In the first run (`evals/`, `report.json`, jobs `513` to `541`), `MujocoTaskAdapter.apply_policy_command()` gated commands in the readings frame (`gate_on_readings = True`), but `MujocoTaskAdapter.measurement()` (`src/so_arm101_v2/simulation/adapter.py` line `620`) still checked the `-92.0` physical-unit shoulder floor (`self.bench.mujoco_low[1] = -1.5433073 rad`) on the **true** joint pose (`self.mujoco_qpos()[1]`). Because the reset pose sits at `-90.836` physical units (`+2.094` ACT-degrees above `-92.0`), `0` of `30` draws at `1.5` degrees, `6` of `30` draws at `3` degrees (`pose_000_r2`, `pose_002_r2`, `pose_006_r1`, `pose_006_r2`, `pose_007_r0`, `pose_008_r1`), and `11` of `30` draws at `5` degrees started with the true shoulder below `-92.0` and were invalidated at step `1` (`command_bound_violation = True`).
+
+Commit `b2fdf80` added `MujocoTaskAdapter._floor_check_qpos()`, which evaluates the shoulder floor on `current_act() + offset_act()` (the readings frame without sensor noise) whenever `joint_offset_pose = True`. Comparing `report.json` against `report_floorfix.json` confirms the exact effect of the fix:
+
+| Policy / group | Metric | `real_like_v1` (0 deg) | `zero_shift_1p5deg_v1` (1.5 deg) | `zero_shift_3deg_v1` (3 deg) | `zero_shift_5deg_v1` (5 deg) |
+|---|---|---|---|---|---|
+| `teacher` ceiling (of 30) | First run / Fixed rerun | 27 / 27 | 27 / 27 | 26 / **27** (+1) | 23 / **26** (+3) |
+| **`lift_act_ft` (of 30)** | First run / Fixed rerun pickups | 20 / 20 | 20 / 20 | 16 / **20** (+4) | 11 / **16** (+5) |
+| **`lift_act_ft` (of 30)** | Rollouts with `clipping_frames > 0` | 0 / 0 | 0 / 0 | 6 / **0** (-6) | 11 / **0** (-11) |
+| **`lift_act_ft` (of 30)** | Physical lifts (`height_gain >= 20 mm`) | 21 / 21 | 20 / 20 | 21 / **21** | 19 / **19** |
+| `base` summed (of 60) | First run / Fixed rerun pickups | 36 / 36 | 40 / 40 | 32 / **38** (+6) | 22 / **33** (+11) |
+| `off` summed (of 60) | First run / Fixed rerun pickups | 38 / 38 | 33 / 33 | 29 / **35** (+6) | 25 / **38** (+13) |
+| `prev` summed (of 60) | First run / Fixed rerun pickups | 41 / 41 | 44 / 44 | 35 / **44** (+9) | 21 / **37** (+16) |
+| `offprev` summed (of 60) | First run / Fixed rerun pickups | 38 / 38 | 42 / 42 | 30 / **39** (+9) | 27 / **42** (+15) |
+| **Exp 51 pooled (of 240)** | First run / Fixed rerun pickups | 153 / 153 | 159 / 159 | 126 / **156** (+30) | 95 / **150** (+55) |
+| **Exp 51 pooled (of 240)** | First run / Fixed rerun successes | 127 / 127 | 132 / 135 | 103 / **133** (+30) | 85 / **136** (+51) |
+
+- At `1.5` degrees, where no draw exceeded `+2.094` degrees, every single policy's pickup count in `report_floorfix.json` is identical to `report.json` (`0` differences across all `270` rollouts).
+- At `3.0` degrees, fixing the floor check restored all `4` step-1 disqualified lifts on `lift_act_ft` (`pose_006_r1`, `pose_006_r2`, `pose_007_r0`, `pose_008_r1`, bringing `lift_act_ft` from `16` to `20` of `30`) and `30` pickups across Experiment 51's eight policies (`126` to `156` of `240`), matching the offline telemetry re-scoring within `3` rollouts of `240` (`156` vs `159`).
+- At `5.0` degrees, fixing the floor check restored all `5` step-1 disqualified lifts on `lift_act_ft` (`pose_001_r2`, `pose_005_r1`, `pose_006_r1`, `pose_006_r2`, `pose_008_r0`, bringing `lift_act_ft` from `11` to `16` of `30`) and `55` pickups across Experiment 51's eight policies (`95` to `150` of `240`, vs `149` in the offline telemetry re-scoring).
+
+---
+
+### 4. Mechanism diagnosis: why sideways zero shifts cancel by step 250 while vertical closure error (`dz`) grows and hurts at 5 degrees
+
+Why did a `3`-degree shifted start pose cause zero pickup loss (`20/30` on `lift_act_ft`, `156/240` pooled), and why did pickups on `lift_act_ft`, `base`, and `prev` drop only at `5` degrees (`16/30`, `33/60`, `37/60`) while `off` and `offprev` held steady (`38/60`, `42/60`)?
+
+Inspecting `ResidualChunkPolicy.predict()` (`src/so_arm101_v2/simulation/residual_policy.py`), step-179-to-250 `correction` and step-250 `closure` in `evals_floorfix/*/result.json`, and the rollout logs reveals two mechanisms:
+
+1. **Step-30 survey replanning and eye-in-hand lateral feedback cancel sideways zero shifts:**
+   - During the opening survey move (steps `0` to `90`), the policy replans at **step `30`** and uses the joint readings (`state`) to drive `shoulder_lift`, `elbow_flex`, and `wrist_flex` to the survey pose (`viewing_qpos`). Thus, by step `60` and step `90` (the survey look), even in Experiment 51's `real_like_offset_v1` those three pitch joints had already moved to `viewing_qpos - offset` (`3.96 mm` median 3D jaw shift from `real_like_v1`, vs `4.11 mm` in `real_like_zero_shift_3deg_v1`), leaving only a `1.29 deg` median difference on `shoulder_pan`.
+   - From step `90` to step `250`, because the wrist camera is mounted on the hand (`gripper` body), a sideways (`shoulder_pan`) shift moves the cube in the opposite direction in the image. Replanning every `30` actions (`90, 120, 150, 180, 210, 240`) steers the hand onto the cube (`20.05` to `27.25 mm` of step-179-to-250 lateral RMS correction on `base`, and `13.12` to `39.04 mm` on `off`), keeping `lateral_median_mm` at step `250` flat across all shift sizes.
+
+2. **Vertical jaw height (`dz_median_mm`) lies along the camera's optical axis and degrades monotonically on policies trained without joint offsets:**
+   Because the wrist camera looks straight down the gripper axis, sideways error (`lat`) is directly visible as pixel translation, whereas **height above the table (`z`)** lies along the optical axis. Policies trained without joint offsets (`lift_act_ft`, `base`, `prev`) rely on the joint readings (`state`) for jaw height. When the joint zeros are wrong, their vertical closure gap `dz_median_mm` at step `250` climbs with the shift size until at `5` degrees it crosses the `6.0 mm` vertical tolerance (`not_descended`):
+
+| Policy | Step-250 metric (`report_floorfix.json` / `result.json`) | `real_like_v1` (no offset) | `real_like_offset_v1` (readings 3 deg) | `zero_shift_1p5deg_v1` (1.5 deg) | `zero_shift_3deg_v1` (3 deg) | `zero_shift_5deg_v1` (5 deg) |
+|---|---|---|---|---|---|---|
+| `lift_act_ft` | Lateral med / Vertical `dz` med (mm) | 7.79 / **1.05** | 9.43 / **5.42** | 9.33 / **2.73** | 8.51 / **5.13** | 9.11 / **6.37** |
+| `lift_act_ft` | Within tolerance (`<=8 lat, <=6 dz`) / Not descended (`dz > 6 mm`) | 16 / **9** | 12 / **12** | 13 / **9** | 14 / **10** | 9 / **14** |
+| `base_s202` | Lateral med / Vertical `dz` med (mm) | 6.54 / **1.13** | 7.60 / **4.58** | 6.62 / **2.27** | 7.67 / **4.76** | 7.62 / **6.43** |
+| `base_s202` | Within tolerance / Not descended (`dz > 6 mm`) | 16 / **9** | 16 / **9** | 18 / **6** | 15 / **9** | 12 / **12** |
+| `base_s101` | Lateral med / Vertical `dz` med (mm) | 10.51 / **1.73** | 6.61 / **4.77** | 5.78 / **2.35** | 6.31 / **4.92** | 8.92 / **6.20** |
+| `base_s101` | Within tolerance / Not descended (`dz > 6 mm`) | 14 / **7** | 15 / **5** | 19 / **2** | 15 / **7** | 9 / **11** |
+| `off_s202` | Lateral med / Vertical `dz` med (mm) | 4.32 / **3.08** | 5.42 / **3.46** | 5.70 / **3.82** | 5.46 / **3.58** | 6.21 / **3.78** |
+| `off_s202` | Within tolerance / Not descended (`dz > 6 mm`) | 17 / **8** | 17 / **8** | 16 / **9** | 17 / **8** | 17 / **6** |
+| `off_s101` | Lateral med / Vertical `dz` med (mm) | 4.49 / **2.66** | 4.17 / **3.21** | 4.85 / **2.33** | 5.57 / **3.08** | 4.02 / **4.91** |
+| `off_s101` | Within tolerance / Not descended (`dz > 6 mm`) | 18 / **4** | 16 / **9** | 17 / **7** | 14 / **9** | 15 / **6** |
+| `prev_s202` | Lateral med / Vertical `dz` med (mm) | 5.26 / 4.91 | 6.79 / 5.61 | 5.16 / 5.24 | 5.83 / 5.49 | 6.32 / 5.68 |
+| `prev_s101` | Lateral med / Vertical `dz` med (mm) | 5.28 / 5.22 | 4.71 / 5.42 | 5.37 / 5.29 | 6.06 / 5.33 | 7.02 / 5.41 |
+| `offprev_s202` | Lateral med / Vertical `dz` med (mm) | 5.42 / 5.46 | 4.90 / 5.50 | 5.53 / 5.62 | 5.24 / 5.62 | 6.80 / 5.49 |
+| `offprev_s101` | Lateral med / Vertical `dz` med (mm) | 4.18 / 5.60 | 4.39 / 5.59 | 4.44 / 5.62 | 5.60 / 5.62 | 6.77 / 5.64 |
+
+- **At `3.0` degrees, `dz_median_mm` on `lift_act_ft` (`5.13 mm`) and `base` (`4.76` and `4.92 mm`) rises fourfold from `0` degrees (`1.05, 1.13, 1.73 mm`) but stays inside the `6.0 mm` vertical grasp tolerance**, so `not_descended` barely moves (`10/30` vs `9/30` on `lift_act_ft`, `16/60` vs `16/60` on `base`) and pickups do not drop (`20/30` and `38/60`).
+- **At `5.0` degrees, `dz_median_mm` crosses the `6.0 mm` tolerance on `lift_act_ft` (`6.37 mm`, `14/30` `not_descended`) and both `base` seeds (`6.43 mm` and `6.20 mm`, `23/60` `not_descended`):**
+  On `lift_act_ft` at `5.0` degrees (`evals_floorfix/lift_act_ft_exec30__servo_real_like_zero_shift_5deg_v1`), the `6` paired pickups lost against `real_like_v1` break down into:
+  - `2` rollouts (`pose_003_r2` lifting `92.1 mm` with `23` limiting frames, and `pose_007_r1` lifting `90.4 mm` with `24` limiting frames; plus `pose_002_r1` lifting `91.8 mm`) that physically lifted the cube over `90 mm` (`19` of `30` physical lifts in all) but hit relative-step limit holds (`delta_limiter_activated`) before completing `30` lift frames;
+  - `2` rollouts (`pose_005_r0` with `210` limiting frames and `pose_007_r2` with `128` limiting frames) where `bench_hold_decision` froze the arm during the descent chunk (`0.0 mm` lift); and
+  - `2` rollouts (`pose_007_r0` with `1.4 mm` lift, `0` safety frames, `pickup_incomplete`; and `pose_008_r1` with `3.6 mm` lift and `29` unsafe-contact frames) where the jaws closed off-height at the cube.
+- **Why Experiment 51's `off` and `offprev` hold up at `5.0` degrees (`38/60` and `42/60` pickups vs `base` and `prev`'s `33/60` and `37/60`):**
+  Because `off` and `offprev` were trained with random joint offsets added to `state` (`bench_physics_v3`), they learned not to trust the joint readings for jaw height. Their `dz_median_mm` stays below `5.0 mm` at `5.0` degrees (`3.78 mm` on `off_s202`, `4.91 mm` on `off_s101`), `not_descended` at `5.0` degrees is cut in half (`6 + 6 = 12` of `60` on `off` and `2 + 2 = 4` of `60` on `offprev`, vs `12 + 11 = 23` of `60` on `base`), and `within_tolerance` closures at `5.0` degrees are `17 + 15 = 32` of `60` on `off` (`16 + 18 = 34` on `offprev`) vs `12 + 9 = 21` of `60` on `base`.
+
+---
+
+### 5. What this means for the decision
+
+1. **Up to `3` degrees, joint-zero errors on the start pose do not reduce pickups in simulation (`20/30` on `lift_act_ft`, `38/60` on `base`, `156/240` pooled):**
+   The rerun confirms the telemetry diagnosis noted in `notes/act-baseline-redo-20261128.md` ("What is not known yet"): once the step-1 shoulder-floor check is evaluated in the readings frame (`b2fdf80`), `base` has no pickup loss at `1.5` or `3.0` degrees (`36 -> 40 -> 38` of `60`) and loses only `3` pickups of `60` at `5.0` degrees (`33` of `60`).
+2. **Implications for Experiment 61 (the teacher-label arm design) and Experiment 75:**
+   - Do **not** queue the 40-hour `teacher_label_arm` (`shift`, `label1`, `label2`) in Experiment 61 before running Experiment 70 (the physical bubble-level check). At `3` degrees there is no pickup gap for teacher labels to recover, and even at `5` degrees plain state-offset randomization (`off` and `offprev` from Experiment 51) already keeps pickups at `38/60` and `42/60` (`+5` over `base` and `prev`) and holds `dz_median_mm` at `3.78` and `4.91 mm`.
+   - If Experiment 70 finds that the real arm's zero error (or post-calibration uncertainty) is within `3` degrees, joint-zero start-pose shifts alone do not explain the `6` of `15` live misses (`~12 mm` high and short in Experiment 48), unless the physical arm's fixed error vector sits at an aligned sign corner where `shoulder_lift`, `elbow_flex`, and `wrist_flex` errors all stack upward in height (`dz > 6 mm`), or the wrist camera mount has a separate pitch offset relative to the jaws.
+
+---
+
+### 6. Limits
+
+- **Simulation only, `30` rollouts per cell (`10` held-out placements x `3` random offset draws):** A single cell of `30` has a binomial standard error of about `2.5` pickups (`16` vs `17` at `5` degrees on `lift_act_ft` is a `1`-rollout boundary between `unclear` and `does_not_hurt`), and `3` draws per placement do not cover all `2^5 = 32` sign corners across the five arm joints.
+- **Random per-episode direction versus one fixed physical error:** In simulation each rollout draws an independent uniform vector in `[-d, +d]^5`. The physical arm has one fixed zero-error vector; if its signs on `shoulder_lift`, `elbow_flex`, and `wrist_flex` align to raise the jaw, its vertical closure error matches the upper tail (`not_descended > 6 mm` on `10/30` rollouts at `3` degrees and `14/30` at `5` degrees) rather than the median draw.
+- **Camera mount orientation is coupled to the gripper body:** Shifting the arm joints shifts the wrist camera with the hand, so eye-in-hand feedback cancels sideways shifts; a separate camera-mount pitch tilt relative to the jaw pads is not varied here.
+- **High-lift ACT full successes (`8/30`) are capped by post-lift gripper-release limiter frames:** On `so101_servo_lift100` (`18`-step release), `12` of the `20` pickups at `0`, `1.5`, and `3` degrees (`11` of `16` at `5` degrees) trigger `1` to `13` `delta_limiter_activated` frames during gripper release after the cube is set down (`so101_servo_lift100_rel30` fixes this on Experiment 51's eight policies).
+
+---
+
+### 7. What to run next
+
+1. **Run Experiment 70 (physical bubble-level check of the arm's link angles against `measured_20260908b_so101`):** Measure the actual zero errors (and signs) on the upper arm (`shoulder_lift`), forearm (`elbow_flex`), and gripper (`wrist_flex`) across three poses each to see whether they exceed `3` degrees or stack in height to produce the `~12 mm` live vertical gap.
+2. **Hold the unqueued `teacher_label_arm` in Experiment 61 until Experiment 70 reports:** Because `base` already scores `38/60` pickups at `3` degrees (`36/60` without an offset) and `off` already holds `38/60` pickups and `3.78 / 4.91 mm` vertical error at `5` degrees, only run `capture_v4` (`shift`, Experiment 75) or teacher labels if Experiment 70 or a fixed-corner test shows a remaining vertical-height failure.
+3. **If Experiment 70 shows link-angle errors within `3` degrees, check wrist-camera pitch calibration and `bench_clip_decision` on the descent chunk:** At `0`, `1.5`, and `3` degrees, `8` to `9` of the `10` non-pickup rollouts on `lift_act_ft` (`pose_000`, `pose_002`, `pose_004`) fail because `bench_hold_decision` freezes the arm on relative-step limit violations during the descent chunk rather than missing the cube at closure.
