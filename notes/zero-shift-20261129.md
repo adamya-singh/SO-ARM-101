@@ -78,6 +78,23 @@ real arm has one fixed (unknown) error; the camera mount itself is not shifted s
 Predictions: `notes/zero-shift-20261129-predictions.json`. Queue: `simulation_code/queue_zero_shift_20261129.sh`.
 Results: `artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/zero_shift_20261129/report.json`.
 
+## Correction (2026-11-29): the first scoring was wrong
+
+The first run's pickup counts (`evals/`, `report.json`) must not be quoted as the answer. The start-pose shift moved
+the command gate onto the readings, but the scorer's own shoulder-floor check (`MujocoTaskAdapter.measurement()`)
+stayed in the true frame. The start pose is only about 1 unit above that floor. So whenever the drawn offset put the
+true shoulder below it, the episode was flagged at step 1 and could never count as a pickup, whatever the arm did
+afterwards. That is 6 of the 30 draws at 3 degrees and 11 of 30 at 5.
+
+Checked on the result files, for both `lift_act_ft` and `base_s202`: in those episodes no pickup was counted, yet the
+cube was raised 20 mm or more in 4 of the 6 at 3 degrees and in 5 of the 11 at 5 degrees. OpenClaw's analysis below
+found this first and re-scored the episodes from the telemetry; its re-scored figures have not been re-derived by me.
+
+What changes: the floor check now uses the readings under `joint_offset_pose`, as the gate does. The same 27
+evaluations are run again into `evals_floorfix/`, with the report in `report_floorfix.json`
+(`simulation_code/queue_zero_shift_20261129.sh --rerun`). The first results stay where they are, in `evals/` and
+`report.json`, for the record. The decision rule and the four predictions are unchanged and are read on the rerun.
+
 <!-- written by OpenClaw from the queue's files, 20261129T033057; not reviewed -->
 ## Results (2026-11-29)
 

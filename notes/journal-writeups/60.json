@@ -416,8 +416,8 @@
   ],
   "log": "",
   "run": {
-    "state": "Finished",
-    "line": "Nov 29 · rehearsal + 27 evaluations + report (tsp 513 to 541, 55.0 min) · all exited 0",
+    "state": "Running: rerun queued",
+    "line": "The first scoring had a floor-check bug that disqualified some episodes at step 1, so the 27 evaluations are being re-run with the check fixed; the numbers on this page are from the first scoring and are not final.",
     "watch": [],
     "command": "bash simulation_code/queue_zero_shift_20261129.sh",
     "stages": [
@@ -512,7 +512,7 @@
   },
   "post": {
     "title": "60. If the arm's joint zeros are a few degrees wrong and each episode starts where the readings say 'start pose', do the existing policies still pick the cube up?",
-    "tldr": "By the rule I wrote down, yes, the zero error hurts: the pooled policies drop below the bar at the medium shift and fall further at the largest shift. But looking inside the rollouts split the drop in two: at the medium shift the lost pickups are really a simulator floor-check quirk at the start pose while the wrist camera steers the hand onto the cube anyway, whereas by the largest shift the jaws genuinely stop too high above the cube.",
+    "tldr": "Being re-run: the first scoring had a floor-check bug that disqualified some episodes at step 1, so the numbers here are not final. First reading: by the rule I wrote down the zero error hurts, but at the medium shift the lost pickups are that floor-check quirk while the wrist camera steers the hand onto the cube anyway, and only by the largest shift do the jaws genuinely stop too high above the cube.",
     "sections": [
       {
         "name": "Problem",
