@@ -8,8 +8,11 @@
 #            placements each (the suite job below), one process (tools/eval_policy.py)
 #   select   tools/act_baseline_select.py --stage sweep: the pre-registered rule picks the setting -> selection.json
 #   length   the chosen setting at 80,000 steps, three seeds, same cells; --stage length picks 40,000 or 80,000
-#   2x2      prev (--prev-commands 3), off (capture_v3), offprev on the chosen setting and length, three seeds each;
-#            base is the chosen setting's own runs (9 new trainings)
+#   arms     prev (--prev-commands 3) on the chosen setting and length, three seeds; base is the chosen setting's own runs
+#            (3 new trainings). The two joint-offset arms (off, offprev: capture_v3, readings-only offsets) were WITHDRAWN on
+#            2026-11-29, before any of them ran: experiment 60 showed that an offset on the readings alone is not the real
+#            arm's case. Their replacement (a teacher-label arm on a shifted true start pose) is designed in the note and is
+#            not queued by this script yet. capture_v3 was recorded (job 291) and is left on disk, unused.
 #   report   tools/act_baseline_report.py -> matrix.json;  gate: tools/act_baseline_gate.py -> gate.json
 #   analysis tools/queue_analysis.sh, last and without a dependency
 #
@@ -30,7 +33,7 @@
 #
 #   simulation_code/queue_act_baseline_redo_20261128.sh [--dry-run] [--after <tsp id>]
 #   simulation_code/queue_act_baseline_redo_20261128.sh --stage <suite | rehearsal | train KIND.. | cells KIND.. | select sweep|length | report | gate>
-#       KIND.. is `sweep <setting> <seed>`, `length <seed>` or `arm <prev|off|offprev> <seed>`
+#       KIND.. is `sweep <setting> <seed>`, `length <seed>` or `arm prev <seed>`
 # Test hooks (CPU checks of the wrappers only): ABR_ROOT (results folder), ABR_TRAINER, ABR_EVAL (the two commands).
 set -uo pipefail
 ROOT=/home/win10ubuntu/projects/SO-ARM-101
@@ -57,7 +60,7 @@ SETTINGS=()
 for lr in 3e-5 1e-4 3e-4; do for bb in 1e-5 3e-5 1e-4; do for kl in 1 10; do SETTINGS+=("lr${lr}_bb${bb}_kl${kl}"); done; done; done
 STEPS=40000; LONG=80000
 CELLS=(servo servo_real_like_v1 servo_real_like_offset_v1 servo_bench_physics_v2)
-ARMS=(prev off offprev)
+ARMS=(prev)                                   # off and offprev withdrawn 2026-11-29 (see the header)
 REH=(); EVAL_LIMIT=(); SIZES=()               # filled by the rehearsal only
 V3=$TREAL/capture_v3                          # recorded again here: experiment 51's capture_v3 has lost its 22 GB image file
 MARK=$TREAL/rehearsal_passed                  # written by a rehearsal that passed; the report, gate and analysis need it
@@ -77,7 +80,8 @@ resolve() {   # resolve <sweep SETTING SEED | length SEED | arm ARM SEED>: sets 
     arm)    arm=${2:?arm}; SEED=${3:?seed}
             read -r SETTING RSTEPS <<<"$(selector --print final)"
             [ -n "${SETTING:-}" ] && [ -n "${RSTEPS:-}" ] || die "the length has not been selected, so the 2x2 has no setting"
-            case $arm in prev) EXTRA=(--prev-commands 3) ;; off) CAP=$V3 ;; offprev) CAP=$V3; EXTRA=(--prev-commands 3) ;;
+            case $arm in prev) EXTRA=(--prev-commands 3) ;;
+              off|offprev) die "arm $arm was withdrawn on 2026-11-29 (readings-only offsets; see $NOTE)" ;;
               *) die "unknown arm $arm" ;; esac ;;
     *) die "unknown run kind '$kind'" ;;
   esac
@@ -240,6 +244,6 @@ done
 REPORT=$(q abr-report -D "$SEL2" $(me report))
 GATEJOB=$(q abr-gate -D "$REPORT" $(me gate))
 ANALYSIS=$(q analysis $(me analysis "$FIRST-$GATEJOB"))
-MSG="ACT baseline redo (experiment 61) queued: suite $FIRST${AFTER:+ (after $AFTER)}, capture_v3 $CAPV3, rehearsal gate $GATE, sweep $SWEEP, select $SEL1, length $LENGTH, select $SEL2, 2x2 $N_TRAIN trainings, $N_CELLS cell jobs (the last $LASTJOB), report $REPORT, gate $GATEJOB, analysis $ANALYSIS"
+MSG="ACT baseline redo (experiment 61) queued: suite $FIRST${AFTER:+ (after $AFTER)}, capture_v3 $CAPV3, rehearsal gate $GATE, sweep $SWEEP, select $SEL1, length $LENGTH, select $SEL2, arms $N_TRAIN trainings, $N_CELLS cell jobs (the last $LASTJOB), report $REPORT, gate $GATEJOB, analysis $ANALYSIS"
 if [ $DRY = 1 ]; then echo "(dry run) $MSG"; else echo "[$(date '+%F %T')] $MSG" | tee -a "$LOG"; fi
 echo "GATE_JOB=$GATEJOB"

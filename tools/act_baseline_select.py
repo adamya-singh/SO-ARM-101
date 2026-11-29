@@ -77,7 +77,7 @@ CELLS = ("servo", "servo_real_like_v1", "servo_real_like_offset_v1", "servo_benc
 ROLLOUTS_PER_CELL = 100
 EXECUTE = 30
 DIVERGED_FACTOR = 10.0
-ARMS = ("base", "prev", "off", "offprev")
+ARMS = ("base", "prev")   # off and offprev withdrawn 2026-11-29 (readings-only offsets)
 RULE = ("rank the settings that did not diverge by pooled successes; the top one replaces the current one only if "
         "D > 2 * SE(D), D = difference in pooled successes, SE(D) = the larger of the seed-spread value "
         "sqrt(n * v_A + n * v_B) (v = sample variance, n - 1 in the denominator, of a setting's per-seed totals, n = number "

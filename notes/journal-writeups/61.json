@@ -1,5 +1,5 @@
 {
- "question": "Which ACT settings are actually best, and do joint offsets or past commands help on top of them?",
+ "question": "Which ACT settings are actually best, do past commands help on top of them, and can a teacher's labels teach the policy to cope with a shifted start pose?",
  "parts": [],
  "trust": [
   {
@@ -28,8 +28,8 @@
   }
  ],
  "run": {
-  "state": "Running: queued",
-  "line": "Queued Nov 28 · 10 stages · nothing finished yet",
+  "state": "Running: sweep",
+  "line": "Queued Nov 28 · sweep running · joint-offset arms withdrawn Nov 29 · teacher-label arm designed, not queued",
   "command": "bash simulation_code/queue_act_baseline_redo_20261128.sh",
   "stages": [
    {
@@ -63,8 +63,13 @@
     "state": "waiting"
    },
    {
-    "name": "Add-ons: 9 trainings, scored",
+    "name": "Past commands: 3 trainings, scored",
     "note": "",
+    "state": "waiting"
+   },
+   {
+    "name": "Teacher-label arm (replaces the joint-offset arms)",
+    "note": "Designed Nov 29 in the note; waits for a go-ahead before it is built or queued",
     "state": "waiting"
    },
    {
@@ -99,7 +104,7 @@
   ]
  },
  "post": {
-  "title": "61. Which ACT settings are actually best, and do joint offsets or past commands help on top of them?",
+  "title": "61. Which ACT settings are actually best, do past commands help on top of them, and can a teacher's labels teach the policy to cope with a shifted start pose?",
   "tldr": "Not run yet. It will tell us whether the settings every ACT has trained on since Nov 18 are really the best ones, and it sets the settings the next two experiments train on.",
   "sections": [
    {
@@ -119,11 +124,11 @@
    },
    {
     "name": "Experiment",
-    "gist": "Every combination of the three settings, trained to full length on three seeds and scored on 100 unseen placements in four test conditions. Then the two add-ons from experiment 51 on the winner.",
+    "gist": "Every combination of the three settings, trained to full length on three seeds and scored on 100 unseen placements in four test conditions. Then past commands on the winner. The joint-offset arms were withdrawn on Nov 29; a teacher-label arm is designed to replace them and is not queued yet.",
     "story": [
      {
       "kind": "text",
-      "text": "I train all 18 combinations of learning rate, backbone learning rate and KL weight, each to the full length, on three seeds. Every policy is scored on 100 unseen cube placements in each of four test conditions. The winner is also trained twice as long, to check that the length is right. Then I repeat experiment 51's own question on the winner: does feeding back the last three commands help, and does training with random joint offsets help. A gate at the end writes down the chosen settings for the next two experiments and says whether older experiments should be redone."
+      "text": "I train all 18 combinations of learning rate, backbone learning rate and KL weight, each to the full length, on three seeds. Every policy is scored on 100 unseen cube placements in each of four test conditions. The winner is also trained twice as long, to check that the length is right. Then I ask on the winner whether feeding back the last three commands helps. Until Nov 29 this step also trained with random joint offsets. I withdrew those two arms before they ran: their offsets only shift the readings while the arm starts in the true pose, and experiment 60 showed the real arm's case is the opposite one. In their place I designed a teacher-label arm: the policy drives in a simulator whose true start pose is shifted, the scripted teacher (which knows the true pose) writes down the right command at every state the policy reaches, and the policy is retrained on those labels, twice. A plain retrain on a shifted-pose capture runs beside it as the control. It is designed and costed in the note and waits for a go-ahead before it is built or queued. A gate at the end writes down the chosen settings for the next two experiments and says whether older experiments should be redone."
      },
      {
       "kind": "text",
@@ -186,7 +191,7 @@
         "result": "open"
        },
        {
-        "text": "Neither previous commands nor joint offsets helps in the test condition it was built for.",
+        "text": "Previous commands does not help in the test condition it was built for. (The half about joint offsets was withdrawn with those arms on Nov 29.)",
         "result": "open"
        },
        {
@@ -228,6 +233,10 @@
        {
         "text": "The new runs use the trainer's faster path, so they are not compared with any run from before Nov 28.",
         "ok": false
+       },
+       {
+        "text": "The two joint-offset arms were withdrawn on Nov 29 before they ran, and one prediction was cut to match. The teacher-label arm that replaces them has its own predictions, written on Nov 29 before any of its code existed.",
+        "ok": false
        }
       ]
      }
@@ -236,11 +245,11 @@
    },
    {
     "name": "How it ran",
-    "gist": "Queued on Nov 28. Nothing has finished yet.",
+    "gist": "Queued on Nov 28. The sweep is running. The two joint-offset arms were taken out of the queue on Nov 29; the teacher-label arm is not queued.",
     "story": [
      {
       "kind": "listing",
-      "text": "stage                                       result\nTest placements (100 new ones)              waiting\nRehearsal                                   waiting\nSweep: 54 trainings, each then scored       waiting\nPick the setting                            waiting\nDouble length: 3 trainings, scored          waiting\nPick the length                             waiting\nAdd-ons: 9 trainings, scored                waiting\nReport                                      waiting\nGate                                        waiting\nAutomatic analysis                          waiting"
+      "text": "stage                                       result\nTest placements (100 new ones)              waiting\nRehearsal                                   waiting\nSweep: 54 trainings, each then scored       waiting\nPick the setting                            waiting\nDouble length: 3 trainings, scored          waiting\nPick the length                             waiting\nPast commands: 3 trainings, scored                waiting\nReport                                      waiting\nGate                                        waiting\nAutomatic analysis                          waiting\nTeacher-label arm (replaces joint offsets)   designed, not queued"
      }
     ],
     "detail": [

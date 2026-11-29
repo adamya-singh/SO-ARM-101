@@ -1,12 +1,13 @@
-"""The two-by-two of experiment 61 on the chosen ACT settings and length (2026-11-28).
+"""The arms of experiment 61 on the chosen ACT settings and length (2026-11-28).
 
-Reads ``selection.json`` (tools/act_baseline_select.py, both stages) for the chosen setting and length, then the four
+Reads ``selection.json`` (tools/act_baseline_select.py, both stages) for the chosen setting and length, then the
 arms' runs and evaluation cells under ``--root``:
 
   base      capture_v2                               the chosen setting's own runs from the sweep or the length check
   prev      capture_v2, --prev-commands 3            the last three commands as an input
-  off       capture_v3 (joint offsets up to 3 deg)   joint-offset randomization
-  offprev   capture_v3, --prev-commands 3            both
+
+It was a two-by-two until 2026-11-29: the arms off and offprev (capture_v3, joint offsets on the readings only) were
+withdrawn before they ran, because experiment 60 showed that case is not the real arm's (the note says what replaces them).
 
 and writes ``matrix.json`` and ``matrix.md``: successes and pickups per arm and cell, per seed and pooled over the
 seeds, the final held-out start-90 loss per seed, and each arm against base.
@@ -33,8 +34,8 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import act_baseline_select as S  # noqa: E402
 
-ARM_SPEC = dict(base=dict(prev_commands=0, capture="capture_v2"), prev=dict(prev_commands=3, capture="capture_v2"),
-                off=dict(prev_commands=0, capture="capture_v3"), offprev=dict(prev_commands=3, capture="capture_v3"))
+# off and offprev (capture_v3, readings-only joint offsets) were withdrawn on 2026-11-29 before they ran; see the note.
+ARM_SPEC = dict(base=dict(prev_commands=0, capture="capture_v2"), prev=dict(prev_commands=3, capture="capture_v2"))
 
 
 def main(argv=None) -> int:
@@ -85,7 +86,7 @@ def main(argv=None) -> int:
                   complete=not problems, missing=problems, rule="an arm helps in a cell if D > 2 * SE(D), SE(D) = the larger of the seed-spread value "
                   "sqrt(n * v_arm + n * v_base) and the binomial value over that cell's pooled rollouts", arms=arms, against_base=against_base,
                   written_at=time.strftime("%Y-%m-%dT%H:%M:%S%z"))
-    lines = [f"# Experiment 61: the two-by-two on {setting} at {steps} steps", "",
+    lines = [f"# Experiment 61: the arms on {setting} at {steps} steps", "",
              f"Successes of {args.rollouts} per cell and seed (seeds {', '.join(seeds)}), then pooled; pickups pooled in brackets.", "",
              "| Arm | " + " | ".join(args.cells) + " | All cells | Held-out start 90 per seed | Diverged |", "|---|" + "---|" * (len(args.cells) + 3)]
     for arm, a in arms.items():

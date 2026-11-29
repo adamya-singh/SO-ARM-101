@@ -2,15 +2,64 @@
   "registered": "2026-11-28, before any run of experiment 61 started",
   "experiment": "61",
   "predictions": [
-    {"id": "settings_stay", "text": "Today's settings (learning rate 1e-4, backbone 1e-5, KL weight 10) stay: no setting beats them by more than two standard errors of the difference in pooled successes."},
-    {"id": "high_lr_diverges", "text": "At least one setting with learning rate 3e-4 diverges on at least one of the three seeds."},
-    {"id": "length_stays", "text": "80,000 steps does not beat 40,000 steps by more than two standard errors for the chosen setting."},
-    {"id": "changes_do_not_help", "text": "Previous commands does not beat base by more than two standard errors on the randomized-physics cell, and joint offsets does not beat base by more than two standard errors on the real-like-with-offsets cell."},
-    {"id": "seed_spread", "text": "The three seeds of today's settings differ by at least 30 successes of 400 (four cells of 100) between the best and the worst seed."}
+    {
+      "id": "settings_stay",
+      "text": "Today's settings (learning rate 1e-4, backbone 1e-5, KL weight 10) stay: no setting beats them by more than two standard errors of the difference in pooled successes."
+    },
+    {
+      "id": "high_lr_diverges",
+      "text": "At least one setting with learning rate 3e-4 diverges on at least one of the three seeds."
+    },
+    {
+      "id": "length_stays",
+      "text": "80,000 steps does not beat 40,000 steps by more than two standard errors for the chosen setting."
+    },
+    {
+      "id": "changes_do_not_help",
+      "text": "Previous commands does not beat base by more than two standard errors on the randomized-physics cell.",
+      "amended": "2026-11-29, before any arm ran: as registered on 2026-11-28 this also read 'and joint offsets does not beat base by more than two standard errors on the real-like-with-offsets cell'. That half is withdrawn unread with the arms off and offprev (readings-only offsets, which experiment 60 showed are not the real arm's case)."
+    },
+    {
+      "id": "seed_spread",
+      "text": "The three seeds of today's settings differ by at least 30 successes of 400 (four cells of 100) between the best and the worst seed."
+    }
   ],
   "rules": {
     "setting": "Rank non-diverged settings by pooled successes over four cells and three seeds; the top one replaces today's only if it wins by more than two standard errors of the difference (standard error from the per-seed totals).",
     "length": "80,000 steps replaces 40,000 by the same rule.",
     "diverged": "Any seed with a non-finite loss, or a final held-out start-90 loss more than ten times its minimum."
+  },
+  "amendments": [
+    "2026-11-29: the two joint-offset arms (off, offprev) were withdrawn before they ran (tsp 411-414, 417-420, 423-426 removed). The sweep, the length check, the base arm, the previous-commands arm and predictions 1, 2, 3 and 5 are unchanged."
+  ],
+  "teacher_label_arm": {
+    "registered": "2026-11-29, before any code for it was written and before experiment 60's rerun (evals_floorfix) had results; the arm is designed in the note and not queued",
+    "rule": "Successes pooled over the 3 and 5 degree shifted-start cells and three seeds (600 rollouts per arm); A beats B if D > 2 * SE(D), the same SE as the rest of the experiment. Labels work if label2 beats shift; shifted training is enough if shift beats base and label2 does not beat shift; if neither beats base the zero error is not the limit in simulation. Guard: an arm more than 2 SE below base on servo + servo_real_like_v1 pooled is not adopted.",
+    "predictions": [
+      {
+        "id": "label_check_passes",
+        "text": "Handed control at a random pre-contact step of a policy-driven episode, the teacher's labels complete at least 24 pickups of 30."
+      },
+      {
+        "id": "little_to_recover",
+        "text": "Base loses fewer than 30 successes of 300 from the no-shift real-like cell to the 3 degree cell, pooled over seeds."
+      },
+      {
+        "id": "shift_helps_at_5",
+        "text": "shift beats base by more than two standard errors on the 5 degree cell, and not on the 3 degree cell."
+      },
+      {
+        "id": "labels_add_nothing_by_rule",
+        "text": "label2 does not beat shift by the rule on the pooled 3 and 5 degree cells."
+      },
+      {
+        "id": "labels_fix_height",
+        "text": "At 5 degrees the median height error of the jaws at closing is lower for label2 than for shift on at least two of the three seeds."
+      },
+      {
+        "id": "no_cost_without_shift",
+        "text": "Neither shift nor label2 trips the guard on the cells without a shift."
+      }
+    ]
   }
 }

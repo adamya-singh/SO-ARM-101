@@ -160,13 +160,13 @@ def test_a_run_trained_with_other_settings_than_its_name_is_refused(tmp_path, ca
 
 
 def finish(root: Path, long_counts, arms=None):
-    """After a sweep: the 80,000-step runs of the chosen setting, the length stage, the three new arms, report and gate."""
+    """After a sweep: the 80,000-step runs of the chosen setting, the length stage, the previous-commands arm, report and gate."""
     chosen = json.loads((root / "selection.json").read_text())["sweep"]["chosen"]["name"]
     for seed, n in zip(SEEDS, long_counts):
         write_run(root, chosen, 80000, seed, n)
     assert select.main(["--root", str(root), "--stage", "length"]) == 0
     final = json.loads((root / "selection.json").read_text())["chosen"]
-    for arm, counts in (arms or dict(prev=(60, 60, 61), off=(62, 60, 61), offprev=(63, 61, 62))).items():
+    for arm, counts in (arms or dict(prev=(60, 60, 61))).items():
         for seed, n in zip(SEEDS, counts):
             write_run(root, final["name"], final["steps"], seed, n, arm=arm)
     return final
@@ -193,15 +193,16 @@ def test_unchanged_choice_gives_an_empty_redo_list_and_the_flags(tmp_path, capsy
 def test_changed_settings_and_length_recommend_experiment_53(tmp_path):
     build_sweep(tmp_path, {CURRENT: (55, 56, 54), OTHER: (80, 78, 79), HOT: (50, 50, 51)})
     assert sweep(tmp_path) == 0
-    final = finish(tmp_path, (90, 91, 90), arms=dict(prev=(90, 90, 91), off=(96, 97, 96), offprev=(85, 99, 80)))
+    final = finish(tmp_path, (90, 91, 90), arms=dict(prev=(96, 97, 96)))
     assert final["name"] == OTHER and final["steps"] == 80000 and final["changed"]
     assert final["runs"] == {str(s): f"{OTHER}_steps80000_s{s}" for s in SEEDS}
     assert report.main(["--root", str(tmp_path)]) == 0
     m = json.loads((tmp_path / "matrix.json").read_text())
     assert m["setting"] == OTHER and m["steps"] == 80000 and m["arms"]["base"]["pooled_successes"] == 4 * 271
-    assert m["arms"]["off"]["per_cell"]["servo"]["per_seed_successes"] == {"202": 96, "101": 97, "303": 96}
-    assert m["against_base"]["off"]["servo"]["helps"] and not m["against_base"]["prev"]["servo"]["helps"]
-    assert not m["against_base"]["offprev"]["servo"]["helps"]      # a lead of 7 inside a wide seed spread
+    assert sorted(m["arms"]) == ["base", "prev"]                   # off and offprev were withdrawn on 2026-11-29
+    assert m["arms"]["prev"]["per_cell"]["servo"]["per_seed_successes"] == {"202": 96, "101": 97, "303": 96}
+    assert m["against_base"]["prev"]["servo"]["helps"]
+    assert not select.compare([85, 99, 80], [90, 91, 90], 300, 300)["wins"]      # a lead inside a wide seed spread does not win
     assert gate.main(["--root", str(tmp_path)]) == 0
     g = json.loads((tmp_path / "gate.json").read_text())
     assert g["changed"] is True and g["steps"] == 80000 and g["settings"] == {"lr": 3e-5, "backbone_lr": 1e-5, "kl_weight": 10.0}
