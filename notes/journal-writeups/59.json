@@ -1,43 +1,293 @@
 {
   "question": "Is it more efficient to train the low skill first? With the same data and the same number of training steps, does a policy that learns the approach to the cube first, and the whole pick-up on top of it, get further than one trained in the other order or on everything at once?",
-  "measure": "Successes of 100 placements on the measured soft-servo scene, replanning every 30 actions, mean of two seeds. Also on the stiff scene, and A successes (jaws within 10 mm of the teacher's closing pose at action 250). A difference of 10 counts; smaller is noise.",
-  "setup": "A policy is the network that maps the camera image and joint angles to joint commands; ours is an ACT (Action Chunking Transformer) that copies a scripted teacher. Experiment 58 gives one ACT two kinds of data: A, 4,800 approach-only demonstrations (cut off before the jaws close) recorded across servo strengths from soft to stiff, and B, 2,400 whole pick-and-replace demonstrations recorded on stiff servos only. This experiment uses exactly that data and changes only the order. Every arm trains for 20,000 steps in two halves of 10,000; the second half starts from the first half's weights with a fresh learning-rate schedule. Half of experiment 58's 40,000 steps on purpose, so training has not levelled off. An earlier order test (experiment 53) found no order effect, but its two skills did not depend on each other. Here the pick-up is built on the approach.",
+  "measure": "Successes of 100 placements on the measured soft-servo scene, replanning every 30 actions, mean of two seeds. Also on the stiff scene, and A successes (jaws within 10 mm of the teacher's closing pose at action 250) and pickups. A difference of 10 counts; smaller is noise.",
+  "outcome": "By the registered rule: ORDER HURTS, read on the soft scene. low_first 0.0 successes of 100, mixed 37.0, high_first 32.5, 40,000-step reference 38.5. But low_first reaches the cube (55.5 A successes) and then does not pick it up, and its second half ran with an episode-progress input pinned at its maximum after the approach. So order is not fairly tested. No predictions held outright: three failed, one half.",
+  "setup": "A policy is the network that maps the camera image and joint angles to joint commands; ours is an ACT (Action Chunking Transformer) that copies a scripted teacher. The stiff scene is the stock SO-101 simulation. The soft scene has the real arm's measured servos, where the elbow is soft and settles short of its target under load. Experiment 58 gives one ACT two kinds of data: A, 4,800 approach-only demonstrations (cut off at action 250, before the jaws close) recorded across servo strengths from soft to stiff, and B, 2,400 whole pick-and-replace demonstrations (480 actions) recorded on stiff servos only. This experiment uses exactly that data and changes only the order. Every arm (one training recipe) trains for 20,000 steps in two halves of 10,000; the second half starts from the first half's weights with a fresh learning-rate schedule. Half of experiment 58's 40,000 steps on purpose, so training has not levelled off. An earlier order test (experiment 53) found no order effect, but its two skills did not depend on each other. Here the pick-up is built on the approach. Each policy is scored on 100 placements no training set used, replanning every 30 actions. An A success means the jaws got to the cube; a pickup means the cube was held at least 20 mm up; a success is the whole pick, carry, set-down and retreat.",
   "parts": [
     {
       "title": "Does the first half of training matter when the second half is the same?",
       "why": "If a high skill is built on a low one, learning the low one first could make the high one cheaper to learn. If so, a curriculum is worth building. If not, only which data the policy sees matters, not when.",
-      "did": "Queued three arms, two seeds each. low_first: A only, then A and B together. high_first: B only, then A and B together. mixed: A and B together in both halves. Same data, same schedules, same second half. Experiment 58's test policy (A and B together, 40,000 steps in one run) is the long-run reference.",
+      "did": "Ran three arms, two seeds each. low_first: A only, then A and B together. high_first: B only, then A and B together. mixed: A and B together in both halves. Same data, same schedules, same second half. Experiment 58's test policy (A and B together, 40,000 steps in one run) is the long-run reference.",
       "predictions": [
         {
           "text": "low_first beats high_first by at least 10 successes of 100 on the soft scene.",
-          "result": "open"
+          "result": "failed"
         },
         {
           "text": "low_first beats mixed by at least 10 on the soft scene (held weakly).",
-          "result": "open"
+          "result": "failed"
         },
         {
           "text": "All three arms keep at least 60 successes of 100 on the stiff scene.",
-          "result": "open"
-        },
-        {
-          "text": "Decision rule. Order helps: low_first at least 10 above both mixed and high_first. Order hurts: low_first at least 10 below mixed. Otherwise no order effect. If all three are under 20 on the soft scene, the rule is read on the stiff scene.",
-          "result": "open"
+          "result": "failed"
         }
       ],
-      "conclusion": "Not run yet."
+      "table": {
+        "head": [
+          "Arm",
+          "First half, then second half",
+          "Stiff: A / pickups / successes",
+          "Soft: A / pickups / successes"
+        ],
+        "rows": [
+          {
+            "cells": [
+              "reference, seed 202",
+              "A + B, 40,000 steps in one run",
+              "79 / 75 / 69",
+              "80 / 42 / 38"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "reference, seed 101",
+              "A + B, 40,000 steps in one run",
+              "76 / 72 / 63",
+              "79 / 41 / 39"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "reference, mean",
+              "A + B, 40,000 steps in one run",
+              "77.5 / 73.5 / 66.0",
+              "79.5 / 41.5 / 38.5"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "low_first, seed 202",
+              "A, then A + B",
+              "64 / 24 / 1",
+              "53 / 2 / 0"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "low_first, seed 101",
+              "A, then A + B",
+              "63 / 0 / 0",
+              "58 / 0 / 0"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "low_first, mean",
+              "A, then A + B",
+              "63.5 / 12.0 / 0.5",
+              "55.5 / 1.0 / 0.0"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "high_first, seed 202",
+              "B, then A + B",
+              "69 / 62 / 61",
+              "52 / 35 / 33"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "high_first, seed 101",
+              "B, then A + B",
+              "79 / 73 / 67",
+              "69 / 33 / 32"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "high_first, mean",
+              "B, then A + B",
+              "74.0 / 67.5 / 64.0",
+              "60.5 / 34.0 / 32.5"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "mixed, seed 202",
+              "A + B, then A + B",
+              "74 / 68 / 67",
+              "55 / 35 / 32"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "mixed, seed 101",
+              "A + B, then A + B",
+              "77 / 71 / 69",
+              "75 / 43 / 42"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "mixed, mean",
+              "A + B, then A + B",
+              "75.5 / 69.5 / 68.0",
+              "65.0 / 39.0 / 37.0"
+            ],
+            "mark": "ours"
+          }
+        ]
+      },
+      "conclusion": "Registered rule: ORDER HURTS, read on the soft scene (two arms are above the floor of 20). low_first averages 0.0 successes there, 37.0 below mixed and 32.5 below high_first. On the stiff scene mixed (68.0) and high_first (64.0) clear 60 and low_first (0.5) does not. mixed and high_first are within the margin of each other and of the reference (38.5 soft, 66.0 stiff), so mixing from the start at 20,000 steps already matches 40,000 steps on successes, and ordering bought nothing. Part 3 says why low_first's zero is not a fair reading of order."
     },
     {
       "title": "Is the low skill forgotten if it is not replayed?",
       "why": "The toy experiments (experiment 54) said a ladder of skills only holds when the earlier stage keeps being replayed. This checks it on the arm.",
-      "did": "Queued low_then_high, two seeds: A only, then B only. Not in the decision.",
+      "did": "Ran low_then_high, two seeds: A only, then B only. Not in the decision.",
       "predictions": [
         {
           "text": "low_then_high is at least 15 below low_first on the soft scene and within 10 of it on the stiff scene.",
-          "result": "open"
+          "result": "half"
         }
       ],
-      "conclusion": "Not run yet."
+      "table": {
+        "head": [
+          "Arm",
+          "First half, then second half",
+          "Stiff: A / pickups / successes",
+          "Soft: A / pickups / successes"
+        ],
+        "rows": [
+          {
+            "cells": [
+              "low_first, mean",
+              "A, then A + B",
+              "63.5 / 12.0 / 0.5",
+              "55.5 / 1.0 / 0.0"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "low_then_high, seed 202",
+              "A, then B",
+              "19 / 12 / 4",
+              "1 / 0 / 0"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "low_then_high, seed 101",
+              "A, then B",
+              "44 / 27 / 5",
+              "5 / 0 / 0"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "low_then_high, mean",
+              "A, then B",
+              "31.5 / 19.5 / 4.5",
+              "3.0 / 0.0 / 0.0"
+            ],
+            "mark": "ours"
+          }
+        ]
+      },
+      "conclusion": "Half, and only on the letter. On successes both arms are at the bottom: soft 0.0 against 0.0, so there is no gap of 15; stiff 4.5 against 0.5, within 10. The forgetting shows one step earlier, in A successes, which are counted before the progress input is pinned: on the soft scene 3.0 against 55.5. Without replay of A the soft-servo approach is gone after 10,000 steps of stiff-only training."
+    },
+    {
+      "title": "What do the files show about why low_first stops after the approach?",
+      "why": "A score of exactly zero in one arm, next to arms in the thirties, usually means something broke. The registered decision should not rest on it unread.",
+      "did": "Read each run's stats.json (the input scaling it trained and ran under), the last line of its heldout_curve.jsonl, and the elbow probe in each soft-scene cell's result.json (the elbow is switched from soft to stiff at action 100).",
+      "predictions": [],
+      "table": {
+        "head": [
+          "Run",
+          "99th percentile of episode progress in its input scaling",
+          "Held-out loss, chunk starts 180/270/360",
+          "Soft pickups: elbow soft / stiffened"
+        ],
+        "rows": [
+          {
+            "cells": [
+              "mixed, seed 202",
+              "0.977",
+              "2.75e-05",
+              "35 / 92"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "mixed, seed 101",
+              "0.977",
+              "2.99e-05",
+              "43 / 93"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "high_first, seed 202",
+              "0.977",
+              "2.43e-05",
+              "35 / 90"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "high_first, seed 101",
+              "0.977",
+              "2.38e-05",
+              "33 / 94"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "low_first, seed 202",
+              "0.501",
+              "5.74e-03",
+              "2 / 7"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "low_first, seed 101",
+              "0.501",
+              "4.48e-03",
+              "0 / 0"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "low_then_high, seed 202",
+              "0.501",
+              "6.34e-03",
+              "0 / 0"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "low_then_high, seed 101",
+              "0.501",
+              "4.17e-03",
+              "0 / 3"
+            ],
+            "mark": "ours"
+          }
+        ]
+      },
+      "conclusion": "The two arms that start on A only ran their second half under the first half's input scaling (tools/vla_finetune.py keeps the statistics of --init-checkpoint). In it episode progress tops out at action 240 of 479, and the policy's state input is clipped to that range, so from action 240 on the progress input is constant. Their held-out loss on the later chunk starts ends more than a hundred times higher than in mixed and high_first, and stiffening the elbow does not bring their pickups back, so this is not the lift sag of experiment 58. Not tested: a second half rerun with scaling that covers the whole episode. Until then this is the likely cause, not a proven one."
     }
   ],
   "trust": [
@@ -46,92 +296,208 @@
       "ok": true
     },
     {
-      "text": "The decision rule and the margin were written in the note before any run.",
+      "text": "The decision rule, the margin and the four predictions were written in the note before any run.",
       "ok": true
     },
     {
-      "text": "Two seeds per arm, simulation only. Two seeds of 100 placements give a standard error of about 5 on a difference, so the margin of 10 is about two standard errors.",
+      "text": "Every arm and the reference were scored on the same 100 unseen placements on both scenes. I recounted successes and pickups from each cell's rows_control.json and they match report.json.",
+      "ok": true
+    },
+    {
+      "text": "The two arms that start on approach-only data (low_first, low_then_high) ran their second half with the first half's input scaling, in which the episode-progress input is pinned at its maximum from action 240 on. Everything they do after the approach is confounded by that, so the registered ORDER HURTS is not a fair reading of order.",
       "ok": false
     },
     {
-      "text": "One training length only (20,000 steps). An order effect that shows only earlier or later would be missed.",
+      "text": "Two seeds per arm. Two seeds of 100 placements give a standard error of about 5 on a difference, so the margin of 10 is about two standard errors.",
+      "ok": false
+    },
+    {
+      "text": "Simulation only.",
+      "ok": false
+    },
+    {
+      "text": "The stiff whole demonstrations come from a capture stored every 18 actions, while the approach-only data is stored every 30. It is the same mismatch that confounds experiment 58. A redo on matched captures at three seeds is queued as experiment 68.",
+      "ok": false
+    },
+    {
+      "text": "One training length only (20,000 steps), and mixed already matches the 40,000-step reference there, so there was no headroom left for an order to show a gain.",
       "ok": false
     },
     {
       "text": "The 40,000-step reference trained in one run with one schedule, so it is a guide, not a matched arm.",
       "ok": false
+    },
+    {
+      "text": "The note's Results section was written by the automatic analysis job and is not reviewed. I confirmed its scores, input-scaling values, held-out losses, lift heights and elbow-probe counts from the files.",
+      "ok": false
+    },
+    {
+      "text": "Not confirmed from that section: its reading of the per-step traces (jaws reopening in one seed, never releasing in the other), its grasp and clean-hold counts, and its claim that two moments of the episode look alike to the policy. That the pinned input is the cause is untested: nobody reran it fixed.",
+      "ok": false
+    }
+  ],
+  "meaning": "The decision was whether a multi-stage curriculum needs a schedule: cheap broad data for the low skill first, the expensive narrow data on top. This run cannot say. The registered rule reads ORDER HURTS, but the arm that lost was handicapped by how the two halves were chained, not by its order, so I am not acting on that verdict. What does stand: mixing both data sets from step 0 for 20,000 steps reaches 37.0 successes of 100 on the soft scene and 68.0 on the stiff scene, level with the 40,000-step reference (38.5 and 66.0). Starting on the narrow stiff data and adding the broad data later ends within the margin of that (32.5 and 64.0). Dropping the broad data in the second half loses the soft-servo approach (A successes 3.0 against 55.5), which agrees with the toy result that a ladder needs replay. So mixed training stays the default, and the order question goes to the matched-capture redo.",
+  "lesson": "A clean zero is a bug until proven otherwise. When two training stages are chained, everything the first stage froze (here the input scaling, computed on cut-off demonstrations) must still fit the second stage's data, or the second stage is run half blind and the comparison measures the plumbing.",
+  "next": [
+    {
+      "title": "With matched captures and three seeds, is it more efficient to train the low skill first? (experiment 68)",
+      "why": "Queued as experiment 68. Both data sets stored at the same spacing and three seeds per arm, so the capture mismatch shared with experiment 58 is out. The trainer still keeps the first half's input scaling, so unless that is changed first the redo repeats the pinned progress input and the same zero."
+    },
+    {
+      "title": "Does the approach-first policy finish the pick-up once its input scaling covers the whole episode?",
+      "why": "Rerun only the two low_first second halves with statistics computed on the second half's own data. It is the direct test of whether the pinned progress input is the whole reason for the zero."
+    },
+    {
+      "title": "Does an order effect show earlier in training?",
+      "why": "At 20,000 steps mixed already matches the 40,000-step reference, so no order could have shown a gain. Scores at shorter budgets would leave room for one."
     }
   ],
   "run": {
-    "state": "Running: waiting behind the pi0.5 run and experiment 58",
-    "line": "Queued Nov 27 as tsp 25 to 49: rehearsal, 6 first halves, 8 second halves each followed by its evaluation, report, analysis.",
+    "state": "Finished",
+    "line": "Nov 28, 02:45 to 14:09 · 12 of 12 stages (tsp 25 to 48: 24 jobs, 11.4 hours of run time) · all exit 0 · the analysis job (tsp 49) wrote the note's results but no write-up",
+    "watch": [
+      {
+        "title": "low_first_s202",
+        "note": "second half (A + B), seed 202",
+        "href": "https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/1nfylp29"
+      },
+      {
+        "title": "high_first_s202",
+        "note": "second half (A + B), seed 202",
+        "href": "https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/if0aszd8"
+      },
+      {
+        "title": "mixed_s202",
+        "note": "second half (A + B), seed 202",
+        "href": "https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/33bq34cy"
+      },
+      {
+        "title": "low_then_high_s202",
+        "note": "second half (B), seed 202",
+        "href": "https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/373g8igh"
+      },
+      {
+        "title": "low_first_s101",
+        "note": "second half (A + B), seed 101",
+        "href": "https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/8niyy1qs"
+      },
+      {
+        "title": "high_first_s101",
+        "note": "second half (A + B), seed 101",
+        "href": "https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/zdtk23or"
+      },
+      {
+        "title": "mixed_s101",
+        "note": "second half (A + B), seed 101",
+        "href": "https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/4vdcuqvz"
+      },
+      {
+        "title": "low_then_high_s101",
+        "note": "second half (B), seed 101",
+        "href": "https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/id2gw013"
+      }
+    ],
     "command": "bash simulation_code/queue_training_order_20261127.sh",
     "stages": [
       {
         "name": "Rehearsal (tsp 25)",
-        "note": "A first half on cut-off data, a second half started from it, 3 placements on both scenes, report. Gates everything else.",
-        "state": "waiting"
+        "note": "A first half on cut-off data, a second half started from it, 3 placements on both scenes, report. 2.6 min, exit 0.",
+        "state": "done"
       },
       {
         "name": "First halves, seed 202 (tsp 26, 27, 28)",
-        "note": "A only, B only, A and B together. 10,000 steps each.",
-        "state": "waiting"
+        "note": "A only, B only, A and B together. 10,000 steps, about 35 min each.",
+        "state": "done"
       },
       {
         "name": "low_first, seed 202 (tsp 29, 30)",
-        "note": "Second half, then 100 placements on both scenes.",
-        "state": "waiting"
+        "note": "Stiff: 64 / 24 / 1. Soft: 53 / 2 / 0 (A / pickups / successes of 100).",
+        "state": "done"
       },
       {
         "name": "high_first, seed 202 (tsp 31, 32)",
-        "note": "",
-        "state": "waiting"
+        "note": "Stiff: 69 / 62 / 61. Soft: 52 / 35 / 33 (A / pickups / successes of 100).",
+        "state": "done"
       },
       {
         "name": "mixed, seed 202 (tsp 33, 34)",
-        "note": "",
-        "state": "waiting"
+        "note": "Stiff: 74 / 68 / 67. Soft: 55 / 35 / 32 (A / pickups / successes of 100).",
+        "state": "done"
       },
       {
         "name": "low_then_high, seed 202 (tsp 35, 36)",
-        "note": "Extra arm, not in the decision.",
-        "state": "waiting"
+        "note": "Extra arm. Stiff: 19 / 12 / 4. Soft: 1 / 0 / 0 (A / pickups / successes of 100).",
+        "state": "done"
       },
       {
         "name": "First halves, seed 101 (tsp 37, 38, 39)",
-        "note": "",
-        "state": "waiting"
+        "note": "About 35 min each.",
+        "state": "done"
       },
       {
         "name": "low_first, seed 101 (tsp 40, 41)",
-        "note": "",
-        "state": "waiting"
+        "note": "Stiff: 63 / 0 / 0. Soft: 58 / 0 / 0 (A / pickups / successes of 100).",
+        "state": "done"
       },
       {
         "name": "high_first, seed 101 (tsp 42, 43)",
-        "note": "",
-        "state": "waiting"
+        "note": "Stiff: 79 / 73 / 67. Soft: 69 / 33 / 32 (A / pickups / successes of 100).",
+        "state": "done"
       },
       {
         "name": "mixed, seed 101 (tsp 44, 45)",
-        "note": "",
-        "state": "waiting"
+        "note": "Stiff: 77 / 71 / 69. Soft: 75 / 43 / 42 (A / pickups / successes of 100).",
+        "state": "done"
       },
       {
         "name": "low_then_high, seed 101 (tsp 46, 47)",
-        "note": "Extra arm, not in the decision.",
-        "state": "waiting"
+        "note": "Extra arm. Stiff: 44 / 27 / 5. Soft: 5 / 0 / 0 (A / pickups / successes of 100).",
+        "state": "done"
       },
       {
         "name": "Report and analysis (tsp 48, 49)",
-        "note": "",
-        "state": "waiting"
+        "note": "Report ok: ORDER HURTS, read on the soft scene. The analysis job hit one request timeout, appended the results section to the note and wrote no write-up (its log says FAILED: no write-up file).",
+        "state": "trouble"
+      }
+    ],
+    "housekeeping": [
+      {
+        "text": "Results section appended to notes/training-order-20261127.md by the automatic job and committed as 83f8bc6. It is marked not reviewed.",
+        "ok": true
+      },
+      {
+        "text": "This write-up was rewritten from the result files on Nov 28 (notes/journal-writeups/59_post.py builds the post).",
+        "ok": true
+      },
+      {
+        "text": "Not uploaded yet: `python tools/journal_writeup.py put 59` and `update 59` are still to run.",
+        "ok": false
+      },
+      {
+        "text": "59.json and 59_post.py are not committed yet.",
+        "ok": false
+      },
+      {
+        "text": "The note's Results section has not been corrected by hand.",
+        "ok": false
       }
     ],
     "files": [
       {
         "path": "notes/training-order-20261127.md",
-        "note": "the note with the registered decision rule"
+        "note": "the note: registered rule and predictions, then the automatic results section"
+      },
+      {
+        "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/training_order_20261127/report.json",
+        "note": "scores per run and the registered decision"
+      },
+      {
+        "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/training_order_20261127/cells",
+        "note": "one folder per run and scene: result.json, rows_control.json"
+      },
+      {
+        "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/training_order_20261127/analysis_20261128T140952.log",
+        "note": "the automatic analysis job's log"
       },
       {
         "path": "simulation_code/queue_training_order_20261127.sh",
@@ -140,12 +506,16 @@
       {
         "path": "tools/training_order_report.py",
         "note": "reads the cells into report.json"
+      },
+      {
+        "path": "83f8bc6",
+        "note": "commit: the automatic results section (not reviewed)"
       }
     ]
   },
   "post": {
     "title": "59. Is it more efficient to train the low skill first?",
-    "tldr": "Not run yet. It will tell us whether order matters when the pick-up is built on the approach. If learning the approach first gets further on the same data and steps, a curriculum is worth building; if not, only which data the policy sees matters, not when.",
+    "tldr": "Not answered yet. By the rule I wrote down, order hurts: the policy that learned the approach first never finished a pick-up on soft servos. But that policy ran the second half of its training with a broken clock input, so it was not a fair test of order. What does stand is that training on everything at once for half the steps matches the long run.",
     "sections": [
       {
         "name": "Problem",
@@ -164,45 +534,56 @@
       },
       {
         "name": "Experiment",
-        "gist": "Same data as experiment 58, same number of steps, only the order changes: approach first, pick-up first, or everything at once. Every arm trains in two halves with the same second half.",
+        "gist": "Same data as experiment 58, same number of steps, only the order changes: approach first, pick-up first, or everything at once. Every policy trains in two halves, and the second half is the same for all three.",
         "story": [
           {
             "kind": "text",
-            "text": "A policy is the network that maps the camera image and joint angles to joint commands; ours is ACT (Action Chunking Transformer), which copies a scripted teacher. I take experiment 58's data and change only the order. A is the approach-only demonstrations, cut off before the jaws close, recorded across servo strengths from soft to stiff. B is the whole pick-and-replace demonstrations, recorded on stiff servos only. Every arm (one training recipe) trains in two halves, and the second half starts from the first half's weights with a fresh learning-rate schedule. Training is kept to half of experiment 58's length on purpose, so it has not levelled off. One extra arm drops A from the second half, to check whether the approach is forgotten if it is not replayed."
+            "text": "A policy is the network that maps the camera image and joint angles to joint commands. Ours is ACT (Action Chunking Transformer), which copies a scripted teacher. I take experiment 58's data and change only the order. One data set is the approach only: demonstrations cut off just before the jaws close, recorded on every servo strength from soft to stiff. The other is the whole pick-up and set-down, recorded on stiff servos only. Every policy trains in two halves, and the second half starts from the first half's weights. Training is half as long as in experiment 58 on purpose, so it has not levelled off. Then I score each one on soft servos, which is the simulation with the real arm's measured servos, where the elbow settles short of where it is told to go."
           },
           {
             "kind": "text",
-            "text": "*What we hope to learn:* if approach-first beats both other orders, order helps and a curriculum is worth building. If it falls behind everything-at-once, order hurts. Otherwise there is no order effect. The extra arm checks the toy's finding (experiment 54) that a ladder of skills only holds when the earlier stage keeps being replayed."
+            "text": "*What we hope to learn:* if approach-first beats both other orders, order helps and a curriculum is worth building. If it falls behind everything-at-once, order hurts. Otherwise there is no order effect. One extra policy learns the approach and then sees only whole pick-ups, to check the finding from the toy (experiment 54) that an earlier skill is forgotten unless it keeps being replayed."
           }
         ],
         "detail": [
           {
             "kind": "table",
             "head": [
-              "Arm",
+              "In this post",
+              "Name in the files",
               "First half",
               "Second half"
             ],
             "rows": [
               [
+                "approach first",
                 "low_first",
                 "A only",
                 "A and B together"
               ],
               [
+                "pick-up first",
                 "high_first",
                 "B only",
                 "A and B together"
               ],
               [
+                "everything at once",
                 "mixed",
                 "A and B together",
                 "A and B together"
               ],
               [
+                "approach, then pick-up only",
                 "low_then_high (extra, not in the decision)",
                 "A only",
                 "B only"
+              ],
+              [
+                "reference",
+                "test (experiment 58)",
+                "A and B together, 40,000 steps in one run",
+                ""
               ]
             ]
           },
@@ -219,7 +600,7 @@
               ],
               [
                 "Data B",
-                "2,400 whole demonstrations, stiff servos only"
+                "2,400 whole demonstrations of 480 actions, stiff servos only"
               ],
               [
                 "Training",
@@ -227,90 +608,705 @@
               ],
               [
                 "Seeds",
-                "202 and 101 for every arm"
+                "202 and 101 for every order"
               ],
               [
                 "Headline",
-                "successes of 100 placements on the soft scene, replanning every 30 actions, mean of two seeds"
+                "successes of 100 unseen placements on the soft scene, replanning every 30 actions, mean of two seeds"
               ],
               [
-                "Also counted",
-                "successes on the stiff scene, and A successes (jaws within 10 mm of the teacher's closing pose at action 250)"
+                "Got there",
+                "jaws within 10 mm of the teacher's closing pose at action 250 (A success in the files)"
+              ],
+              [
+                "Picked up",
+                "the cube held at least 20 mm up; a success is the whole pick, carry, set-down and retreat"
               ],
               [
                 "Margin",
                 "a difference of 10 counts; smaller is noise"
-              ],
-              [
-                "Long-run reference",
-                "experiment 58's test policy: A and B together, 40,000 steps in one run"
               ]
             ]
+          },
+          {
+            "kind": "text",
+            "text": "**Decision rule, written before the run.** Order helps if `low_first` is at least 10 above both `mixed` and `high_first`. Order hurts if `low_first` is at least 10 below `mixed`. Otherwise there is no order effect. If all three are under 20 on the soft scene, the rule is read on the stiff scene."
           }
         ]
       },
       {
         "name": "Predictions",
-        "gist": "I wrote down five predictions and the decision rule before any run. All of them are open.",
+        "gist": "I wrote four predictions down before the run. One half held, three failed. The half is hollow: both policies it compares scored nothing.",
         "story": [
           {
             "kind": "predictions",
             "items": [
               {
-                "text": "low_first beats high_first by at least 10 successes of 100 on the soft scene.",
-                "result": "open"
+                "text": "On soft servos, approach-first beats pick-up-first by at least 10 successes of 100.",
+                "result": "failed"
               },
               {
-                "text": "low_first beats mixed by at least 10 on the soft scene (held weakly).",
-                "result": "open"
+                "text": "On soft servos, approach-first beats everything-at-once by at least 10. I held this one weakly.",
+                "result": "failed"
               },
               {
-                "text": "All three arms keep at least 60 successes of 100 on the stiff scene.",
-                "result": "open"
+                "text": "All three orders keep at least 60 successes of 100 on stiff servos.",
+                "result": "failed"
               },
               {
-                "text": "Decision rule. Order helps if low_first is at least 10 above both mixed and high_first. Order hurts if low_first is at least 10 below mixed. Otherwise there is no order effect. If all three are under 20 on the soft scene, the rule is read on the stiff scene.",
-                "result": "open"
-              },
-              {
-                "text": "Without replay, low_then_high lands at least 15 below low_first on the soft scene and within 10 of it on the stiff scene.",
-                "result": "open"
+                "text": "Without replay, the extra policy lands at least 15 below approach-first on soft servos and within 10 of it on stiff servos.",
+                "result": "half"
               }
             ]
           }
         ],
         "detail": [
           {
+            "kind": "table",
+            "head": [
+              "Prediction",
+              "Bar",
+              "What came out (mean of two seeds)"
+            ],
+            "rows": [
+              [
+                "1",
+                "low_first at least 10 above high_first, soft",
+                "0.0 against 32.5"
+              ],
+              [
+                "2",
+                "low_first at least 10 above mixed, soft",
+                "0.0 against 37.0"
+              ],
+              [
+                "3",
+                "all three at least 60, stiff",
+                "mixed 68.0, high_first 64.0, low_first 0.5"
+              ],
+              [
+                "4, soft",
+                "low_then_high at least 15 below low_first",
+                "0.0 against 0.0"
+              ],
+              [
+                "4, stiff",
+                "low_then_high within 10 of low_first",
+                "4.5 against 0.5"
+              ]
+            ]
+          },
+          {
             "kind": "text",
-            "text": "The last prediction is about the extra arm and is not in the decision. The rule and the margin are written in `notes/training-order-20261127.md`."
+            "text": "The decision rule is not a prediction, so it is not in the list. It is in the Experiment section. The predictions are in `notes/training-order-20261127.md`."
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "By the rule I wrote down, order hurts: the policy that learned the approach first never succeeded on soft servos. The other two orders tie each other, and they tie a run twice as long.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Order hurts, by the rule I wrote down. The policy that learned the approach first did not finish one pick-up on soft servos, with either seed:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 100,
+              "rows": [
+                {
+                  "label": "reference: everything at once, twice as long",
+                  "value": 38.5,
+                  "note": "seeds: 38 and 39",
+                  "tone": "grey",
+                  "strong": false
+                },
+                {
+                  "label": "everything at once",
+                  "value": 37.0,
+                  "note": "seeds: 32 and 42",
+                  "tone": "blue",
+                  "strong": false
+                },
+                {
+                  "label": "pick-up first",
+                  "value": 32.5,
+                  "note": "seeds: 33 and 32",
+                  "tone": "blue",
+                  "strong": false
+                },
+                {
+                  "label": "approach first",
+                  "value": 0.0,
+                  "note": "seeds: 0 and 0",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "approach, then pick-up only",
+                  "value": 0.0,
+                  "note": "seeds: 0 and 0",
+                  "tone": "soft",
+                  "strong": false
+                }
+              ]
+            },
+            "caption": "**Successes out of 100 on soft servos, replanning every 30 actions, mean of two seeds.** A difference under 10 is noise."
+          },
+          {
+            "kind": "text",
+            "text": "The other two orders are inside the noise of each other, and of the reference that trained twice as long. So everything at once already gets there in half the steps, and ordering bought nothing. But a clean zero next to scores like these is suspicious. It usually means something broke. So before believing the verdict I looked at where the approach-first policy stops."
+          },
+          {
+            "kind": "text",
+            "text": "The extra policy answers its own question one step earlier. It scored nothing too, so I can't read forgetting off the successes. But count how often the jaws get to the cube on soft servos, and the approach is simply gone once the approach-only data is dropped:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 100,
+              "rows": [
+                {
+                  "label": "approach first, seed 202",
+                  "value": 53,
+                  "note": "",
+                  "tone": "accent"
+                },
+                {
+                  "label": "approach first, seed 101",
+                  "value": 58,
+                  "note": "",
+                  "tone": "accent"
+                },
+                {
+                  "label": "approach, then pick-up only, seed 202",
+                  "value": 1,
+                  "note": "",
+                  "tone": "soft"
+                },
+                {
+                  "label": "approach, then pick-up only, seed 101",
+                  "value": 5,
+                  "note": "",
+                  "tone": "soft"
+                }
+              ]
+            },
+            "caption": "**How often the jaws got to the cube on soft servos, out of 100.** Same first half. The second half either keeps the approach-only data or drops it."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Policy",
+              "Stiff: got there / picked up / success",
+              "Soft: got there / picked up / success"
+            ],
+            "rows": [
+              [
+                "reference, seed 202",
+                "79 / 75 / 69",
+                "80 / 42 / 38"
+              ],
+              [
+                "reference, seed 101",
+                "76 / 72 / 63",
+                "79 / 41 / 39"
+              ],
+              [
+                "everything at once, seed 202",
+                "74 / 68 / 67",
+                "55 / 35 / 32"
+              ],
+              [
+                "everything at once, seed 101",
+                "77 / 71 / 69",
+                "75 / 43 / 42"
+              ],
+              [
+                "pick-up first, seed 202",
+                "69 / 62 / 61",
+                "52 / 35 / 33"
+              ],
+              [
+                "pick-up first, seed 101",
+                "79 / 73 / 67",
+                "69 / 33 / 32"
+              ],
+              [
+                "approach first, seed 202",
+                "64 / 24 / 1",
+                "53 / 2 / 0"
+              ],
+              [
+                "approach first, seed 101",
+                "63 / 0 / 0",
+                "58 / 0 / 0"
+              ],
+              [
+                "approach, then pick-up only, seed 202",
+                "19 / 12 / 4",
+                "1 / 0 / 0"
+              ],
+              [
+                "approach, then pick-up only, seed 101",
+                "44 / 27 / 5",
+                "5 / 0 / 0"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Each cell is out of 100 placements. Source: `report.json`, and I recounted pickups and successes from each cell's `rows_control.json`."
+          },
+          {
+            "kind": "text",
+            "text": "**Did ordering buy half the training?** The registered reading was: yes, if `low_first` at 20,000 steps is within 10 of the reference at 40,000 while `mixed` is not. It came out the other way round. On soft servos `mixed` is at 37.0 against the reference's 38.5, and `low_first` is at 0.0."
+          },
+          {
+            "kind": "table",
+            "head": [
+              "Soft servos",
+              "Cube rose 15 mm",
+              "Cube rose 20 mm",
+              "Picked up"
+            ],
+            "rows": [
+              [
+                "reference, seed 202",
+                "83",
+                "57",
+                "42"
+              ],
+              [
+                "reference, seed 101",
+                "85",
+                "62",
+                "41"
+              ],
+              [
+                "everything at once, seed 202",
+                "57",
+                "42",
+                "35"
+              ],
+              [
+                "everything at once, seed 101",
+                "76",
+                "60",
+                "43"
+              ],
+              [
+                "pick-up first, seed 202",
+                "54",
+                "37",
+                "35"
+              ],
+              [
+                "pick-up first, seed 101",
+                "71",
+                "43",
+                "33"
+              ],
+              [
+                "approach first, seed 202",
+                "11",
+                "6",
+                "2"
+              ],
+              [
+                "approach first, seed 101",
+                "1",
+                "1",
+                "0"
+              ],
+              [
+                "approach, then pick-up only, seed 202",
+                "2",
+                "0",
+                "0"
+              ],
+              [
+                "approach, then pick-up only, seed 101",
+                "2",
+                "1",
+                "0"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Experiment 58 asked for this one to be read at two lift heights, because a soft elbow leaves many lifts just under the 20 mm that counts as a pickup. The first two columns count placements by the highest point the cube reached, which is looser than a pickup. The approach-first zero does not depend on which height I pick. Source: `max_height_gain_m` in `rows_control.json`."
+          }
+        ]
+      },
+      {
+        "name": "Why · it gets there, then stops",
+        "gist": "**The approach-first policy gets to the cube about as often as the others. Then it almost never picks it up.** Stiffening the elbow does not bring the pickups back, so this is not the sagging lift of experiment 58.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The approach-first policy gets to the cube about as often as the others. Then it almost never picks it up.** So it did learn the approach. Everything it loses, it loses after the jaws arrive:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 100,
+              "rows": [
+                {
+                  "label": "everything at once: got there",
+                  "value": 65.0,
+                  "note": "",
+                  "tone": "blue"
+                },
+                {
+                  "label": "everything at once: picked up",
+                  "value": 39.0,
+                  "note": "",
+                  "tone": "accent"
+                },
+                {
+                  "label": "everything at once: succeeded",
+                  "value": 37.0,
+                  "note": "",
+                  "tone": "good"
+                },
+                {
+                  "label": "pick-up first: got there",
+                  "value": 60.5,
+                  "note": "",
+                  "tone": "blue"
+                },
+                {
+                  "label": "pick-up first: picked up",
+                  "value": 34.0,
+                  "note": "",
+                  "tone": "accent"
+                },
+                {
+                  "label": "pick-up first: succeeded",
+                  "value": 32.5,
+                  "note": "",
+                  "tone": "good"
+                },
+                {
+                  "label": "approach first: got there",
+                  "value": 55.5,
+                  "note": "",
+                  "tone": "blue"
+                },
+                {
+                  "label": "approach first: picked up",
+                  "value": 1.0,
+                  "note": "",
+                  "tone": "accent"
+                },
+                {
+                  "label": "approach first: succeeded",
+                  "value": 0.0,
+                  "note": "",
+                  "tone": "good"
+                }
+              ]
+            },
+            "caption": "**Soft servos, mean of two seeds, out of 100: got to the cube, picked it up, finished the task.**"
+          },
+          {
+            "kind": "text",
+            "text": "In experiment 58 the lost pickups were a soft elbow sagging during the lift, and they came back when I stiffened only the elbow partway through the episode. I ran the same probe here. For the other two orders the pickups come back. For approach-first they don't, and the cube barely leaves the table. So this is something else."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Soft servos",
+              "Pickups, elbow left soft",
+              "Pickups, elbow stiffened",
+              "Median lift"
+            ],
+            "rows": [
+              [
+                "reference, seed 202",
+                "42",
+                "88",
+                "21.3 mm"
+              ],
+              [
+                "reference, seed 101",
+                "41",
+                "74",
+                "22.7 mm"
+              ],
+              [
+                "everything at once, seed 202",
+                "35",
+                "92",
+                "19.5 mm"
+              ],
+              [
+                "everything at once, seed 101",
+                "43",
+                "93",
+                "20.8 mm"
+              ],
+              [
+                "pick-up first, seed 202",
+                "35",
+                "90",
+                "17.9 mm"
+              ],
+              [
+                "pick-up first, seed 101",
+                "33",
+                "94",
+                "18.8 mm"
+              ],
+              [
+                "approach first, seed 202",
+                "2",
+                "7",
+                "0.4 mm"
+              ],
+              [
+                "approach first, seed 101",
+                "0",
+                "0",
+                "0.0 mm"
+              ],
+              [
+                "approach, then pick-up only, seed 202",
+                "0",
+                "0",
+                "-0.1 mm"
+              ],
+              [
+                "approach, then pick-up only, seed 101",
+                "0",
+                "3",
+                "-0.1 mm"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "The probe is `swap_elbow` in each soft-scene cell's `result.json`. It fires at action 100 on all 100 placements and switches the elbow servo from its soft gain to its stiff one. The lift is the median over 100 placements of `max_height_gain_m` in `rows_control.json`."
+          }
+        ]
+      },
+      {
+        "name": "Why · the clock stops",
+        "gist": "**Both policies that started on approach-only data ran their second half with a clock that stops where the approach ends.** After that they cannot tell how far into the episode they are. I have not rerun it fixed, so I can't say it is the whole reason.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The clock stops where the approach ends.** Along with the image and the joint angles, the policy gets one number that says how far through the episode it is. Think of it as a clock. Every training run rescales its inputs to the range it saw in its own data, and anything past that range is pinned to the edge. The approach-only first half only ever saw the first half of the clock. The second half started from those weights and kept that scaling. So through the grasp, the lift, the carry and the release, the clock shows the same top value. It is like a watch that stops at noon: the morning goes fine, and then every hour of the afternoon looks the same."
+          },
+          {
+            "kind": "text",
+            "text": "The training loss shows it. On the first move down to the cube, all four orders end level. On the later parts of the episode, the two that started on approach-only data end far worse:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "training order and seed",
+              "log": true,
+              "marks": [],
+              "bars": [
+                {
+                  "label": "at once, 202",
+                  "value": 2.7537515052245e-05,
+                  "tone": "grey",
+                  "top": "2.8e-05"
+                },
+                {
+                  "label": "at once, 101",
+                  "value": 2.9928862204542384e-05,
+                  "tone": "grey",
+                  "top": "3.0e-05"
+                },
+                {
+                  "label": "pick-up 1st, 202",
+                  "value": 2.4313303583767265e-05,
+                  "tone": "grey",
+                  "top": "2.4e-05"
+                },
+                {
+                  "label": "pick-up 1st, 101",
+                  "value": 2.375869189563673e-05,
+                  "tone": "grey",
+                  "top": "2.4e-05"
+                },
+                {
+                  "label": "approach 1st, 202",
+                  "value": 0.005739300977438688,
+                  "tone": "bad",
+                  "top": "5.7e-03"
+                },
+                {
+                  "label": "approach 1st, 101",
+                  "value": 0.004483489785343409,
+                  "tone": "bad",
+                  "top": "4.5e-03"
+                },
+                {
+                  "label": "no replay, 202",
+                  "value": 0.006344971247017384,
+                  "tone": "bad",
+                  "top": "6.3e-03"
+                },
+                {
+                  "label": "no replay, 101",
+                  "value": 0.004168467130511999,
+                  "tone": "bad",
+                  "top": "4.2e-03"
+                }
+              ]
+            },
+            "caption": "**Loss on held-out placements for the later parts of the episode, at the end of training (log scale, lower is better).** Red is the two orders that started on approach-only data."
+          },
+          {
+            "kind": "text",
+            "text": "That is a flaw in how I chained the two halves, not an effect of order. What I have not done is rerun the second half with the clock fixed, so I can't yet say it explains all of the collapse."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Run",
+              "Top of the clock in its input scaling",
+              "Loss, first move down",
+              "Loss, later parts"
+            ],
+            "rows": [
+              [
+                "first half, approach only, seed 202",
+                "0.501 (action 240 of 479)",
+                "4.76e-04",
+                "2.26e-02"
+              ],
+              [
+                "first half, approach only, seed 101",
+                "0.501 (action 240 of 479)",
+                "5.91e-04",
+                "2.46e-02"
+              ],
+              [
+                "everything at once, seed 202",
+                "0.977 (action 468 of 479)",
+                "2.29e-04",
+                "2.75e-05"
+              ],
+              [
+                "everything at once, seed 101",
+                "0.977 (action 468 of 479)",
+                "1.79e-04",
+                "2.99e-05"
+              ],
+              [
+                "pick-up first, seed 202",
+                "0.977 (action 468 of 479)",
+                "2.29e-04",
+                "2.43e-05"
+              ],
+              [
+                "pick-up first, seed 101",
+                "0.977 (action 468 of 479)",
+                "2.07e-04",
+                "2.38e-05"
+              ],
+              [
+                "approach first, seed 202",
+                "0.501 (action 240 of 479)",
+                "1.70e-04",
+                "5.74e-03"
+              ],
+              [
+                "approach first, seed 101",
+                "0.501 (action 240 of 479)",
+                "2.67e-04",
+                "4.48e-03"
+              ],
+              [
+                "approach, then pick-up only, seed 202",
+                "0.501 (action 240 of 479)",
+                "1.94e-04",
+                "6.34e-03"
+              ],
+              [
+                "approach, then pick-up only, seed 101",
+                "0.501 (action 240 of 479)",
+                "2.64e-04",
+                "4.17e-03"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "The clock is episode progress: the action index divided by 479. The top of the clock is the 99th percentile of that input in the run's `stats.json`. The losses are the last line of each run's `heldout_curve.jsonl`: ten held-out placements on stiff servos, for the chunk of actions starting at action 90, and averaged over the chunks starting at 180, 270 and 360."
+          },
+          {
+            "kind": "text",
+            "text": "Where it happens in the code: `tools/vla_finetune.py` keeps the statistics stored in the checkpoint given to `--init-checkpoint`, and `QuantileStats.norm_state` in `src/so_arm101_v2/learning/pi05.py` clips every state input to the range those statistics describe."
           }
         ]
       },
       {
         "name": "Can I trust it?",
-        "gist": "The three arms in the decision differ only in what the first half saw, and the rule was written first. It is two seeds at one training length in simulation, and the margin is only about two standard errors.",
+        "gist": "The scores are right and the rule was written first. The verdict is not safe: the approach-first policy had the stopped clock, the two data sets were stored at different spacings, and it is two seeds in simulation.",
         "story": [
           {
             "kind": "checks",
             "items": [
               {
-                "text": "The three arms in the decision share the data, the two learning-rate schedules and the second half. They differ only in what the first half saw.",
+                "text": "The three orders in the decision share the data, the two learning-rate schedules and the second half. They differ only in what the first half saw.",
                 "ok": true
               },
               {
-                "text": "The decision rule and the margin were written in the note before any run.",
+                "text": "The decision rule, the margin and the four predictions were written in the note before any run.",
                 "ok": true
               },
               {
-                "text": "Two seeds per arm, simulation only. Two seeds of 100 placements give a standard error of about 5 on a difference, so the margin of 10 is about two standard errors.",
+                "text": "Every policy and the reference were scored on the same 100 unseen placements on both scenes. I recounted pickups and successes from the cells and they match the report.",
+                "ok": true
+              },
+              {
+                "text": "The two policies that started on approach-only data ran their second half with the first half's input scaling, so their clock input is pinned from action 240 on. Everything they do after the approach is confounded by that. The verdict of order hurts is not a fair reading of order.",
                 "ok": false
               },
               {
-                "text": "One training length only (20,000 steps). An order effect that shows only earlier or later would be missed.",
+                "text": "Two seeds per order. That gives a standard error of about 5 on a difference, so the margin of 10 is about two standard errors.",
                 "ok": false
               },
               {
-                "text": "The 40,000-step reference trained in one run with one schedule, so it is a guide, not a matched arm.",
+                "text": "Simulation only.",
+                "ok": false
+              },
+              {
+                "text": "The stiff whole demonstrations come from a capture stored every 18 actions, and the approach-only data is stored every 30. It is the same mismatch that confounds experiment 58. A redo on matched captures at three seeds is queued as experiment 68.",
+                "ok": false
+              },
+              {
+                "text": "One training length. Everything-at-once already matches the long reference there, so no order had room left to show a gain.",
+                "ok": false
+              },
+              {
+                "text": "The reference trained in one run with one schedule, so it is a guide and not a matched arm.",
+                "ok": false
+              },
+              {
+                "text": "The Results section of the note was written by the automatic analysis job and is not reviewed. I confirmed its scores, input-scaling values, held-out losses, lift heights and elbow-probe counts from the files.",
+                "ok": false
+              },
+              {
+                "text": "Not confirmed from that section: its reading of the per-step traces (one seed reopening its jaws, the other never letting go), its grasp and clean-hold counts, and its claim that two moments of the episode look alike to the policy. That the stopped clock is the cause is untested.",
                 "ok": false
               }
             ]
@@ -319,29 +1315,80 @@
         "detail": []
       },
       {
+        "name": "Takeaway",
+        "gist": "A clean zero is a bug until proven otherwise. The order question is still open. What I can keep is that training on everything at once loses nothing.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "A clean zero is a bug until proven otherwise. The rule I registered says order hurts, and I am not going to act on it, because the policy that lost was handicapped by my pipeline and not by its order. What I can keep: everything at once is a safe default, starting on the narrow data costs little as long as the broad data comes in later, and dropping the broad data forgets the approach. The lesson for other projects: when you chain two training stages, check that everything the first stage froze, like the input scaling here, still fits the second stage's data."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Redo it on matched captures at three seeds (experiment 68), rerun the approach-first second half with the clock fixed, and look for an order effect earlier in training.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "With matched captures and three seeds, is it more efficient to train the low skill first? (experiment 68)",
+                "why": "Queued as experiment 68. Both data sets stored at the same spacing and three seeds per order, so the mismatch shared with experiment 58 is out. The trainer still keeps the first half's input scaling, so unless that is changed first the redo repeats the stopped clock and the same zero."
+              },
+              {
+                "title": "Does the approach-first policy finish the pick-up once its clock covers the whole episode?",
+                "why": "Rerun only the two approach-first second halves with input scaling computed on the second half's own data. It is the direct test of whether the stopped clock is the whole reason for the zero."
+              },
+              {
+                "title": "Does an order effect show earlier in training?",
+                "why": "At this length everything-at-once already matches the reference that trained twice as long, so no order could have shown a gain. Scores at shorter budgets would leave room for one."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
         "name": "How it ran",
-        "gist": "Not started. It is queued behind the pi0.5 run and experiment 58, and a short rehearsal gates every other job.",
+        "gist": "Every training and scoring job finished cleanly on Nov 28. The automatic analysis job wrote the note's results section but no write-up, so I wrote this one from the result files.",
         "story": [
           {
             "kind": "listing",
-            "text": "stage                                     result    note\nRehearsal (tsp 25)                        waiting   A first half, a second half from it, 3 placements on both scenes; gates the rest\nFirst halves, seed 202 (tsp 26, 27, 28)   waiting   A only, B only, A and B together; 10,000 steps each\nlow_first, seed 202 (tsp 29, 30)          waiting   second half, then 100 placements on both scenes\nhigh_first, seed 202 (tsp 31, 32)         waiting\nmixed, seed 202 (tsp 33, 34)              waiting\nlow_then_high, seed 202 (tsp 35, 36)      waiting   extra arm, not in the decision\nFirst halves, seed 101 (tsp 37, 38, 39)   waiting\nlow_first, seed 101 (tsp 40, 41)          waiting\nhigh_first, seed 101 (tsp 42, 43)         waiting\nmixed, seed 101 (tsp 44, 45)              waiting\nlow_then_high, seed 101 (tsp 46, 47)      waiting   extra arm, not in the decision\nReport and analysis (tsp 48, 49)          waiting"
+            "text": "stage                                    result   note\nRehearsal (tsp 25)                       ok       A first half on cut-off data, a second half started from it, 3 placements on both scenes, report. 2.6 min, exit 0.\nFirst halves, seed 202 (tsp 26, 27, 28)  ok       A only, B only, A and B together. 10,000 steps, about 35 min each.\nlow_first, seed 202 (tsp 29, 30)         ok       Stiff: 64 / 24 / 1. Soft: 53 / 2 / 0 (A / pickups / successes of 100).\nhigh_first, seed 202 (tsp 31, 32)        ok       Stiff: 69 / 62 / 61. Soft: 52 / 35 / 33 (A / pickups / successes of 100).\nmixed, seed 202 (tsp 33, 34)             ok       Stiff: 74 / 68 / 67. Soft: 55 / 35 / 32 (A / pickups / successes of 100).\nlow_then_high, seed 202 (tsp 35, 36)     ok       Extra arm. Stiff: 19 / 12 / 4. Soft: 1 / 0 / 0 (A / pickups / successes of 100).\nFirst halves, seed 101 (tsp 37, 38, 39)  ok       About 35 min each.\nlow_first, seed 101 (tsp 40, 41)         ok       Stiff: 63 / 0 / 0. Soft: 58 / 0 / 0 (A / pickups / successes of 100).\nhigh_first, seed 101 (tsp 42, 43)        ok       Stiff: 79 / 73 / 67. Soft: 69 / 33 / 32 (A / pickups / successes of 100).\nmixed, seed 101 (tsp 44, 45)             ok       Stiff: 77 / 71 / 69. Soft: 75 / 43 / 42 (A / pickups / successes of 100).\nlow_then_high, seed 101 (tsp 46, 47)     ok       Extra arm. Stiff: 44 / 27 / 5. Soft: 5 / 0 / 0 (A / pickups / successes of 100).\nReport and analysis (tsp 48, 49)         trouble  Report ok: ORDER HURTS, read on the soft scene. The analysis job hit one request timeout, appended the results section to the note and wrote no write-up (its log says FAILED: no write-up file)."
+          },
+          {
+            "kind": "text",
+            "text": "Nothing went wrong in training or scoring. The analysis job at the end hit a request timeout, appended its results section to the note, and stopped without a write-up. That section is marked not reviewed. This post is built from the result files by `59_post.py`."
           }
         ],
         "detail": [
           {
-            "kind": "command",
-            "text": "bash simulation_code/queue_training_order_20261127.sh"
+            "kind": "text",
+            "text": "Nov 28, 02:45 to 14:09 · 12 of 12 stages (tsp 25 to 48: 24 jobs, 11.4 hours of run time) · all exit 0 · the analysis job (tsp 49) wrote the note's results but no write-up"
           },
           {
-            "kind": "text",
-            "text": "Queued Nov 27 as tsp 25 to 49: rehearsal, 6 first halves, 8 second halves each followed by its evaluation, report, analysis."
+            "kind": "command",
+            "text": "bash simulation_code/queue_training_order_20261127.sh"
           },
           {
             "kind": "files",
             "files": [
               {
                 "path": "notes/training-order-20261127.md",
-                "note": "the note with the registered decision rule"
+                "note": "the note: registered rule and predictions, then the automatic results section"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/training_order_20261127/report.json",
+                "note": "scores per run and the registered decision"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/training_order_20261127/cells",
+                "note": "one folder per run and scene: result.json, rows_control.json"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/training_order_20261127/analysis_20261128T140952.log",
+                "note": "the automatic analysis job's log"
               },
               {
                 "path": "simulation_code/queue_training_order_20261127.sh",
@@ -350,6 +1397,14 @@
               {
                 "path": "tools/training_order_report.py",
                 "note": "reads the cells into report.json"
+              },
+              {
+                "path": "83f8bc6",
+                "note": "commit: the automatic results section (not reviewed)"
+              },
+              {
+                "path": "notes/journal-writeups/59_post.py",
+                "note": "builds this post from the result files"
               }
             ]
           }

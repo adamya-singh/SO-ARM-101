@@ -205,6 +205,7 @@ post = {
              {"text": "One seed. On ACT a second seed moves the score by three rollouts.", "ok": False},
              {"text": "Simulation only, on the nominal servo. Nothing here ran with soft servos, randomized physics or the real arm.", "ok": False},
              {"text": "The pi0.5 trainer does not log how much the policy corrects on its final approach, so that comparison with ACT is missing.", "ok": False},
+             {"text": "The step counts were set by what fits a night on one GPU, not by where the curves flatten: pi0.5 and SmolVLA were both still improving when they stopped. Their settings were hand-picked in October and never swept, while ACT had a sweep.", "ok": False},
          ]}],
          "detail": [text("The missing log is the step-179-to-250 correction summary in `tools/pi05_finetune.py`. The same tool leaves a stale step in `progress.json` when a run ends (4,000 for the half run, 9,000 for the full one), so read the step from the result file.")]},
         {"name": "Takeaway",
@@ -212,8 +213,10 @@ post = {
          "story": [text("The bad pi0.5 number was measuring my schedule, not the model. Before you call a model worse, give it the same recipe and the same full training as the baseline. And count your independent tries: \"30 rollouts\" here is really ten placements, because the three tries almost always agree.")],
          "detail": []},
         {"name": "What next",
-         "gist": "Three follow-ups: RL on the full pi0.5, both winners under soft servos, and the limit hold that kills placements 0 and 2.",
-         "story": [{"kind": "next", "items": [
+         "gist": "The proper redo is folded into experiment 62's sweep. Beyond that: RL on the full pi0.5, both winners under soft servos, and the limit hold that kills placements 0 and 2.",
+         "story": [
+             text("I decided on Nov 28 not to rerun this experiment by itself. Its redo, pi0.5 trained until the curve stops falling, swept, on several seeds, is part of experiment 62's sweep, against the ACT baseline that experiment 66 is rebuilding. So read the scores here as a floor for pi0.5, not a verdict."),
+             {"kind": "next", "items": [
              {"title": "Run RL on the full-length pi0.5",
               "why": "It cleared the rollout bar, and on placement 9 it misses the target square by under 3 mm. Same setup as SmolVLA's RL: 20,000 episodes with randomized physics."},
              {"title": "Test the full pi0.5 and SmolVLA + RL under soft servos and randomized physics",
