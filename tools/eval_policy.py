@@ -48,8 +48,12 @@ def main(argv=None) -> int:
     p.add_argument("--workers", type=int, default=8, help="vision_chunked only (the VLA path evaluates in one process on the GPU)")
     p.add_argument("--black-image", action="store_true",
                    help="pixel-reliance ablation: every camera frame the policy sees is replaced with zeros")
+    p.add_argument("--limit", type=int, default=None,
+                   help="rehearsal only: the first N scenarios of the suite; the output must lie under a directory named 'rehearsal'")
     p.add_argument("--output-dir", type=Path, required=True)
     args = p.parse_args(argv)
+    if args.limit is not None and (args.limit < 1 or "rehearsal" not in args.output_dir.resolve().parts):
+        raise SystemExit("--limit is a rehearsal-only switch: N >= 1 and --output-dir under a directory named 'rehearsal'")
     import mujoco
     if mujoco.__version__ != "3.9.0":
         raise RuntimeError("bench requires MuJoCo 3.9.0")
@@ -58,6 +62,8 @@ def main(argv=None) -> int:
     from so_arm101_v2.simulation.suites import load_suite_from_path
     suite_path = Path(args.suite.read_text().strip()) if args.suite.suffix == ".path" else args.suite
     suite = load_suite_from_path(suite_path)
+    if args.limit is not None:
+        suite = dataclasses.replace(suite, suite_id=f"{suite.suite_id}_first{args.limit}", scenarios=suite.scenarios[: args.limit])
     if args.physics != "none":
         suite = physics_suite(suite, args.physics)
     root = args.output_dir.resolve()

@@ -34,3 +34,24 @@ def test_cut_marks_missing_steps_and_keeps_the_rest_identical():
 def test_statistics_skip_missing_steps():
     stats = QuantileStats.from_sources([source(25)], 12, samples=1000)
     assert np.isfinite(stats.action_q01).all() and np.isfinite(stats.action_q99).all()
+
+
+def test_mixed_frame_spacings_are_refused_by_name(tmp_path):
+    import json
+
+    import pytest
+
+    from so_arm101_v2.learning.pi05 import check_frame_row_strides, stored_frame_row_stride
+
+    paths = []
+    for name, frames in (("a", dict(row_stride=18)), ("b", dict(row_stride=30)), ("c", dict())):
+        paths.append(tmp_path / f"{name}.json")
+        paths[-1].write_text(json.dumps(dict(frames=frames)))
+    strides = [stored_frame_row_stride(p) for p in paths]
+    assert strides == [18, 30, 1]           # a capture that stored every frame has no row_stride
+    assert check_frame_row_strides(["b", "b2"], [30, 30]) == [30, 30]
+    with pytest.raises(ValueError) as refused:
+        check_frame_row_strides(["cap_a", "cap_b"], strides[:2])
+    assert "cap_a: a frame every 18 actions" in str(refused.value) and "cap_b: a frame every 30 actions" in str(refused.value)
+    assert "--allow-mixed-stride" in str(refused.value)
+    assert check_frame_row_strides(["cap_a", "cap_b"], strides[:2], allow_mixed=True) == [18, 30]

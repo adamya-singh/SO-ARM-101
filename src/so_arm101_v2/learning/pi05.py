@@ -222,6 +222,28 @@ def trainable_name(name: str, scope: str) -> bool:
 # ---------------------------------------------------------------- data
 
 
+def stored_frame_row_stride(manifest_path: str | Path) -> int:
+    """The spacing, in actions, of the frames a capture stored (``frames.row_stride`` of its manifest; 1 = every frame)."""
+    frames = json.loads(Path(manifest_path).read_text(encoding="utf-8")).get("frames") or {}
+    return int(frames.get("row_stride", 1))
+
+
+def check_frame_row_strides(names: Iterable[str], strides: Iterable[int], *, allow_mixed: bool = False) -> list[int]:
+    """Refuse training captures stored at different frame spacings (2026-11-28, experiments 58 and 59).
+
+    A policy told ``progress = action / 480`` only has training frames at the stored actions. cap2400 stored every 18th
+    action, cap4800 and capture7200 every 30th; replanning every 30 then asks the policy about actions (300, 330) that
+    one of its captures never showed, which moved the lift by a few millimetres on a result decided by a few
+    millimetres. Returns the strides; raises ``ValueError`` naming every capture unless ``allow_mixed``.
+    """
+    names, strides = [str(n) for n in names], [int(s) for s in strides]
+    if len(set(strides)) > 1 and not allow_mixed:
+        listed = "; ".join(f"{n}: a frame every {s} actions" for n, s in zip(names, strides))
+        raise ValueError("the training captures were stored at different frame spacings (" + listed + "). "
+                         "Train on captures of one spacing, or pass --allow-mixed-stride to mix them on purpose")
+    return strides
+
+
 @dataclass
 class CaptureSource:
     """Arrays needed for pi0.5 samples from one frames capture, with the memmapped frames."""

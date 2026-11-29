@@ -159,8 +159,18 @@ def main(argv=None) -> int:
                    help="one per --data-dirs: train on the first N placements of that capture (0 = all)")
     p.add_argument("--cut-actions", type=int, nargs="+", default=None,
                    help="ACT, one per --data-dirs: use only actions 0..C-1 of that capture's episodes, later chunk steps left out of the loss (0 = whole episodes)")
+    p.add_argument("--allow-mixed-stride", action="store_true",
+                   help="train although the --data-dirs captures stored their frames at different spacings (frame_row_stride); "
+                        "without it the trainer refuses, because replanning then lands on actions one capture never showed")
     p.add_argument("--init-checkpoint", type=Path, default=None,
                    help="ACT: start from this fine-tuned checkpoint (its weights and its normalisation statistics) instead of the pretrained base")
+    p.add_argument("--stats-from", type=Path, default=None,
+                   help="ACT: use the normalisation statistics in this stats.json instead of computing them from this run's data "
+                        "and instead of the --init-checkpoint's (which must then have been trained under the same statistics). "
+                        "For runs that are compared and trained on different data: a state input beyond its statistics is clipped")
+    p.add_argument("--stats-only", action="store_true",
+                   help="compute the normalisation statistics of the --data-dirs data (with its limits, cuts and --seed), write "
+                        "<output-dir>/stats.json and identity.json, and stop: no model, no GPU")
     p.add_argument("--scene", type=Path, default=DEFAULT_MODEL)
     p.add_argument("--steps", type=int, default=None)
     p.add_argument("--batch", type=int, default=None)
@@ -237,7 +247,22 @@ def main(argv=None) -> int:
         cuts = [int(c) or None for c in args.cut_actions]
     if args.init_checkpoint is not None and args.model != "act":
         raise SystemExit("--init-checkpoint is for ACT")
+    if (args.stats_from is not None or args.stats_only) and args.model != "act":
+        raise SystemExit("--stats-from and --stats-only are for ACT")
+    if args.stats_only and (args.stats_from is not None or args.init_checkpoint is not None or args.probe):
+        raise SystemExit("--stats-only computes statistics from the data; it does not go with --stats-from, --init-checkpoint or --probe")
+    given_stats = None
+    if args.stats_from is not None:
+        import hashlib
+        stats_bytes = args.stats_from.read_bytes()
+        given_stats = json.loads(stats_bytes)
     train_manifests = [Path((d / "train_manifest.path").read_text().strip()) for d in data_dirs]
+    from so_arm101_v2.learning.pi05 import check_frame_row_strides, stored_frame_row_stride
+    try:        # before anything is written or the GPU is touched
+        strides = check_frame_row_strides([str(d) for d in data_dirs], [stored_frame_row_stride(m) for m in train_manifests],
+                                          allow_mixed=args.allow_mixed_stride)
+    except ValueError as exc:
+        raise SystemExit(f"vla_finetune: {exc}") from None
     heldout_manifest = Path((data_dirs[0] / "heldout_manifest.path").read_text().strip())
     suite = load_suite_from_path(Path((data_dirs[0] / "heldout_suite.path").read_text().strip()))
     if args.rollout_limit is not None:
@@ -247,12 +272,19 @@ def main(argv=None) -> int:
                     heldout_manifest=str(heldout_manifest), heldout_suite=suite.suite_id, rollout_repeats=suite.repeats,
                     scene_dependencies_sha256=scene_hash, execs=args.execs, rl_steps=args.rl_steps, eval_every=args.eval_every,
                     rehearsal=bool(args.rehearsal), references=tracking.REFERENCES, tranche=args.tranche)
+    started_before = root / "identity.json"
+    if not started_before.exists() or "frame_row_strides" in json.loads(started_before.read_text()):
+        identity["frame_row_strides"] = strides   # one per --data-dirs entry (2026-11-28); a run started before keeps its identity on resume
     if args.episode_limits is not None:       # only when used, so earlier runs keep their identity
         identity["episode_limits"] = [int(n) for n in args.episode_limits]
     if args.init_checkpoint is not None:
         identity["init_checkpoint"] = str(args.init_checkpoint.resolve())
     if args.cut_actions is not None:
         identity["cut_actions"] = [int(c) for c in args.cut_actions]
+    if given_stats is not None:
+        identity["stats_from"] = dict(path=str(args.stats_from.resolve()), sha256=hashlib.sha256(stats_bytes).hexdigest())
+    if args.stats_only:
+        identity["stats_only"] = True
     if args.speed is None:            # all switches for ACT; the other models have none
         speed = sorted(SPEED_SWITCHES) if args.model == "act" else []
     elif "none" in args.speed:
@@ -283,12 +315,27 @@ def main(argv=None) -> int:
     for source in sources:
         source.prev_commands = int(args.prev_commands)
     stats_path = root / "stats.json"
+    same_stats = lambda a, b: a.keys() == b.keys() and all(np.array_equal(np.asarray(a[k], np.float32), np.asarray(b[k], np.float32)) for k in a)
+    if args.stats_only:
+        stats = QuantileStats.from_sources(sources, config.chunk_horizon, seed=config.seed)
+        atomic_json(stats_path, stats.to_json())
+        progress(status="complete", phase="complete")
+        print(f"VLA statistics of {sum(len(s.rows) for s in sources)} candidate rows in {len(sources)} captures -> {stats_path}", flush=True)
+        return 0
     init = None
     if args.init_checkpoint is not None:
         init = torch.load(args.init_checkpoint, map_location="cpu", weights_only=False)
         if init.get("model_kind") != "act_residual_h90" or dict(init["config"].get("extra") or {}) != dict(defaults.get("extra") or {}):
             raise SystemExit(f"{args.init_checkpoint} is not an ACT checkpoint with this input layout")
-    if stats_path.exists():
+    if given_stats is not None:
+        if init is not None and not same_stats(init["stats"], given_stats):
+            raise SystemExit(f"{args.init_checkpoint} was trained under other normalisation statistics than {args.stats_from}: its weights "
+                             "were fitted to another scaling of the inputs and outputs. Train the checkpoint with the same --stats-from")
+        if stats_path.exists() and not same_stats(json.loads(stats_path.read_text()), given_stats):
+            raise SystemExit(f"{stats_path} (this run folder, started before) differs from --stats-from {args.stats_from}")
+        stats = QuantileStats.from_json(given_stats)
+        atomic_json(stats_path, stats.to_json())
+    elif stats_path.exists():
         stats = QuantileStats.from_json(json.loads(stats_path.read_text()))
     elif init is not None:
         stats = QuantileStats.from_json(init["stats"])      # the weights were trained under these statistics

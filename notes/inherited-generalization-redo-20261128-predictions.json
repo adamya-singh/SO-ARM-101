@@ -1,0 +1,14 @@
+{
+  "registered": "2026-11-28, before any run of experiment 67 started",
+  "experiment": "67",
+  "read_on": "soft scene (so101_servo), replanning every 30 actions, mean of three seeds, of 100 placements",
+  "decision_rule": {"supported": "test successes at least 38 and control successes under 20, at the 20 mm bar", "refuted": "test successes under 20", "in_between": "anything else"},
+  "predictions": [
+    {"id": "approach_inherited", "text": "Test gets to the cube (A success) at least 60 times in 100 on soft servos, and control under 20."},
+    {"id": "not_supported_at_20mm", "text": "Test scores under 38 successes on soft servos at the 20 mm bar, so the decision rule does not come out supported."},
+    {"id": "picked_up_at_15mm", "text": "At the 15 mm bar test picks the cube up at least 60 times in 100 on soft servos."},
+    {"id": "stiff_kept", "text": "Test keeps at least 70 successes of 100 on stiff servos."},
+    {"id": "all_data_not_worse", "text": "The run with all the data scores at least as many successes as test on soft servos."},
+    {"id": "matched_anchors", "text": "The matched floor scores under 20 successes on soft servos, and the matched ceiling scores more successes than test there."}
+  ]
+}

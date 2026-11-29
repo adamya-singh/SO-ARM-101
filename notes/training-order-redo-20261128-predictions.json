@@ -1,0 +1,12 @@
+{
+  "registered": "2026-11-28, before any run of experiment 68 started",
+  "experiment": "68",
+  "read_on": "soft scene (so101_servo), replanning every 30 actions, mean of three seeds, of 100 placements, margin 10",
+  "decision_rule": {"order_helps": "low_first at least 10 above mixed and at least 10 above high_first", "order_hurts": "low_first at least 10 below mixed", "no_effect": "anything else", "fallback": "if all three arms score under 20 on the soft scene, read the rule on the stiff scene"},
+  "predictions": [
+    {"id": "no_order_effect", "text": "With one input scaling for every run, approach-first (low_first) is within 10 successes of mixed on soft servos: the rule reads no order effect."},
+    {"id": "mixed_equals_high_first", "text": "Mixed and pick-up-first (high_first) are within 10 successes of each other on soft servos."},
+    {"id": "approach_forgotten", "text": "Approach-first then pick-up-only (low_then_high) gets to the cube under 20 times in 100 on soft servos."},
+    {"id": "half_is_enough_when_mixed", "text": "Mixed at half the training steps is within 10 successes of the full-length reference on soft servos, as in experiment 59."}
+  ]
+}

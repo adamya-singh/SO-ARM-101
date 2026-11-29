@@ -1,0 +1,235 @@
+{
+  "question": "Does training order matter when every capture is stored the same way?",
+  "parts": [],
+  "trust": [
+    {
+      "text": "Every first half and second half uses the same input scaling, and the rehearsal checks it.",
+      "ok": true
+    },
+    {
+      "text": "Every capture is stored every 30 actions.",
+      "ok": true
+    },
+    {
+      "text": "Three seeds, both replanning intervals, the rule written first.",
+      "ok": true
+    },
+    {
+      "text": "Simulation only.",
+      "ok": false
+    },
+    {
+      "text": "One training length only, so an order effect that shows earlier or later in training would be missed.",
+      "ok": false
+    }
+  ],
+  "run": {
+    "state": "Running: queued",
+    "line": "Queued Nov 28 · 5 stages · nothing finished yet",
+    "command": "bash simulation_code/queue_training_order_redo_20261128.sh --after <rehearsal job of experiment 67>",
+    "stages": [
+      {
+        "name": "Rehearsal",
+        "note": "",
+        "state": "waiting"
+      },
+      {
+        "name": "9 first halves",
+        "note": "",
+        "state": "waiting"
+      },
+      {
+        "name": "12 second halves, each then scored",
+        "note": "",
+        "state": "waiting"
+      },
+      {
+        "name": "Report",
+        "note": "",
+        "state": "waiting"
+      },
+      {
+        "name": "Automatic analysis",
+        "note": "",
+        "state": "waiting"
+      }
+    ],
+    "files": [
+      {
+        "path": "notes/training-order-redo-20261128.md",
+        "note": "what changes from experiment 59, the rule and the predictions"
+      },
+      {
+        "path": "notes/training-order-redo-20261128-predictions.json",
+        "note": "registered predictions"
+      },
+      {
+        "path": "simulation_code/queue_training_order_redo_20261128.sh",
+        "note": "the queue"
+      }
+    ]
+  },
+  "post": {
+    "title": "68. Does training order matter when every capture is stored the same way?",
+    "tldr": "Not run yet. It will tell us whether learning the approach first helps, hurts or makes no difference, which experiment 59 could not say because of a scaling bug.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "Experiment 59 said learning the approach first hurts. That zero was probably a bug, so the question is still open.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Experiment 59 trained each policy in two halves and changed only the order. The policy that learned the approach first scored nothing on soft servos. But a run that starts from another run's weights keeps that run's input scaling, and the approach-only data stops halfway through an episode. So that policy spent its second half with its episode clock stuck at the halfway mark. It also used the two mismatched captures of experiment 58 and two seeds."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* the scaling value for the clock input is 0.501 in those runs and 0.977 in every other run. What I didn't know is what the order does once the clock works."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Experiment",
+        "gist": "The same four orders on the matched captures, with one input scaling for every run, three seeds, and both replanning intervals.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Same idea as before: approach first, pick-up first, everything mixed, and approach first then pick-up only. Now every first half and every second half is given the same input scaling, computed from all the data, so nothing is clipped. The stiff demonstrations come from the new matched capture. It runs three seeds and scores at both replanning intervals. The full-length reference is experiment 67's test policy."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if approach-first now matches mixed, order does not matter and only the data does. If it is still far below, order really hurts and a curriculum is the wrong tool here."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Arms",
+                "approach first; pick-up first; mixed; approach then pick-up only"
+              ],
+              [
+                "Length",
+                "two halves, each a quarter of experiment 66's step count"
+              ],
+              [
+                "Seeds",
+                "202, 101, 303"
+              ],
+              [
+                "Scoring",
+                "100 unseen placements, stiff and soft scenes, replanning every 30 and 90"
+              ],
+              [
+                "Decision rule",
+                "order hurts if approach-first is 10 or more below mixed; helps if 10 or more above both others"
+              ],
+              [
+                "Reference",
+                "experiment 67's test policy, full length"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Predictions",
+        "gist": "I wrote 4 predictions down before the run. None is read yet.",
+        "story": [
+          {
+            "kind": "predictions",
+            "items": [
+              {
+                "text": "With the scaling fixed, approach-first is within 10 of mixed: no order effect.",
+                "result": "open"
+              },
+              {
+                "text": "Mixed and pick-up-first are within 10 of each other.",
+                "result": "open"
+              },
+              {
+                "text": "Approach first then pick-up only still forgets the soft-servo approach.",
+                "result": "open"
+              },
+              {
+                "text": "Mixed at half the training is within 10 of the full-length reference.",
+                "result": "open"
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "Every run shares one input scaling and the captures match. It is simulation only, at one training length.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "Every first half and second half uses the same input scaling, and the rehearsal checks it.",
+                "ok": true
+              },
+              {
+                "text": "Every capture is stored every 30 actions.",
+                "ok": true
+              },
+              {
+                "text": "Three seeds, both replanning intervals, the rule written first.",
+                "ok": true
+              },
+              {
+                "text": "Simulation only.",
+                "ok": false
+              },
+              {
+                "text": "One training length only, so an order effect that shows earlier or later in training would be missed.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "Queued on Nov 28. Nothing has finished yet.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "stage                                       result\nRehearsal                                   waiting\n9 first halves                              waiting\n12 second halves, each then scored          waiting\nReport                                      waiting\nAutomatic analysis                          waiting"
+          }
+        ],
+        "detail": [
+          {
+            "kind": "command",
+            "text": "bash simulation_code/queue_training_order_redo_20261128.sh --after <rehearsal job of experiment 67>"
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/training-order-redo-20261128.md",
+                "note": "what changes from experiment 59, the rule and the predictions"
+              },
+              {
+                "path": "notes/training-order-redo-20261128-predictions.json",
+                "note": "registered predictions"
+              },
+              {
+                "path": "simulation_code/queue_training_order_redo_20261128.sh",
+                "note": "the queue"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

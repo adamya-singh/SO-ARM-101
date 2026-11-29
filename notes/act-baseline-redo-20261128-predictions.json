@@ -1,0 +1,16 @@
+{
+  "registered": "2026-11-28, before any run of experiment 66 started",
+  "experiment": "66",
+  "predictions": [
+    {"id": "settings_stay", "text": "Today's settings (learning rate 1e-4, backbone 1e-5, KL weight 10) stay: no setting beats them by more than two standard errors of the difference in pooled successes."},
+    {"id": "high_lr_diverges", "text": "At least one setting with learning rate 3e-4 diverges on at least one of the three seeds."},
+    {"id": "length_stays", "text": "80,000 steps does not beat 40,000 steps by more than two standard errors for the chosen setting."},
+    {"id": "changes_do_not_help", "text": "Previous commands does not beat base by more than two standard errors on the randomized-physics cell, and joint offsets does not beat base by more than two standard errors on the real-like-with-offsets cell."},
+    {"id": "seed_spread", "text": "The three seeds of today's settings differ by at least 30 successes of 400 (four cells of 100) between the best and the worst seed."}
+  ],
+  "rules": {
+    "setting": "Rank non-diverged settings by pooled successes over four cells and three seeds; the top one replaces today's only if it wins by more than two standard errors of the difference (standard error from the per-seed totals).",
+    "length": "80,000 steps replaces 40,000 by the same rule.",
+    "diverged": "Any seed with a non-finite loss, or a final held-out start-90 loss more than ten times its minimum."
+  }
+}
