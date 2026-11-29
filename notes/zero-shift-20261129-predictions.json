@@ -1,0 +1,12 @@
+{
+  "registered": "2026-11-29, before any run of this experiment started",
+  "experiment": "70",
+  "read_on": "pickups of 30 per cell, replanning every 30 actions, soft-servo scene, each rollout paired with the same draw without an offset",
+  "decision_rule": {"hurts": "high-lift ACT 14 or fewer pickups at 3 degrees (20 without an offset) and no more at 5 degrees than at 3", "does_not_hurt": "high-lift ACT 17 or more at both 3 and 5 degrees", "otherwise": "the pooled eight policies of experiment 51 decide: hurts if 129 or fewer of 240 at 3 degrees (153 without an offset)"},
+  "predictions": [
+    {"id": "hurts_at_3", "text": "With the true start pose shifted by up to 3 degrees, the high-lift ACT picks the cube up 14 times or fewer in 30 (20 without an offset)."},
+    {"id": "dose_response", "text": "Pickups of the high-lift ACT do not rise with the size of the shift: 1.5 degrees at least as many as 3, and 3 at least as many as 5."},
+    {"id": "small_shift_tolerated", "text": "At 1.5 degrees the high-lift ACT is within 3 pickups of its 20 without an offset."},
+    {"id": "readings_training_does_not_help", "text": "At 3 degrees, the two policies trained with readings-only offsets (off) are not 5 or more pickups of 60 above the two baselines (base): experiment 51's randomization does not teach this."}
+  ]
+}

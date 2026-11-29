@@ -292,3 +292,46 @@ def test_release_rows_move_only_the_schedule_after_the_lift():
     assert old[:-6] == new[:-6] and old[-1] == new[-1] == 450
     assert old[-3] - old[-4] == 18 and new[-3] - new[-4] == 30                   # the release
     assert old[-4] - old[-5] == new[-4] - new[-5] and old[-5] - old[-6] == new[-5] - new[-6]   # set-down and traverse
+
+
+# ---- joint-zero offsets on the true start pose (2026-11-29) ----------------------------------------------------------
+
+def test_zero_shift_regimes_keep_older_identities_and_scale_one_draw():
+    assert "joint_offset_pose" not in physics_regime("real_like_offset_v1").identity()
+    assert "joint_offset_pose" not in resolve_physics(physics_regime("real_like_offset_v1"), 7).as_record()
+    small, mid, large = (physics_regime(f"real_like_zero_shift_{t}_v1") for t in ("1p5deg", "3deg", "5deg"))
+    assert mid.identity()["joint_offset_pose"] is True
+    for seed in physics_seeds(5, 20):
+        a, b, c = (np.asarray(resolve_physics(r, seed).joint_offset_act) for r in (small, mid, large))
+        assert np.allclose(a * 2.0, b) and np.allclose(b * 5.0 / 3.0, c)            # same direction, scaled
+        assert np.allclose(b, resolve_physics(physics_regime("real_like_offset_v1"), seed).joint_offset_act)
+    with pytest.raises(ValueError):
+        PhysicsRegime(name="bad", joint_offset_pose=True)
+
+
+def test_zero_shift_starts_where_the_readings_equal_the_reset_pose():
+    """Experiment 51's regime: true pose = reset pose, readings off. The zero-shift regime: readings = reset pose, true
+    pose off by the offset, and a command to hold the read pose holds the shifted true pose."""
+    pytest.importorskip("mujoco")
+    from so_arm101_v2.simulation.adapter import MujocoTaskAdapter
+    readings, pose = MujocoTaskAdapter(SERVO_SCENE), MujocoTaskAdapter(SERVO_SCENE)
+    try:
+        scenario = _scenario(seed=21, regime="real_like_offset_v1")
+        nominal = readings.joint_map.mujoco_to_act(np.asarray(scenario.robot_qpos_mujoco, dtype=np.float32))
+        readings.reset(scenario)
+        pose.reset(_scenario(seed=21, regime="real_like_zero_shift_3deg_v1"))
+        offset = pose.joint_offset_act()
+        assert np.allclose(offset, readings.joint_offset_act()) and np.any(offset[:5] != 0.0)
+        assert np.allclose(readings.current_act(), nominal, atol=0.02)               # 51: the arm is at the reset pose
+        assert np.allclose(pose.current_act(), nominal - offset, atol=2e-3)          # here: the arm is off by the offset
+        assert np.allclose(pose.observed_act(), nominal, atol=0.02)                  # and reads the reset pose
+        camera = lambda a: a.data.cam_xpos[a.model.camera("wrist_camera").id].copy()
+        assert np.linalg.norm(camera(pose) - camera(readings)) > 1e-3                # the camera moved with it
+        command = pose.apply_policy_command(nominal)
+        assert np.allclose(command.executed_act, nominal, atol=1e-5)                 # records stay in the read frame
+        for _ in range(30):
+            pose.advance_control_period()
+            pose.apply_policy_command(nominal)
+        assert np.allclose(pose.current_act(), nominal - offset, atol=0.12)          # held (soft servo sag allowed)
+    finally:
+        readings.close(); pose.close()

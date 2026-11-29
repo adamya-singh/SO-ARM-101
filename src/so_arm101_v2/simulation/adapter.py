@@ -304,6 +304,8 @@ class MujocoTaskAdapter:
             # After the settle check (as tools/fit_servo_model.py does): a soft draw starts sagging from step 0, as
             # the real arm does when torque comes on, instead of failing the reset tolerance.
             self._apply_physics(scenario)
+            if self.physics_params.joint_offset_pose:
+                self._shift_start_pose()
         self.initial_cube_height = float(self.data.body("red_block").xpos[2])
         self.control_origin_time = float(self.data.time)
         self.control_actions = 0
@@ -312,6 +314,20 @@ class MujocoTaskAdapter:
         # preceding pre-action state, including during oracle-controlled prefixes.
         self._previous_privileged_snapshot = self.privileged_state()
         self._previous_contact_snapshot = self.privileged_contact_state()
+
+    def _shift_start_pose(self) -> None:
+        """Put the arm where its READINGS equal the reset pose (true pose = reset pose minus the joint offset).
+
+        The physical runner starts an episode by driving the readings to the recorded start pose; with wrong joint
+        zeros the true pose, camera included, is then off by the offset. The cube has already settled and stays put.
+        """
+        mujoco = _mujoco()
+        true_act = self.current_act() - self.physics_params.offset_act()
+        for address, actuator, value in zip(self._joint_qpos, self._actuator_ids, self.joint_map.act_to_mujoco(true_act), strict=True):
+            self.data.qpos[address] = float(value)
+            self.data.ctrl[actuator] = float(value)
+        self.data.qvel[:] = 0.0
+        mujoco.mj_forward(self.model, self.data)
 
     def _restore_physics(self) -> None:
         self._ctrl_queue = []
@@ -496,7 +512,12 @@ class MujocoTaskAdapter:
         current = self.current_act()
         offset = self.joint_offset_act()
         shifted = bool(offset.any())
-        if shifted:     # reported frame -> true frame; the gate and the actuators work in the true frame
+        # joint_offset_pose: the gate works on the readings, as the physical runner's does (it has nothing else), and
+        # only the actuators get the true frame. Otherwise (experiment 51) the gate works in the true frame.
+        gate_on_readings = shifted and self.physics_params.joint_offset_pose
+        if gate_on_readings:
+            current = (current + offset).astype(np.float32)
+        elif shifted:   # reported frame -> true frame; the gate and the actuators work in the true frame
             requested_act = np.asarray(requested_act, dtype=np.float32) - offset
         # The gate (nonfinite -> current; bench: any mask -> hold) is shared with
         # the physical runner so both lanes execute the identical rule.
@@ -507,7 +528,7 @@ class MujocoTaskAdapter:
             hold_on_any_mask=self.bench is not None,
         )
         evaluation = decision.evaluation
-        qpos = self.joint_map.act_to_mujoco(decision.executed_act)
+        qpos = self.joint_map.act_to_mujoco(decision.executed_act - offset if gate_on_readings else decision.executed_act)
         if self.command_response is not None:
             previous = np.asarray([self.data.ctrl[actuator] for actuator in self._actuator_ids], dtype=np.float64)
             qpos = previous + np.asarray(self.command_response, dtype=np.float64) * (np.asarray(qpos, dtype=np.float64) - previous)
@@ -518,8 +539,8 @@ class MujocoTaskAdapter:
             for actuator, value in zip(self._actuator_ids, qpos, strict=True):
                 self.data.ctrl[actuator] = float(value)
         return CommandApplication(
-            requested_act=(decision.requested_act + offset).astype(np.float32) if shifted else decision.requested_act,
-            executed_act=(decision.executed_act + offset).astype(np.float32) if shifted else decision.executed_act,
+            requested_act=(decision.requested_act + offset).astype(np.float32) if shifted and not gate_on_readings else decision.requested_act,
+            executed_act=(decision.executed_act + offset).astype(np.float32) if shifted and not gate_on_readings else decision.executed_act,
             command_bound_violation=decision.command_bound_violation,
             delta_limiter_activated=decision.delta_limiter_activated,
             nonfinite_command=decision.nonfinite,

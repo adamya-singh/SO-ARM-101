@@ -65,6 +65,12 @@ class PhysicsRegime:
     # sends), the teacher and the physics stay in the true frame, exactly like an encoder whose zero is off: the joint
     # readings stop saying where the jaws are and only the image does. 0 = off (identity and draw streams unchanged).
     joint_offset_deg: float = 0.0
+    # Where the offset shows (2026-11-29). False (experiment 51): the arm starts in the true reset pose and its readings
+    # are off by the offset. A policy that moves relative to what it reads then follows the same true path, so this
+    # tests biased readings only. True: the arm starts where its READINGS equal the reset pose, as the physical runner
+    # does when it drives the readings to the recorded start pose; the true pose (camera included) is then off by the
+    # offset for the whole episode, and the command gate works on the readings, as the runner's does.
+    joint_offset_pose: bool = False
 
     def __post_init__(self) -> None:
         if not self.name or self.version != 1:
@@ -85,6 +91,10 @@ class PhysicsRegime:
         if not np.isfinite(offset) or not 0.0 <= offset <= 15.0:
             raise ValueError("joint_offset_deg must lie in [0, 15]")
         object.__setattr__(self, "joint_offset_deg", offset)
+        if not isinstance(self.joint_offset_pose, bool):
+            raise ValueError("joint_offset_pose must be a bool")
+        if self.joint_offset_pose and offset == 0.0:
+            raise ValueError("joint_offset_pose needs a joint_offset_deg above 0")
 
     @classmethod
     def from_mapping(cls, raw: Mapping[str, Any]) -> "PhysicsRegime":
@@ -96,6 +106,8 @@ class PhysicsRegime:
         record = asdict(self)
         if record["joint_offset_deg"] == 0.0:
             record.pop("joint_offset_deg")     # regimes without offsets keep the identity they always had
+        if not record["joint_offset_pose"]:
+            record.pop("joint_offset_pose")    # and so do the offset regimes of experiment 51
         return record
 
 
@@ -115,11 +127,14 @@ class PhysicsParams:
     pause_ms: tuple[float, float]
     sensor_noise_units: float
     joint_offset_act: tuple[float, ...] = (0.0,) * 6    # reported joint frame minus true frame, act units (gripper 0)
+    joint_offset_pose: bool = False                     # the true start pose is shifted so the readings equal the reset pose
 
     def as_record(self) -> dict[str, Any]:
         record = asdict(self)
         if not any(self.joint_offset_act):
             record.pop("joint_offset_act")
+        if not self.joint_offset_pose:
+            record.pop("joint_offset_pose")
         return record
 
     @property
@@ -178,6 +193,7 @@ def resolve_physics(regime: PhysicsRegime, seed: int) -> PhysicsParams:
         friction_scale=tuple(float(v) for v in friction), arm_mass_scale=mass, latency_s=latency,
         cube_mass_kg=cube_mass, cube_friction=cube_friction, pause_ms=regime.pause_ms,
         sensor_noise_units=regime.sensor_noise_units, joint_offset_act=offset,
+        joint_offset_pose=regime.joint_offset_pose,
     )
 
 
@@ -220,6 +236,14 @@ REGIMES: dict[str, PhysicsRegime] = {
         name="real_like_offset_v1", kp_scale=(1.0, 1.0), kv_scale=(1.0, 1.0), friction_scale=(1.0, 1.0),
         arm_mass_scale=(1.0, 1.0), latency_ms=(50.0, 50.0), pause_ms=(0.0, 0.0), sensor_noise_units=0.3,
         cube_mass_kg=(0.008, 0.008), cube_friction=(1.0, 1.0), joint_offset_deg=3.0),
+    # real_like_v1 on an arm whose joint zeros are wrong and whose runner drives the READINGS to the start pose
+    # (joint_offset_pose): the true pose is off by the offset all episode. Three sizes for a dose-response; the same
+    # seed draws the same direction in each, scaled.
+    **{f"real_like_zero_shift_{tag}_v1": PhysicsRegime(
+        name=f"real_like_zero_shift_{tag}_v1", kp_scale=(1.0, 1.0), kv_scale=(1.0, 1.0), friction_scale=(1.0, 1.0),
+        arm_mass_scale=(1.0, 1.0), latency_ms=(50.0, 50.0), pause_ms=(0.0, 0.0), sensor_noise_units=0.3,
+        cube_mass_kg=(0.008, 0.008), cube_friction=(1.0, 1.0), joint_offset_deg=deg, joint_offset_pose=True)
+       for tag, deg in (("1p5deg", 1.5), ("3deg", 3.0), ("5deg", 5.0))},
 }
 
 
