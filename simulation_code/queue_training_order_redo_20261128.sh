@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Is it more efficient to train the low skill first? The redo (2026-11-28, experiment 68, notes/training-order-redo-20261128.md)
+# Is it more efficient to train the low skill first? The redo (2026-11-28, experiment 62, notes/training-order-redo-20261128.md)
 # Experiment 59 with three things put right:
-#   - the stiff whole demonstrations (B) come from cap2400_s30 (experiment 67's capture, a frame every 30 actions like
+#   - the stiff whole demonstrations (B) come from cap2400_s30 (experiment 61's capture, a frame every 30 actions like
 #     the A data), not from cap2400 (a frame every 18);
-#   - every run uses ONE set of normalisation statistics, experiment 67's (its stats/stats.json: all of its data as
+#   - every run uses ONE set of normalisation statistics, experiment 61's (its stats/stats.json: all of its data as
 #     whole demonstrations, which contains the A + B data here), given to every first half and every second half
 #     (vla_finetune.py --stats-from), so this experiment and its reference share their input scaling. In experiment
 #     59 a second half kept its first half's statistics, and a first half on approach-only data had fitted the
@@ -16,7 +16,7 @@
 #   high_first     B        then A + B
 #   mixed          A + B    then A + B
 #   low_then_high  A        then B         (extra, not in the decision: is A forgotten without replay?)
-#   reference: experiment 67's test arm (A + B, the gate's full step count in one run), read from its folder by the report
+#   reference: experiment 61's test arm (A + B, the gate's full step count in one run), read from its folder by the report
 # Steps: experiment 59 trained two halves of 10,000 against a 40,000-step reference, so each half was a quarter of the
 # reference. The ratio is kept: each half = the gate's step count / 4 (whole steps). Learning rates and KL weight are the
 # gate's too; a training job asks `tools/act_baseline_settings.py --flags` when it RUNS and fails if there is no gate.
@@ -25,7 +25,7 @@
 #   simulation_code/queue_training_order_redo_20261128.sh [--dry-run] [--after <tsp id>]
 #   simulation_code/queue_training_order_redo_20261128.sh --stage <rehearsal|train NAME|cells NAME|report>
 # --dry-run prints every tsp command in order and queues nothing. --after makes the first job wait for (-D) that job;
-# give it experiment 67's statistics or report job, because cap2400_s30 and 67's stats/stats.json have to exist before
+# give it experiment 61's statistics or report job, because cap2400_s30 and 61's stats/stats.json have to exist before
 # the rehearsal runs. Without them and without --after the script refuses to queue.
 # The last line printed is REPORT_JOB=<id>.
 set -uo pipefail
@@ -35,12 +35,12 @@ ENVV="env PYTHONNOUSERSITE=1 PYTHONUNBUFFERED=1 MUJOCO_GL=egl PYTHONPATH=$ROOT/s
 E=$ROOT/artifacts/so_arm101_v2/bench_pick_replace_v1/experiments
 T=$E/training_order_redo_20261128
 PT=$E/feature_probes_20261118                 # the 100-placement suite, the plans and the teacher cells
-REF=$E/inherited_generalization_redo_20261128 # experiment 67: its test arm is the reference, and it holds cap2400_s30
+REF=$E/inherited_generalization_redo_20261128 # experiment 61: its test arm is the reference, and it holds cap2400_s30
 LOG=$ROOT/artifacts/so_arm101_v2/bench_pick_replace_v1/QUEUE_LOG.txt
 SELF=$ROOT/simulation_code/queue_training_order_redo_20261128.sh
 NOTE=notes/training-order-redo-20261128.md
 PREDICTIONS=notes/training-order-redo-20261128-predictions.json
-EXPERIMENT=68
+EXPERIMENT=62
 SETTINGS_TOOL=$ROOT/tools/act_baseline_settings.py
 TOOL="$ENVV $PY -u $ROOT/tools/feature_probes.py"
 TRAIN="$ENVV $PY -u $ROOT/tools/vla_finetune.py --model act"
@@ -51,7 +51,7 @@ scene() { echo "$ROOT/simulation_code/model/bench_pick_replace_v1_$1/scene_bench
 S30=$REF/cap2400_s30                            # B: stiff (nominal SO-101) servos, 2,400 placements, whole, a frame every 30
 VCAP=$E/physics_v2_20261108/capture7200         # A: physics v2, servo strength drawn per episode; the first 4,800, cut off
 CUT=250                                         # probes.CLOSURE_STEP: the row just before the jaws close on the cube
-STATS=$REF/stats/stats.json                     # the one set of normalisation statistics: experiment 67's (its igr-stats job)
+STATS=$REF/stats/stats.json                     # the one set of normalisation statistics: experiment 61's (its igr-stats job)
 SEEDS="202 101 303"
 MARK=$T/rehearsal_passed                        # written by a rehearsal that passed; the report and the analysis need it
 A_DATA="--scene $(scene so101_servo) --data-dirs $VCAP --episode-limits 4800 --cut-actions $CUT"
@@ -60,7 +60,7 @@ AB_DATA="--scene $(scene so101) --data-dirs $S30 $VCAP --episode-limits 0 4800 -
 
 settings() {   # the gate's flags, read when the job runs: "--lr <v> --backbone-lr <v> --kl-weight <v> --steps <n>"
   local out
-  out=$($ENVV $PY "$SETTINGS_TOOL" --flags ${1:+--gate "$1"}) || { echo "FAILED: tools/act_baseline_settings.py --flags exited non-zero: experiment 66's gate has not written its settings. Nothing was trained." >&2; return 1; }
+  out=$($ENVV $PY "$SETTINGS_TOOL" --flags ${1:+--gate "$1"}) || { echo "FAILED: tools/act_baseline_settings.py --flags exited non-zero: experiment 60's gate has not written its settings. Nothing was trained." >&2; return 1; }
   [[ "$out" =~ ^--lr\ [^\ ]+\ --backbone-lr\ [^\ ]+\ --kl-weight\ [^\ ]+\ --steps\ [0-9]+$ ]] || { echo "FAILED: tools/act_baseline_settings.py --flags printed something else than '--lr <v> --backbone-lr <v> --kl-weight <v> --steps <n>': $out" >&2; return 1; }
   echo "$out"
 }
@@ -93,10 +93,10 @@ stage() {
     rehearsal)   # the shared statistics, a first half on A only and one on A + B, a second half started from the first,
                  # the cells and the report, on a few steps and 3 placements
       R=$T/rehearsal; rm -rf "$R" "$MARK"
-      [ -f "$STATS" ] || { echo "FAILED: no shared statistics $STATS (experiment 67's statistics job)" >&2; exit 1; }
-      # Run before experiment 66 has finished (the rehearsals are moved to the front of the queue so a broken script is
+      [ -f "$STATS" ] || { echo "FAILED: no shared statistics $STATS (experiment 61's statistics job)" >&2; exit 1; }
+      # Run before experiment 60 has finished (the rehearsals are moved to the front of the queue so a broken script is
       # found now and not days later), the real gate does not exist yet: the rehearsal then takes the settings that
-      # experiment 66's own rehearsal wrote. Only the rehearsal may do this; a training job reads the real gate or fails.
+      # experiment 60's own rehearsal wrote. Only the rehearsal may do this; a training job reads the real gate or fails.
       RGATE=$E/act_baseline_redo_20261128/gate.json
       [ -f "$RGATE" ] || RGATE=$E/act_baseline_redo_20261128/rehearsal/gate.json
       echo "rehearsal settings from $RGATE"
@@ -168,9 +168,9 @@ for f in "$ROOT/$NOTE" "$ROOT/$PREDICTIONS" "$SETTINGS_TOOL"; do   # written by 
   [ -f "$f" ] && continue
   if [ $DRY = 1 ]; then echo "(dry run) NOT THERE YET, needed before queueing: $f" >&2; else echo "missing $f" >&2; exit 1; fi
 done
-for f in "$S30/train_manifest.path" "$STATS"; do   # experiment 67's capture and statistics jobs make them
+for f in "$S30/train_manifest.path" "$STATS"; do   # experiment 61's capture and statistics jobs make them
   [ -f "$f" ] && continue
-  if [ -z "$AFTER" ] && [ $DRY = 0 ]; then echo "no $f yet: queue experiment 67 first and pass --after <its statistics or report job>" >&2; exit 1; fi
+  if [ -z "$AFTER" ] && [ $DRY = 0 ]; then echo "no $f yet: queue experiment 61 first and pass --after <its statistics or report job>" >&2; exit 1; fi
   echo "note: $f is not there yet; the rehearsal needs it when it runs" >&2
 done
 q() {   # q <label> [-D id] command...

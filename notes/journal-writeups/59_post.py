@@ -298,10 +298,10 @@ post = {
                         "two training stages, check that everything the first stage froze, like the input scaling here, still fits the second stage's data.")],
          "detail": []},
         {"name": "What next",
-         "gist": "Redo it on matched captures at three seeds (experiment 68), rerun the approach-first second half with the clock fixed, and look for an order effect "
+         "gist": "Redo it on matched captures at three seeds (experiment 62), rerun the approach-first second half with the clock fixed, and look for an order effect "
                  "earlier in training.",
          "story": [{"kind": "next", "items": [
-             {"title": "With matched captures and three seeds, is it more efficient to train the low skill first? (experiment 68)",
+             {"title": "With matched captures and three seeds, is it more efficient to train the low skill first? (experiment 62)",
               "why": "Queued as experiment 68. Both data sets stored at the same spacing and three seeds per order, so the mismatch shared with experiment 58 is out. The "
                      "trainer still keeps the first half's input scaling, so unless that is changed first the redo repeats the stopped clock and the same zero."},
              {"title": "Does the approach-first policy finish the pick-up once its clock covers the whole episode?",

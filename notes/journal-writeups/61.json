@@ -30,7 +30,7 @@
   "run": {
     "state": "Running: queued",
     "line": "Queued Nov 28 · 6 stages · nothing finished yet",
-    "command": "bash simulation_code/queue_inherited_generalization_redo_20261128.sh --after <gate job of experiment 66>",
+    "command": "bash simulation_code/queue_inherited_generalization_redo_20261128.sh --after <gate job of experiment 60>",
     "stages": [
       {
         "name": "New stiff capture, 2,400 placements",
@@ -144,7 +144,7 @@
               ],
               [
                 "Settings",
-                "from experiment 66's gate"
+                "from experiment 60's gate"
               ]
             ]
           }
@@ -234,7 +234,7 @@
         "detail": [
           {
             "kind": "command",
-            "text": "bash simulation_code/queue_inherited_generalization_redo_20261128.sh --after <gate job of experiment 66>"
+            "text": "bash simulation_code/queue_inherited_generalization_redo_20261128.sh --after <gate job of experiment 60>"
           },
           {
             "kind": "files",

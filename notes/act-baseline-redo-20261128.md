@@ -1,6 +1,6 @@
 # The tuned ACT baseline, done properly (2026-11-28)
 
-Experiment 66, a full redo of experiment 51. Queue: `simulation_code/queue_act_baseline_redo_20261128.sh`. Results
+Experiment 60, a full redo of experiment 51. Queue: `simulation_code/queue_act_baseline_redo_20261128.sh`. Results
 folder: `artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/act_baseline_redo_20261128` (`selection.json`,
 `matrix.json`, `gate.json`). Everything above "Results" was written before any run started.
 
@@ -56,7 +56,7 @@ compared with a run from before that change.
 ## The gate
 
 After the report, `tools/act_baseline_gate.py` writes `gate.json`: the chosen settings and length, whether they differ
-from today's, the numbers behind it, and which finished experiments it recommends redoing. Experiments 67 and 68 (the
+from today's, the numbers behind it, and which finished experiments it recommends redoing. Experiments 61 and 62 (the
 redos of 58 and 59) read their settings from this file when their jobs start, so they cannot end up on stale
 settings. If the settings change, the gate recommends redoing experiment 53; that decision is the user's. Experiment
 56's ACT rows are replaced by this experiment's base runs either way.
@@ -65,7 +65,7 @@ settings. If the settings change, the gate recommends redoing experiment 53; tha
 
 63 trainings (54 + 3 at double length + 9 for the 2x2, the base arm reused) and 264 evaluation cells of 100
 placements, on the one RTX 3090, one job at a time. The measured time is in the Results section once the rehearsal
-has run. It blocks the planned experiments 60 to 65 and everything else on that GPU until it finishes. Nothing was
+has run. It blocks the planned experiments 63 to 68 and everything else on that GPU until it finishes. Nothing was
 cut to make it fit.
 
 ## Predictions (registered in `act-baseline-redo-20261128-predictions.json`)

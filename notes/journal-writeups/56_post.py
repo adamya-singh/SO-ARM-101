@@ -213,9 +213,9 @@ post = {
          "story": [text("The bad pi0.5 number was measuring my schedule, not the model. Before you call a model worse, give it the same recipe and the same full training as the baseline. And count your independent tries: \"30 rollouts\" here is really ten placements, because the three tries almost always agree.")],
          "detail": []},
         {"name": "What next",
-         "gist": "The proper redo is folded into experiment 62's sweep. Beyond that: RL on the full pi0.5, both winners under soft servos, and the limit hold that kills placements 0 and 2.",
+         "gist": "The proper redo is folded into experiment 65's sweep. Beyond that: RL on the full pi0.5, both winners under soft servos, and the limit hold that kills placements 0 and 2.",
          "story": [
-             text("I decided on Nov 28 not to rerun this experiment by itself. Its redo, pi0.5 trained until the curve stops falling, swept, on several seeds, is part of experiment 62's sweep, against the ACT baseline that experiment 66 is rebuilding. So read the scores here as a floor for pi0.5, not a verdict."),
+             text("I decided on Nov 28 not to rerun this experiment by itself. Its redo, pi0.5 trained until the curve stops falling, swept, on several seeds, is part of experiment 65's sweep, against the ACT baseline that experiment 60 is rebuilding. So read the scores here as a floor for pi0.5, not a verdict."),
              {"kind": "next", "items": [
              {"title": "Run RL on the full-length pi0.5",
               "why": "It cleared the rollout bar, and on placement 9 it misses the target square by under 3 mm. Same setup as SmolVLA's RL: 20,000 episodes with randomized physics."},

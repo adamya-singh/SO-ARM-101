@@ -7,10 +7,10 @@ stiff servos = B), 20,000 steps in two halves; the arms differ in what the first
 
   tools/training_order_report.py [--root DIR] [--reference-root DIR] [--probe-root DIR] [--out FILE]
 
-``--layout redo`` reads the redo (experiment 68, 2026-11-28, notes/training-order-redo-20261128.md): the stiff whole
+``--layout redo`` reads the redo (experiment 62, 2026-11-28, notes/training-order-redo-20261128.md): the stiff whole
 demonstrations come from a capture stored every 30 actions like the rest, three seeds, replanning every 30 and every 90,
 pickups at a 15 mm lift bar next to the contract's 20 mm (inherited_generalization_report.lift_holds), and the reference
-is experiment 67's test arm. The decision rule is the same, at replanning every 30. Without the flag the output for
+is experiment 61's test arm. The decision rule is the same, at replanning every 30. Without the flag the output for
 experiment 59 is unchanged.
 """
 from __future__ import annotations
@@ -37,7 +37,7 @@ ARMS = (   # label, first half, second half, in the decision
     ("reference", "A + B, 40,000 steps in one run (experiment 58, test)", "", False),
 )
 CELL = {"reference": "test"}   # the reference cells are experiment 58's test_s<seed>_exec30
-REDO_REFERENCE = "A + B, the full step count in one run (experiment 67, test)"
+REDO_REFERENCE = "A + B, the full step count in one run (experiment 61, test)"
 
 
 def redo(args) -> int:
@@ -119,9 +119,9 @@ def redo(args) -> int:
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--layout", choices=("original", "redo"), default="original",
-                   help="original: experiment 59 (two seeds, replanning every 30, reference from experiment 58). redo: experiment 68")
+                   help="original: experiment 59 (two seeds, replanning every 30, reference from experiment 58). redo: experiment 62")
     p.add_argument("--root", type=Path, default=None, help="default: the experiment folder of the layout")
-    p.add_argument("--reference-root", type=Path, default=None, help="default: experiment 58's folder, or experiment 67's with --layout redo")
+    p.add_argument("--reference-root", type=Path, default=None, help="default: experiment 58's folder, or experiment 61's with --layout redo")
     p.add_argument("--probe-root", type=Path, default=EXPERIMENTS / "feature_probes_20261118")
     p.add_argument("--out", type=Path, default=None)
     args = p.parse_args(argv)

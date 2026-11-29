@@ -26,7 +26,7 @@
   "run": {
     "state": "Running: queued",
     "line": "Queued Nov 28 · 5 stages · nothing finished yet",
-    "command": "bash simulation_code/queue_training_order_redo_20261128.sh --after <rehearsal job of experiment 67>",
+    "command": "bash simulation_code/queue_training_order_redo_20261128.sh --after <rehearsal job of experiment 61>",
     "stages": [
       {
         "name": "Rehearsal",
@@ -94,7 +94,7 @@
         "story": [
           {
             "kind": "text",
-            "text": "Same idea as before: approach first, pick-up first, everything mixed, and approach first then pick-up only. Now every first half and every second half is given the same input scaling, computed from all the data, so nothing is clipped. The stiff demonstrations come from the new matched capture. It runs three seeds and scores at both replanning intervals. The full-length reference is experiment 67's test policy."
+            "text": "Same idea as before: approach first, pick-up first, everything mixed, and approach first then pick-up only. Now every first half and every second half is given the same input scaling, computed from all the data, so nothing is clipped. The stiff demonstrations come from the new matched capture. It runs three seeds and scores at both replanning intervals. The full-length reference is experiment 61's test policy."
           },
           {
             "kind": "text",
@@ -115,7 +115,7 @@
               ],
               [
                 "Length",
-                "two halves, each a quarter of experiment 66's step count"
+                "two halves, each a quarter of experiment 60's step count"
               ],
               [
                 "Seeds",
@@ -131,7 +131,7 @@
               ],
               [
                 "Reference",
-                "experiment 67's test policy, full length"
+                "experiment 61's test policy, full length"
               ]
             ]
           }
@@ -209,7 +209,7 @@
         "detail": [
           {
             "kind": "command",
-            "text": "bash simulation_code/queue_training_order_redo_20261128.sh --after <rehearsal job of experiment 67>"
+            "text": "bash simulation_code/queue_training_order_redo_20261128.sh --after <rehearsal job of experiment 61>"
           },
           {
             "kind": "files",

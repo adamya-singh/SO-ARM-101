@@ -1666,11 +1666,11 @@
       },
       {
         "name": "What next",
-        "gist": "The proper redo is folded into experiment 62's sweep. Beyond that: RL on the full pi0.5, both winners under soft servos, and the limit hold that kills placements 0 and 2.",
+        "gist": "The proper redo is folded into experiment 65's sweep. Beyond that: RL on the full pi0.5, both winners under soft servos, and the limit hold that kills placements 0 and 2.",
         "story": [
           {
             "kind": "text",
-            "text": "I decided on Nov 28 not to rerun this experiment by itself. Its redo, pi0.5 trained until the curve stops falling, swept, on several seeds, is part of experiment 62's sweep, against the ACT baseline that experiment 66 is rebuilding. So read the scores here as a floor for pi0.5, not a verdict."
+            "text": "I decided on Nov 28 not to rerun this experiment by itself. Its redo, pi0.5 trained until the curve stops falling, swept, on several seeds, is part of experiment 65's sweep, against the ACT baseline that experiment 60 is rebuilding. So read the scores here as a floor for pi0.5, not a verdict."
           },
           {
             "kind": "next",

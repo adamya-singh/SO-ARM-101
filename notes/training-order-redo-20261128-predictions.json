@@ -1,5 +1,5 @@
 {
-  "registered": "2026-11-28, before any run of experiment 68 started",
+  "registered": "2026-11-28, before any run of experiment 62 started",
   "experiment": "68",
   "read_on": "soft scene (so101_servo), replanning every 30 actions, mean of three seeds, of 100 placements, margin 10",
   "decision_rule": {"order_helps": "low_first at least 10 above mixed and at least 10 above high_first", "order_hurts": "low_first at least 10 below mixed", "no_effect": "anything else", "fallback": "if all three arms score under 20 on the soft scene, read the rule on the stiff scene"},

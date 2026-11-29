@@ -1,5 +1,5 @@
 {
-  "registered": "2026-11-28, before any run of experiment 66 started",
+  "registered": "2026-11-28, before any run of experiment 60 started",
   "experiment": "66",
   "predictions": [
     {"id": "settings_stay", "text": "Today's settings (learning rate 1e-4, backbone 1e-5, KL weight 10) stay: no setting beats them by more than two standard errors of the difference in pooled successes."},

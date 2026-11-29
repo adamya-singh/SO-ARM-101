@@ -1,5 +1,5 @@
 {
-  "registered": "2026-11-28, before any run of experiment 67 started",
+  "registered": "2026-11-28, before any run of experiment 61 started",
   "experiment": "67",
   "read_on": "soft scene (so101_servo), replanning every 30 actions, mean of three seeds, of 100 placements",
   "decision_rule": {"supported": "test successes at least 38 and control successes under 20, at the 20 mm bar", "refuted": "test successes under 20", "in_between": "anything else"},

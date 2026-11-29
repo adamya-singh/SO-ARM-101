@@ -1,4 +1,4 @@
-"""Experiment 66's selection, report, gate and settings tools on small synthetic results folders (2026-11-28). CPU only."""
+"""Experiment 60's selection, report, gate and settings tools on small synthetic results folders (2026-11-28). CPU only."""
 from __future__ import annotations
 
 import json

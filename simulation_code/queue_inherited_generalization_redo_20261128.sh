@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Is generalization inherited? The redo (2026-11-28, experiment 67, notes/inherited-generalization-redo-20261128.md)
+# Is generalization inherited? The redo (2026-11-28, experiment 61, notes/inherited-generalization-redo-20261128.md)
 # Experiment 58 trained on captures stored at different frame spacings (cap2400 a frame every 18 actions, cap4800 and
 # capture7200 every 30). Replanning every 30 then asked the policies about actions one capture never showed, which moved
 # the lift by a few millimetres on a result decided by a few millimetres. Here every capture has a frame every 30
@@ -15,12 +15,12 @@
 #     floor_matched    2,400 whole, stiff (cap2400_s30)
 #     ceiling_matched  the first 2,400 whole demonstrations of capture7200
 #   21 trainers; nothing is reused from experiment 58 or from older policies.
-# One set of normalisation statistics for every run (and for experiment 68, whose reference is this test arm): computed
+# One set of normalisation statistics for every run (and for experiment 62, whose reference is this test arm): computed
 # once, on the CPU, from all the data the experiment uses as whole demonstrations (cap2400_s30 + cap4800 + capture7200,
 # no cut, no limit, seed 202) into stats/stats.json and given to every trainer (vla_finetune.py --stats-from). A state
 # input beyond its statistics is clipped, so with statistics of its own a stiff-only arm would clip soft-scene joint
 # readings that the test arm does not: a difference in input scaling, not in what was learned.
-# Learning rates, KL weight and steps are experiment 66's: each training job asks `tools/act_baseline_settings.py --flags`
+# Learning rates, KL weight and steps are experiment 60's: each training job asks `tools/act_baseline_settings.py --flags`
 # when it RUNS (not when it is queued) and fails if the gate has not written its settings. The flags come after the
 # baseline arguments, so the gate's --steps replaces theirs.
 # Evaluation as experiment 58: the 100 probe placements, scenes so101 and so101_servo, replanning every 30 and every 90.
@@ -41,7 +41,7 @@ LOG=$ROOT/artifacts/so_arm101_v2/bench_pick_replace_v1/QUEUE_LOG.txt
 SELF=$ROOT/simulation_code/queue_inherited_generalization_redo_20261128.sh
 NOTE=notes/inherited-generalization-redo-20261128.md
 PREDICTIONS=notes/inherited-generalization-redo-20261128-predictions.json
-EXPERIMENT=67
+EXPERIMENT=61
 SETTINGS_TOOL=$ROOT/tools/act_baseline_settings.py
 TOOL="$ENVV $PY -u $ROOT/tools/feature_probes.py"
 TRAIN="$ENVV $PY -u $ROOT/tools/vla_finetune.py --model act"
@@ -55,7 +55,7 @@ N48=$B/cap4800                                  # stiff servos, 4,800 other plac
 VCAP=$E/physics_v2_20261108/capture7200         # physics v2: servo strength drawn per episode, soft to stiff; a frame every 30
 CAPTURE_SEED=18
 CUT=250                                         # probes.CLOSURE_STEP: the row just before the jaws close on the cube
-STATS=$T/stats/stats.json                       # the one set of normalisation statistics (also experiment 68's)
+STATS=$T/stats/stats.json                       # the one set of normalisation statistics (also experiment 62's)
 STATS_SEED=202                                  # the statistics are read from 40,000 sampled rows; this seeds the draw
 SEEDS="202 101 303"
 MARK=$T/rehearsal_passed                        # written by a rehearsal that passed; the report and the analysis need it
@@ -63,7 +63,7 @@ ARMS="test control floor_matched ceiling_matched test_all floor ceiling"
 
 settings() {   # the gate's flags, read when the job runs: "--lr <v> --backbone-lr <v> --kl-weight <v> --steps <n>"
   local out
-  out=$($ENVV $PY "$SETTINGS_TOOL" --flags ${1:+--gate "$1"}) || { echo "FAILED: tools/act_baseline_settings.py --flags exited non-zero: experiment 66's gate has not written its settings. Nothing was trained." >&2; return 1; }
+  out=$($ENVV $PY "$SETTINGS_TOOL" --flags ${1:+--gate "$1"}) || { echo "FAILED: tools/act_baseline_settings.py --flags exited non-zero: experiment 60's gate has not written its settings. Nothing was trained." >&2; return 1; }
   [[ "$out" =~ ^--lr\ [^\ ]+\ --backbone-lr\ [^\ ]+\ --kl-weight\ [^\ ]+\ --steps\ [0-9]+$ ]] || { echo "FAILED: tools/act_baseline_settings.py --flags printed something else than '--lr <v> --backbone-lr <v> --kl-weight <v> --steps <n>': $out" >&2; return 1; }
   echo "$out"
 }
@@ -102,9 +102,9 @@ stage() {
                  # on a few steps and 3 placements; a stiff-only run and a test-style run must both carry the shared statistics
       R=$T/rehearsal; rm -rf "$R" "$MARK"
       [ -f "$STATS" ] || { echo "FAILED: no shared statistics $STATS (the statistics job)" >&2; exit 1; }
-      # Run before experiment 66 has finished (the rehearsals are moved to the front of the queue so a broken script is
+      # Run before experiment 60 has finished (the rehearsals are moved to the front of the queue so a broken script is
       # found now and not days later), the real gate does not exist yet: the rehearsal then takes the settings that
-      # experiment 66's own rehearsal wrote. Only the rehearsal may do this; a training job reads the real gate or fails.
+      # experiment 60's own rehearsal wrote. Only the rehearsal may do this; a training job reads the real gate or fails.
       RGATE=$E/act_baseline_redo_20261128/gate.json
       [ -f "$RGATE" ] || RGATE=$E/act_baseline_redo_20261128/rehearsal/gate.json
       echo "rehearsal settings from $RGATE"
