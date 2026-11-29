@@ -1,0 +1,32 @@
+{
+ "registered": "2026-11-29, before any run of experiment 72 started; written by Claude, not by the user",
+ "experiment": "72",
+ "predictions": [
+  {
+   "id": "settings_stay",
+   "text": "Experiment 56's settings (learning rate 2.5e-5, action expert with LoRA adapters) stay: no setting beats them by more than two standard errors."
+  },
+  {
+   "id": "adapters_help",
+   "text": "At each of the three learning rates the expert-alone setting has fewer pooled successes than the setting with adapters at that rate."
+  },
+  {
+   "id": "length_stays",
+   "text": "40,000 steps does not beat 20,000 steps by more than two standard errors for the chosen setting."
+  },
+  {
+   "id": "level_with_act",
+   "text": "Neither the chosen pi0.5 nor experiment 61's chosen ACT is ahead of the other by more than two standard errors in pooled successes."
+  },
+  {
+   "id": "none_diverge",
+   "text": "No setting diverges on any of the three seeds."
+  }
+ ],
+ "rules": {
+  "setting": "Rank non-diverged settings by pooled successes over four cells and three seeds; the top one replaces experiment 56's only if it wins by more than two standard errors of the difference (the larger of the seed-spread and the binomial standard error). tools/vla_baseline_select.py, experiment 61's rule.",
+  "diverged": "Any seed with a non-finite loss, or a final held-out start-90 loss more than ten times its minimum.",
+  "against_act": "Pooled successes of the chosen setting at the chosen length against experiment 61's chosen ACT, same cells and placements; ahead means more than two standard errors (report.json, comparison).",
+  "length": "40,000 steps replaces 20,000 by the same rule."
+ }
+}
