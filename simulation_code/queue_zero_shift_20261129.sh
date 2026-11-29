@@ -30,7 +30,7 @@ for a in "$@"; do case $a in --dry-run) DRY=1 ;; --back) FRONT=0 ;; --rerun) RER
 # rehearsal/floorfix/ (eval_policy's --limit needs a directory named 'rehearsal'), report_floorfix.json.
 if [ $RERUN = 1 ]; then
   PFX=zsf; EVALS=evals_floorfix; REHDIR=$T/rehearsal/floorfix; MARK=$T/rehearsal_floorfix_passed
-  REPORT_ARGS="--evals evals_floorfix --out report_floorfix.json"; WHAT="zero-shift start pose (experiment 60) RERUN after the floor-check fix"
+  REPORT_ARGS="--evals evals_floorfix --out report_floorfix.json --teacher-ceiling 27 27 27 27 26"; WHAT="zero-shift start pose (experiment 60) RERUN after the floor-check fix"
 else
   PFX=zs; EVALS=evals; REHDIR=$T/rehearsal; MARK=$T/rehearsal_passed
   REPORT_ARGS=""; WHAT="zero-shift start pose (experiment 60)"

@@ -95,6 +95,9 @@ evaluations are run again into `evals_floorfix/`, with the report in `report_flo
 (`simulation_code/queue_zero_shift_20261129.sh --rerun`). The first results stay where they are, in `evals/` and
 `report.json`, for the record. The decision rule and the four predictions are unchanged and are read on the rerun.
 
+The scripted teacher's ceiling, re-measured with the fixed check (30 rollouts each): no shift 27, readings only 27,
+1.5 degrees 27, 3 degrees 27, 5 degrees 26 (it was 27 / 26 / 23 with the wrong check).
+
 <!-- written by OpenClaw from the queue's files, 20261129T033057; not reviewed -->
 ## Results (2026-11-29)
 
