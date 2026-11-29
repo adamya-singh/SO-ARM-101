@@ -340,7 +340,7 @@
   "lesson": "A clean zero is a bug until proven otherwise. When two training stages are chained, everything the first stage froze (here the input scaling, computed on cut-off demonstrations) must still fit the second stage's data, or the second stage is run half blind and the comparison measures the plumbing.",
   "next": [
     {
-      "title": "With matched captures and three seeds, is it more efficient to train the low skill first? (experiment 62)",
+      "title": "With matched captures and three seeds, is it more efficient to train the low skill first? (experiment 63)",
       "why": "Queued as experiment 68. Both data sets stored at the same spacing and three seeds per arm, so the capture mismatch shared with experiment 58 is out. The trainer still keeps the first half's input scaling, so unless that is changed first the redo repeats the pinned progress input and the same zero."
     },
     {
@@ -1327,13 +1327,13 @@
       },
       {
         "name": "What next",
-        "gist": "Redo it on matched captures at three seeds (experiment 62), rerun the approach-first second half with the clock fixed, and look for an order effect earlier in training.",
+        "gist": "Redo it on matched captures at three seeds (experiment 63), rerun the approach-first second half with the clock fixed, and look for an order effect earlier in training.",
         "story": [
           {
             "kind": "next",
             "items": [
               {
-                "title": "With matched captures and three seeds, is it more efficient to train the low skill first? (experiment 62)",
+                "title": "With matched captures and three seeds, is it more efficient to train the low skill first? (experiment 63)",
                 "why": "Queued as experiment 68. Both data sets stored at the same spacing and three seeds per order, so the mismatch shared with experiment 58 is out. The trainer still keeps the first half's input scaling, so unless that is changed first the redo repeats the stopped clock and the same zero."
               },
               {

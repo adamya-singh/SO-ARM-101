@@ -1,4 +1,4 @@
-"""The two-by-two of experiment 60 on the chosen ACT settings and length (2026-11-28).
+"""The two-by-two of experiment 61 on the chosen ACT settings and length (2026-11-28).
 
 Reads ``selection.json`` (tools/act_baseline_select.py, both stages) for the chosen setting and length, then the four
 arms' runs and evaluation cells under ``--root``:
@@ -81,11 +81,11 @@ def main(argv=None) -> int:
                               se_binomial=c["se_binomial"], se_source=c["se_source"],
                               arm_per_seed=c["a_per_seed"], base_per_seed=c["b_per_seed"])
         against_base[arm] = rows
-    record = dict(experiment="60", setting=setting, steps=steps, seeds=args.seeds, cells=list(args.cells), rollouts_per_cell=args.rollouts,
+    record = dict(experiment="61", setting=setting, steps=steps, seeds=args.seeds, cells=list(args.cells), rollouts_per_cell=args.rollouts,
                   complete=not problems, missing=problems, rule="an arm helps in a cell if D > 2 * SE(D), SE(D) = the larger of the seed-spread value "
                   "sqrt(n * v_arm + n * v_base) and the binomial value over that cell's pooled rollouts", arms=arms, against_base=against_base,
                   written_at=time.strftime("%Y-%m-%dT%H:%M:%S%z"))
-    lines = [f"# Experiment 60: the two-by-two on {setting} at {steps} steps", "",
+    lines = [f"# Experiment 61: the two-by-two on {setting} at {steps} steps", "",
              f"Successes of {args.rollouts} per cell and seed (seeds {', '.join(seeds)}), then pooled; pickups pooled in brackets.", "",
              "| Arm | " + " | ".join(args.cells) + " | All cells | Held-out start 90 per seed | Diverged |", "|---|" + "---|" * (len(args.cells) + 3)]
     for arm, a in arms.items():

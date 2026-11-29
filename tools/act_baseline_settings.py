@@ -1,4 +1,4 @@
-"""Print the ACT settings experiment 60's gate chose, for queue scripts to read when a job starts (2026-11-28).
+"""Print the ACT settings experiment 61's gate chose, for queue scripts to read when a job starts (2026-11-28).
 
   python tools/act_baseline_settings.py --flags    ->  --lr 0.0001 --backbone-lr 1e-05 --kl-weight 10 --steps 40000
   python tools/act_baseline_settings.py --json     ->  {"lr": 0.0001, "backbone_lr": 1e-05, "kl_weight": 10.0, "steps": 40000}
@@ -8,7 +8,7 @@ The values come from ``gate.json`` (tools/act_baseline_gate.py) and are printed 
 ``gate.json`` does not exist or is malformed, nothing is printed on stdout, the reason goes to stderr and the exit
 code is 2: a job that cannot read the gate must stop, not train on a guess.
 
-``--gate <file>`` reads another gate file (the rehearsal's); the default is experiment 60's.
+``--gate <file>`` reads another gate file (the rehearsal's); the default is experiment 61's.
 """
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ DEFAULT_GATE = ROOT / "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/
 def read_gate(path: Path) -> dict:
     """The gate's settings as {"lr", "backbone_lr", "kl_weight", "steps"}; ValueError says what is wrong with the file."""
     if not path.exists():
-        raise ValueError(f"{path} does not exist (experiment 60's gate job has not written it)")
+        raise ValueError(f"{path} does not exist (experiment 61's gate job has not written it)")
     try:
         gate = json.loads(path.read_text())
     except json.JSONDecodeError as exc:

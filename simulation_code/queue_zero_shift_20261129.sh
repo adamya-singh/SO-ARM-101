@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Experiment 70 (2026-11-29, notes/zero-shift-20261129.md): joint-zero error on the TRUE start pose. Evaluation only.
+# Experiment 60 (2026-11-29, notes/zero-shift-20261129.md): joint-zero error on the TRUE start pose. Evaluation only.
 # Experiment 51 shifted the readings and commands and left the arm in the true reset pose, so the offset cancelled.
 # Here the arm starts where its readings equal the reset pose (true pose off by the offset, camera included), as the
 # physical runner produces with wrong zeros. Nine existing checkpoints x three sizes (1.5, 3, 5 degrees), execute 30,
@@ -20,7 +20,7 @@ HS101=$E/so101_benchmark_20261106/so101/cap4800/heldout_suite.path
 LOG=$ROOT/artifacts/so_arm101_v2/bench_pick_replace_v1/QUEUE_LOG.txt
 NOTE=notes/zero-shift-20261129.md
 PREDICTIONS=notes/zero-shift-20261129-predictions.json
-EXPERIMENT=70
+EXPERIMENT=60
 DRY=0; FRONT=1
 for a in "$@"; do case $a in --dry-run) DRY=1 ;; --back) FRONT=0 ;; *) echo "unknown argument $a" >&2; exit 2 ;; esac; done
 IDS=()
@@ -62,5 +62,5 @@ IDS+=("$ANALYSIS")
 if [ $DRY = 0 ] && [ $FRONT = 1 ]; then   # -u puts one job next; done last-to-first the block keeps its order
   for ((i=${#IDS[@]}-1; i>=0; i--)); do tsp -u "${IDS[$i]}"; done
 fi
-MSG="zero-shift start pose (experiment 70) queued$([ $FRONT = 1 ] && echo ' at the front'): rehearsal $REH, $(( ${#IDS[@]} - 3 )) evals, report $REPORT, analysis $ANALYSIS"
+MSG="zero-shift start pose (experiment 60) queued$([ $FRONT = 1 ] && echo ' at the front'): rehearsal $REH, $(( ${#IDS[@]} - 3 )) evals, report $REPORT, analysis $ANALYSIS"
 if [ $DRY = 1 ]; then echo "(dry run) $MSG"; else echo "[$(date '+%F %T')] $MSG" | tee -a "$LOG"; fi

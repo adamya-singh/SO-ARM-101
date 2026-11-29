@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Experiment 60: the tuned ACT baseline, done properly (2026-11-28, notes/act-baseline-redo-20261128.md).
+# Experiment 61: the tuned ACT baseline, done properly (2026-11-28, notes/act-baseline-redo-20261128.md).
 # A full redo of experiment 51 (queue_offset_prevcmd_20261118.sh), which ranked 8 settings at 15,000 steps on one seed.
 #
 #   sweep    18 settings = learning rate {3e-5, 1e-4, 3e-4} x backbone rate {1e-5, 3e-5, 1e-4} x KL weight {1, 10}, each at
@@ -48,7 +48,7 @@ LOG=$ROOT/artifacts/so_arm101_v2/bench_pick_replace_v1/QUEUE_LOG.txt
 SELF=$ROOT/simulation_code/queue_act_baseline_redo_20261128.sh
 NOTE=notes/act-baseline-redo-20261128.md
 PREDICTIONS=notes/act-baseline-redo-20261128-predictions.json
-EXPERIMENT=60
+EXPERIMENT=61
 TRANCHE=act-baseline-redo-20261128
 TRAINER=${ABR_TRAINER:-$ENVV $PY -u $ROOT/tools/vla_finetune.py --model act}
 EVAL=${ABR_EVAL:-$ENVV $PY -u $ROOT/tools/eval_policy.py --kind vla}
@@ -240,6 +240,6 @@ done
 REPORT=$(q abr-report -D "$SEL2" $(me report))
 GATEJOB=$(q abr-gate -D "$REPORT" $(me gate))
 ANALYSIS=$(q analysis $(me analysis "$FIRST-$GATEJOB"))
-MSG="ACT baseline redo (experiment 60) queued: suite $FIRST${AFTER:+ (after $AFTER)}, capture_v3 $CAPV3, rehearsal gate $GATE, sweep $SWEEP, select $SEL1, length $LENGTH, select $SEL2, 2x2 $N_TRAIN trainings, $N_CELLS cell jobs (the last $LASTJOB), report $REPORT, gate $GATEJOB, analysis $ANALYSIS"
+MSG="ACT baseline redo (experiment 61) queued: suite $FIRST${AFTER:+ (after $AFTER)}, capture_v3 $CAPV3, rehearsal gate $GATE, sweep $SWEEP, select $SEL1, length $LENGTH, select $SEL2, 2x2 $N_TRAIN trainings, $N_CELLS cell jobs (the last $LASTJOB), report $REPORT, gate $GATEJOB, analysis $ANALYSIS"
 if [ $DRY = 1 ]; then echo "(dry run) $MSG"; else echo "[$(date '+%F %T')] $MSG" | tee -a "$LOG"; fi
 echo "GATE_JOB=$GATEJOB"

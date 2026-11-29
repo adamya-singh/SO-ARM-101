@@ -1,6 +1,6 @@
 {
   "registered": "2026-11-29, before any run of this experiment started",
-  "experiment": "70",
+  "experiment": "60",
   "read_on": "pickups of 30 per cell, replanning every 30 actions, soft-servo scene, each rollout paired with the same draw without an offset",
   "decision_rule": {"hurts": "high-lift ACT 14 or fewer pickups at 3 degrees (20 without an offset) and no more at 5 degrees than at 3", "does_not_hurt": "high-lift ACT 17 or more at both 3 and 5 degrees", "otherwise": "the pooled eight policies of experiment 51 decide: hurts if 129 or fewer of 240 at 3 degrees (153 without an offset)"},
   "predictions": [

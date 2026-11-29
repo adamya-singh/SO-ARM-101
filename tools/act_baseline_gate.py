@@ -1,4 +1,4 @@
-"""Write experiment 60's gate: the ACT settings and length every later experiment uses (2026-11-28).
+"""Write experiment 61's gate: the ACT settings and length every later experiment uses (2026-11-28).
 
 Runs after the report, on the CPU. Reads ``selection.json`` (tools/act_baseline_select.py, both stages) and
 ``matrix.json`` (tools/act_baseline_report.py) under ``--root`` and writes ``<root>/gate.json``:
@@ -11,7 +11,7 @@ Runs after the report, on the CPU. Reads ``selection.json`` (tools/act_baseline_
 ``changed`` is true when the settings or the steps differ from ``previous``. The gate decides nothing itself: the
 choice was made by the selection's pre-registered rule, and ``evidence`` copies the numbers it rests on. It queues
 nothing either. ``redo_recommended`` is a recommendation for the user: when the choice changed it names experiment 53
-(it trained ACT on the previous settings); when it did not, the list is empty. Experiments 61 and 62 read this file
+(it trained ACT on the previous settings); when it did not, the list is empty. Experiments 62 and 63 read this file
 when their jobs start (tools/act_baseline_settings.py), so they never need redoing for this. Experiment 56's ACT rows
 are experiment 51's runs; ``replaced`` says which of this experiment's base runs take their place, changed or not.
 
@@ -85,11 +85,11 @@ def build(root: Path, allow_missing: bool) -> dict:
     redo, notes = [], []
     if changed:
         redo.append(dict(experiment="53", why=f"it trained ACT on the previous settings (lr 1e-4, backbone 1e-5, KL weight 10, 40000 steps); "
-                                              f"experiment 60 chose {described}. Whether to redo it is the user's decision."))
-        notes.append("The settings or the length changed. Experiments 61 and 62 read this file when their jobs start, so they need no redo.")
+                                              f"experiment 61 chose {described}. Whether to redo it is the user's decision."))
+        notes.append("The settings or the length changed. Experiments 62 and 63 read this file when their jobs start, so they need no redo.")
     else:
         notes.append("Nothing changed, so no finished experiment is recommended for a redo: redo_recommended is empty.")
-    replaced = [dict(experiment="56", what="its ACT rows", why="they are experiment 51's runs (two seeds, 30 rollouts per cell); experiment 60's "
+    replaced = [dict(experiment="56", what="its ACT rows", why="they are experiment 51's runs (two seeds, 30 rollouts per cell); experiment 61's "
                      "base runs are the same recipe on three seeds and 100 placements per cell and take their place. No new training is needed.",
                      runs=base_runs)]
     notes.append("The gate recommends and records; it queued nothing.")

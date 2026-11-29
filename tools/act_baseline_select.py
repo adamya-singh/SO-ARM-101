@@ -1,6 +1,6 @@
-"""Choose the ACT baseline's settings and training length from experiment 60's runs (2026-11-28).
+"""Choose the ACT baseline's settings and training length from experiment 61's runs (2026-11-28).
 
-Experiment 60 (notes/act-baseline-redo-20261128.md) trains every combination of learning rate {3e-5, 1e-4, 3e-4},
+Experiment 61 (notes/act-baseline-redo-20261128.md) trains every combination of learning rate {3e-5, 1e-4, 3e-4},
 backbone learning rate {1e-5, 3e-5, 1e-4} and KL weight {1, 10} for 40,000 steps on seeds 202, 101 and 303, and
 scores every policy on four cells of 100 unseen placements. This tool reads those runs and applies the rules that
 were written before any of them started. It trains and evaluates nothing.
@@ -316,7 +316,7 @@ def json_safe(value):
 
 def write_outputs(root: Path, record: dict) -> None:
     record["written_at"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
-    lines = ["# Experiment 60: selection of the ACT baseline's settings and length", "",
+    lines = ["# Experiment 61: selection of the ACT baseline's settings and length", "",
              f"Written by tools/act_baseline_select.py at {record['written_at']}. Rule: {RULE}. A setting is diverged if any seed has a "
              f"held-out loss that is not finite or a final held-out loss more than {DIVERGED_FACTOR:g} times its minimum.", ""]
     for stage in ("sweep", "length"):
@@ -361,7 +361,7 @@ def stage_sweep(args) -> dict:
     chosen = parse_setting(decision["chosen"])
     block = dict(stage="sweep", rule=RULE, steps=args.steps, seeds=list(args.seeds), cells=list(args.cells), rollouts_per_cell=args.rollouts,
                  complete=not problems, missing=problems, candidates=candidates, decision=decision, chosen=chosen)
-    return dict(experiment="60", sweep=block)      # a new sweep choice drops any earlier length block: it was made for the old choice
+    return dict(experiment="61", sweep=block)      # a new sweep choice drops any earlier length block: it was made for the old choice
 
 
 def stage_length(args) -> dict:

@@ -1,272 +1,246 @@
 {
-  "question": "Which ACT settings are actually best, and do joint offsets or past commands help on top of them?",
-  "parts": [],
-  "trust": [
-    {
-      "text": "Every setting is trained to full length on three seeds and scored on the same 100 unseen placements in four test conditions.",
-      "ok": true
-    },
-    {
-      "text": "The rule for replacing today's settings was written before any run.",
-      "ok": true
-    },
-    {
-      "text": "Nothing was cut to fit the GPU: this is the full design.",
-      "ok": true
-    },
-    {
-      "text": "Simulation only.",
-      "ok": false
-    },
-    {
-      "text": "Three seeds is still a small number: the rule guards against that with a floor on the standard error.",
-      "ok": false
-    },
-    {
-      "text": "The new runs use the trainer's faster path, so they are not compared with any run from before Nov 28.",
-      "ok": false
-    }
-  ],
-  "run": {
-    "state": "Running: queued",
-    "line": "Queued Nov 28 · 10 stages · nothing finished yet",
-    "command": "bash simulation_code/queue_act_baseline_redo_20261128.sh",
-    "stages": [
-      {
-        "name": "Test placements (100 new ones)",
-        "note": "",
-        "state": "waiting"
-      },
-      {
-        "name": "Rehearsal",
-        "note": "",
-        "state": "waiting"
-      },
-      {
-        "name": "Sweep: 54 trainings, each then scored",
-        "note": "",
-        "state": "waiting"
-      },
-      {
-        "name": "Pick the setting",
-        "note": "",
-        "state": "waiting"
-      },
-      {
-        "name": "Double length: 3 trainings, scored",
-        "note": "",
-        "state": "waiting"
-      },
-      {
-        "name": "Pick the length",
-        "note": "",
-        "state": "waiting"
-      },
-      {
-        "name": "Add-ons: 9 trainings, scored",
-        "note": "",
-        "state": "waiting"
-      },
-      {
-        "name": "Report",
-        "note": "",
-        "state": "waiting"
-      },
-      {
-        "name": "Gate",
-        "note": "",
-        "state": "waiting"
-      },
-      {
-        "name": "Automatic analysis",
-        "note": "",
-        "state": "waiting"
-      }
-    ],
-    "files": [
-      {
-        "path": "notes/act-baseline-redo-20261128.md",
-        "note": "the design, the rules and the predictions"
-      },
-      {
-        "path": "notes/act-baseline-redo-20261128-predictions.json",
-        "note": "registered predictions"
-      },
-      {
-        "path": "simulation_code/queue_act_baseline_redo_20261128.sh",
-        "note": "the queue"
-      }
-    ]
+ "question": "If the arm's joint zeros are a few degrees wrong and each episode starts where the readings say 'start pose', do the existing policies still pick the cube up?",
+ "parts": [],
+ "trust": [
+  {
+   "text": "Every rollout is paired with the same placement and the same draw without an offset, and with a readings-only offset.",
+   "ok": true
   },
-  "post": {
-    "title": "66. Which ACT settings are actually best, and do joint offsets or past commands help on top of them?",
-    "tldr": "Not run yet. It will tell us whether the settings every ACT has trained on since Nov 18 are really the best ones, and it sets the settings the next two experiments train on.",
-    "sections": [
-      {
-        "name": "Problem",
-        "gist": "Every ACT since Nov 18 trains on settings that experiment 51 called tuned. That tuning does not hold up.",
-        "story": [
-          {
-            "kind": "text",
-            "text": "ACT is the network that turns the camera image into joint commands. Since Nov 18 every one I train uses the settings experiment 51 picked. But that sweep tried fewer than half the combinations, cut each run short, and used one seed. The run it ranked first fell apart when trained to full length, and the settings I kept had ranked fifth of eight."
-          },
-          {
-            "kind": "text",
-            "text": "*How we know:* experiment 51's own note says the short ranking said nothing about a full-length run. What I didn't know is whether a better setting has been sitting there the whole time."
-          }
-        ],
-        "detail": []
-      },
-      {
-        "name": "Experiment",
-        "gist": "Every combination of the three settings, trained to full length on three seeds and scored on 100 unseen placements in four test conditions. Then the two add-ons from experiment 51 on the winner.",
-        "story": [
-          {
-            "kind": "text",
-            "text": "I train all 18 combinations of learning rate, backbone learning rate and KL weight, each to the full length, on three seeds. Every policy is scored on 100 unseen cube placements in each of four test conditions. The winner is also trained twice as long, to check that the length is right. Then I repeat experiment 51's own question on the winner: does feeding back the last three commands help, and does training with random joint offsets help. A gate at the end writes down the chosen settings for the next two experiments and says whether older experiments should be redone."
-          },
-          {
-            "kind": "text",
-            "text": "*What we hope to learn:* if a setting clearly beats today's, the baseline every comparison rests on moves, and experiment 53 is a candidate for redoing. If nothing does, today's settings are finally earned."
-          }
-        ],
-        "detail": [
-          {
-            "kind": "table",
-            "head": [
-              "",
-              ""
-            ],
-            "rows": [
-              [
-                "Settings",
-                "learning rate 3e-5, 1e-4, 3e-4 × backbone rate 1e-5, 3e-5, 1e-4 × KL weight 1, 10"
-              ],
-              [
-                "Length",
-                "40,000 steps; the winner also at 80,000"
-              ],
-              [
-                "Seeds",
-                "202, 101, 303"
-              ],
-              [
-                "Data",
-                "capture_v2, 7,150 placements; capture_v3 for the offset arms"
-              ],
-              [
-                "Scoring",
-                "100 unseen placements × 4 cells, replanning every 30 actions"
-              ],
-              [
-                "Rule",
-                "a setting replaces today's only if it wins by more than two standard errors"
-              ]
-            ]
-          }
-        ]
-      },
-      {
-        "name": "Predictions",
-        "gist": "I wrote 5 predictions down before the run. None is read yet.",
-        "story": [
-          {
-            "kind": "predictions",
-            "items": [
-              {
-                "text": "Today's settings stay: no setting beats them by more than two standard errors.",
-                "result": "open"
-              },
-              {
-                "text": "At least one setting with the highest learning rate diverges on at least one seed.",
-                "result": "open"
-              },
-              {
-                "text": "Twice the training length does not beat the normal length.",
-                "result": "open"
-              },
-              {
-                "text": "Neither previous commands nor joint offsets helps in the test condition it was built for.",
-                "result": "open"
-              },
-              {
-                "text": "The three seeds of today's settings differ by at least 30 successes of 400.",
-                "result": "open"
-              }
-            ]
-          }
-        ],
-        "detail": []
-      },
-      {
-        "name": "Can I trust it?",
-        "gist": "Every setting gets the same full-length training, three seeds and 1,200 test rollouts, and the rule was written first. It is simulation only.",
-        "story": [
-          {
-            "kind": "checks",
-            "items": [
-              {
-                "text": "Every setting is trained to full length on three seeds and scored on the same 100 unseen placements in four test conditions.",
-                "ok": true
-              },
-              {
-                "text": "The rule for replacing today's settings was written before any run.",
-                "ok": true
-              },
-              {
-                "text": "Nothing was cut to fit the GPU: this is the full design.",
-                "ok": true
-              },
-              {
-                "text": "Simulation only.",
-                "ok": false
-              },
-              {
-                "text": "Three seeds is still a small number: the rule guards against that with a floor on the standard error.",
-                "ok": false
-              },
-              {
-                "text": "The new runs use the trainer's faster path, so they are not compared with any run from before Nov 28.",
-                "ok": false
-              }
-            ]
-          }
-        ],
-        "detail": []
-      },
-      {
-        "name": "How it ran",
-        "gist": "Queued on Nov 28. Nothing has finished yet.",
-        "story": [
-          {
-            "kind": "listing",
-            "text": "stage                                       result\nTest placements (100 new ones)              waiting\nRehearsal                                   waiting\nSweep: 54 trainings, each then scored       waiting\nPick the setting                            waiting\nDouble length: 3 trainings, scored          waiting\nPick the length                             waiting\nAdd-ons: 9 trainings, scored                waiting\nReport                                      waiting\nGate                                        waiting\nAutomatic analysis                          waiting"
-          }
-        ],
-        "detail": [
-          {
-            "kind": "command",
-            "text": "bash simulation_code/queue_act_baseline_redo_20261128.sh"
-          },
-          {
-            "kind": "files",
-            "files": [
-              {
-                "path": "notes/act-baseline-redo-20261128.md",
-                "note": "the design, the rules and the predictions"
-              },
-              {
-                "path": "notes/act-baseline-redo-20261128-predictions.json",
-                "note": "registered predictions"
-              },
-              {
-                "path": "simulation_code/queue_act_baseline_redo_20261128.sh",
-                "note": "the queue"
-              }
-            ]
-          }
-        ]
-      }
-    ]
+  {
+   "text": "The scripted teacher, which knows the true pose, still works from a shifted start: 27 of 30 with no shift, 27 at 1.5 degrees, 26 at 3, 23 at 5.",
+   "ok": true
+  },
+  {
+   "text": "The decision rule and four predictions were written down before the run.",
+   "ok": true
+  },
+  {
+   "text": "Simulation only.",
+   "ok": false
+  },
+  {
+   "text": "30 rollouts per cell, so one cell alone is good to about 5 pickups.",
+   "ok": false
+  },
+  {
+   "text": "The offset points a random way each episode. The real arm has one fixed error that nobody has measured yet.",
+   "ok": false
   }
+ ],
+ "run": {
+  "state": "Running: queued",
+  "line": "Queued Nov 29 at the front of the queue · 4 stages · nothing finished yet",
+  "command": "bash simulation_code/queue_zero_shift_20261129.sh",
+  "stages": [
+   {
+    "name": "Rehearsal",
+    "note": "",
+    "state": "waiting"
+   },
+   {
+    "name": "27 evaluations",
+    "note": "",
+    "state": "waiting"
+   },
+   {
+    "name": "Report",
+    "note": "",
+    "state": "waiting"
+   },
+   {
+    "name": "Automatic analysis",
+    "note": "",
+    "state": "waiting"
+   }
+  ],
+  "files": [
+   {
+    "path": "notes/zero-shift-20261129.md",
+    "note": "why experiment 51 did not answer this, what was built, the rule"
+   },
+   {
+    "path": "notes/zero-shift-20261129-predictions.json",
+    "note": "registered predictions"
+   },
+   {
+    "path": "simulation_code/queue_zero_shift_20261129.sh",
+    "note": "the queue"
+   },
+   {
+    "path": "tools/zero_shift_report.py",
+    "note": "the report and the rule"
+   }
+  ]
+ },
+ "post": {
+  "title": "60. Do wrong joint zeros hurt when the arm really starts in a different pose?",
+  "tldr": "Not run yet. It will tell us whether a few degrees of joint-zero error can explain the live misses, which experiment 51 could not say because it only shifted the readings.",
+  "sections": [
+   {
+    "name": "Problem",
+    "gist": "Experiment 51 randomized joint offsets and nothing changed. But the arm still started in the true start pose, so the offset cancelled.",
+    "story": [
+     {
+      "kind": "text",
+      "text": "Experiment 51 drew a random offset for each arm joint in every episode and added it to the readings the policy sees and took it off the commands it sends. The arm itself started in exactly the same place every time. The policy moves relative to what it reads, so the true motion was the same. On the real arm it is different: the runner drives the arm until the readings say 'start pose'. If the zeros are wrong, the readings match and the arm, camera included, sits a few degrees off for the whole episode."
+     },
+     {
+      "kind": "text",
+      "text": "*How we know:* with readings-only offsets the high-lift ACT picked up 19 of 30 against 20 without, and the eight policies of experiment 51 picked up 155 of 240 against 153. What I didn't know is what happens when the true pose moves."
+     }
+    ],
+    "detail": []
+   },
+   {
+    "name": "Experiment",
+    "gist": "The same random offsets, but now the arm starts where its readings equal the start pose. Nine existing policies, three sizes of error, nothing trained.",
+    "story": [
+     {
+      "kind": "text",
+      "text": "Each episode still draws its own offset for each joint. The arm is then placed at the start pose minus that offset, so it reads the start pose and is truly somewhere else. The safety gate works on the readings, as the real runner's does. I run the live high-lift ACT and experiment 51's eight policies at up to 1.5, 3 and 5 degrees."
+     },
+     {
+      "kind": "text",
+      "text": "*What we hope to learn:* if pickups fall as the error grows, the joint zeros are back as the leading explanation of the live misses, and the next step is to retrain with this randomization. If they hold, the misses need another cause."
+     }
+    ],
+    "detail": [
+     {
+      "kind": "table",
+      "head": [
+       "",
+       ""
+      ],
+      "rows": [
+       [
+        "Policies",
+        "the high-lift ACT; experiment 51's base, off, prev, offprev at seeds 202 and 101"
+       ],
+       [
+        "Sizes",
+        "up to 1.5, 3 and 5 degrees per joint, random per episode"
+       ],
+       [
+        "Scoring",
+        "10 unseen placements, 3 draws each, replanning every 30 actions"
+       ],
+       [
+        "Read on",
+        "pickups (the cube was lifted)"
+       ],
+       [
+        "Controls",
+        "the same draws with no offset and with a readings-only offset, already run"
+       ],
+       [
+        "Decision rule",
+        "hurts if the high-lift ACT has 14 or fewer of 30 at 3 degrees and no more at 5; does not if 17 or more at both"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "Predictions",
+    "gist": "I wrote 4 predictions down before the run. None is read yet.",
+    "story": [
+     {
+      "kind": "predictions",
+      "items": [
+       {
+        "text": "With the start pose shifted by up to 3 degrees, the high-lift ACT picks the cube up 14 times or fewer in 30 (20 without an offset).",
+        "result": "open"
+       },
+       {
+        "text": "Pickups do not rise with the size of the shift: 1.5 degrees at least as many as 3, and 3 at least as many as 5.",
+        "result": "open"
+       },
+       {
+        "text": "At 1.5 degrees the high-lift ACT is within 3 pickups of its 20.",
+        "result": "open"
+       },
+       {
+        "text": "At 3 degrees, the policies trained with readings-only offsets are not 5 or more pickups of 60 above the baselines.",
+        "result": "open"
+       }
+      ]
+     }
+    ],
+    "detail": []
+   },
+   {
+    "name": "Can I trust it?",
+    "gist": "Every rollout has a no-offset twin and the teacher still works from a shifted start. It is simulation only, with a random direction of error.",
+    "story": [
+     {
+      "kind": "checks",
+      "items": [
+       {
+        "text": "Every rollout is paired with the same placement and the same draw without an offset, and with a readings-only offset.",
+        "ok": true
+       },
+       {
+        "text": "The scripted teacher, which knows the true pose, still works from a shifted start: 27 of 30 with no shift, 27 at 1.5 degrees, 26 at 3, 23 at 5.",
+        "ok": true
+       },
+       {
+        "text": "The decision rule and four predictions were written down before the run.",
+        "ok": true
+       },
+       {
+        "text": "Simulation only.",
+        "ok": false
+       },
+       {
+        "text": "30 rollouts per cell, so one cell alone is good to about 5 pickups.",
+        "ok": false
+       },
+       {
+        "text": "The offset points a random way each episode. The real arm has one fixed error that nobody has measured yet.",
+        "ok": false
+       }
+      ]
+     }
+    ],
+    "detail": []
+   },
+   {
+    "name": "How it ran",
+    "gist": "Queued on Nov 29 at the front of the queue. Nothing has finished yet.",
+    "story": [
+     {
+      "kind": "listing",
+      "text": "stage                    result\nRehearsal                waiting\n27 evaluations           waiting\nReport                   waiting\nAutomatic analysis       waiting"
+     }
+    ],
+    "detail": [
+     {
+      "kind": "command",
+      "text": "bash simulation_code/queue_zero_shift_20261129.sh"
+     },
+     {
+      "kind": "files",
+      "files": [
+       {
+        "path": "notes/zero-shift-20261129.md",
+        "note": "why experiment 51 did not answer this, what was built, the rule"
+       },
+       {
+        "path": "notes/zero-shift-20261129-predictions.json",
+        "note": "registered predictions"
+       },
+       {
+        "path": "simulation_code/queue_zero_shift_20261129.sh",
+        "note": "the queue"
+       },
+       {
+        "path": "tools/zero_shift_report.py",
+        "note": "the report and the rule"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
 }

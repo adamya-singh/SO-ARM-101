@@ -1,6 +1,6 @@
 # Is generalization inherited? The same test on matched data (2026-11-28)
 
-Experiment 61, a redo of experiment 58. Queue: `simulation_code/queue_inherited_generalization_redo_20261128.sh`.
+Experiment 62, a redo of experiment 58. Queue: `simulation_code/queue_inherited_generalization_redo_20261128.sh`.
 Results folder: `artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/inherited_generalization_redo_20261128`
 (`report.json`). Everything above "Results" was written before any run started. The hypothesis, the two skills and
 the measures are those of `notes/inherited-generalization-20261127.md`; this note says only what changes and why.
@@ -26,11 +26,11 @@ Three things in its design keep that from being a clean answer:
 - **One input scaling for every arm.** The statistics that scale the inputs and commands are computed once, from all
   three captures, and given to every run. Left alone, each arm scales by its own data, and the arms that only ever
   saw stiff servos would clip a soft elbow's readings slightly. That is a difference in scaling, not in what was
-  learned. Experiment 62 uses the same file.
+  learned. Experiment 63 uses the same file.
 - **Three seeds** (202, 101, 303) for every arm.
 - **The floor and ceiling are trained here**, at three seeds, and twice: on all their data as before, and on the same
   2,400 whole demonstrations test and control get.
-- **Settings and length come from experiment 60's gate** (`act_baseline_redo_20261128/gate.json`), read when each job
+- **Settings and length come from experiment 61's gate** (`act_baseline_redo_20261128/gate.json`), read when each job
   starts.
 - **A second lift bar.** Pickups are reported at 15 mm next to the contract's 20 mm, recomputed from the stored
   traces with the contract's own rule (a clean two-sided grasp held for 30 frames at or above the bar).
@@ -62,7 +62,7 @@ approach is inherited and the lift is not.
 ## What it costs
 
 One capture of 2,400 placements (CPU and rendering), 21 trainings and 84 evaluation cells of 100 placements, after
-experiment 60 on the one RTX 3090. The measured time is in the Results section once the rehearsal has run. Nothing
+experiment 61 on the one RTX 3090. The measured time is in the Results section once the rehearsal has run. Nothing
 was cut to make it fit.
 
 ## Predictions (registered in `inherited-generalization-redo-20261128-predictions.json`)

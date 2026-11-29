@@ -66,12 +66,12 @@ For the high-lift ACT, pickups of 30 against its 20 without an offset:
 - Anything else is unclear, and the pooled eight decide: hurts if 129 or fewer of 240 at 3 degrees (153 without).
 
 If it hurts, the next experiment is to retrain with this randomization (start pose shifted, 3 degrees or what the
-bubble-level check, experiment 69, measures) and see whether the policy learns to cope from the image.
+bubble-level check, experiment 70, measures) and see whether the policy learns to cope from the image.
 
 ## Design and cost
 
-Nothing was cut for time. 27 evaluations of about two minutes each, queued ahead of the redo queue (experiments 60
-to 62), which they delay by about an hour and a quarter. Limits: simulation only; 30 rollouts per cell, so one cell
+Nothing was cut for time. 27 evaluations of about two minutes each, queued ahead of the redo queue (experiments 61
+to 63), which they delay by about an hour and a quarter. Limits: simulation only; 30 rollouts per cell, so one cell
 is good to about 5 pickups and the paired draws carry the comparison; the offset is random in direction, while the
 real arm has one fixed (unknown) error; the camera mount itself is not shifted separately.
 
