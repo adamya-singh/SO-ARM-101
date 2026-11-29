@@ -335,3 +335,27 @@ def test_zero_shift_starts_where_the_readings_equal_the_reset_pose():
         assert np.allclose(pose.current_act(), nominal - offset, atol=0.12)          # held (soft servo sag allowed)
     finally:
         readings.close(); pose.close()
+
+
+def test_zero_shift_scores_the_shoulder_floor_on_the_readings():
+    """Seed 4 at 5 degrees starts the TRUE shoulder below the -92 floor while the readings sit at the reset pose. Until
+    2026-11-29 measurement() checked the true pose, flagged step 1 and no pickup could count (experiment 60)."""
+    pytest.importorskip("mujoco")
+    from so_arm101_v2.simulation.adapter import MujocoTaskAdapter
+    adapter = MujocoTaskAdapter(SERVO_SCENE)
+    try:
+        adapter.reset(_scenario(seed=4, regime="real_like_zero_shift_5deg_v1"))
+        floor = adapter.bench.mujoco_low[1]
+        assert adapter.mujoco_qpos()[1] < floor                                   # the true pose is below the floor
+        assert adapter._floor_check_qpos()[1] >= floor                            # the readings are not
+        assert not adapter.measurement()[0].command_bound_violation
+        nominal = adapter.joint_map.mujoco_to_act(np.asarray(_scenario().robot_qpos_mujoco, dtype=np.float32))
+        command = adapter.apply_policy_command(nominal)
+        adapter.advance_control_period()
+        assert not adapter.measurement(command)[0].command_bound_violation
+        for regime in (None, "real_like_v1", "real_like_offset_v1"):              # every other regime: the true pose, as before
+            adapter.reset(_scenario() if regime is None else _scenario(seed=4, regime=regime))
+            assert np.array_equal(adapter._floor_check_qpos(), adapter.mujoco_qpos())
+            assert not adapter.measurement()[0].command_bound_violation
+    finally:
+        adapter.close()

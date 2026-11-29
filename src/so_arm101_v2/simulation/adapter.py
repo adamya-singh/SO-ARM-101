@@ -620,11 +620,24 @@ class MujocoTaskAdapter:
             strict_bilateral_grasp=bool(strict), cube_height_gain_m=height_gain,
             unsafe_contact=self._unsafe_contact(height_gain) or self._consume_pause_unsafe(),
             command_bound_violation=command.command_bound_violation or bool(
-                self.bench is not None and self.mujoco_qpos()[1] < self.bench.mujoco_low[1]),
+                self.bench is not None and self._floor_check_qpos()[1] < self.bench.mujoco_low[1]),
             delta_limiter_activated=command.delta_limiter_activated,
             nonfinite_command=command.nonfinite_command,
         )
         return measurement, {"grip_force_n": float(force), **diagnostics}
+
+    def _floor_check_qpos(self) -> np.ndarray:
+        """The joint pose the shoulder-floor check scores: the true pose, except under ``joint_offset_pose``, where it
+        is the pose the READINGS say (true + offset, no sensor noise), the frame ``apply_policy_command`` gates in.
+
+        Until 2026-11-29 the check was always on the true pose. The reset pose sits about one unit above the floor, so
+        a zero-shift draw that tipped the true shoulder below it flagged the episode at step 1 and no pickup was ever
+        counted (experiment 60: 6 of 30 draws at 3 degrees, 11 of 30 at 5), although the readings never left the
+        allowed range. The physical runner can only check readings.
+        """
+        if self.physics_params is None or not self.physics_params.joint_offset_pose:
+            return self.mujoco_qpos()
+        return np.asarray(self.joint_map.act_to_mujoco(self.current_act() + self.physics_params.offset_act()), dtype=np.float32)
 
     def pick_place_measurement(
         self, command: CommandApplication | None = None, *, footprint_edge_margin_m: float = 0.002
