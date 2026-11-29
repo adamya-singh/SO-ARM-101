@@ -59,6 +59,9 @@ STEPS=40000; LONG=80000
 CELLS=(servo servo_real_like_v1 servo_real_like_offset_v1 servo_bench_physics_v2)
 ARMS=(prev off offprev)
 REH=(); EVAL_LIMIT=(); SIZES=()               # filled by the rehearsal only
+V3=$TREAL/capture_v3                          # recorded again here: experiment 51's capture_v3 has lost its 22 GB image file
+MARK=$TREAL/rehearsal_passed                  # written by a rehearsal that passed; the report, gate and analysis need it
+LADDER=$E/scaling_ladder_20260910
 
 die() { echo "queue_act_baseline_redo: $*" >&2; exit 1; }
 tool() { local name=$1; shift; $ENVV $PY -u "$ROOT/tools/$name" --root "$T" "$@"; }
@@ -74,7 +77,7 @@ resolve() {   # resolve <sweep SETTING SEED | length SEED | arm ARM SEED>: sets 
     arm)    arm=${2:?arm}; SEED=${3:?seed}
             read -r SETTING RSTEPS <<<"$(selector --print final)"
             [ -n "${SETTING:-}" ] && [ -n "${RSTEPS:-}" ] || die "the length has not been selected, so the 2x2 has no setting"
-            case $arm in prev) EXTRA=(--prev-commands 3) ;; off) CAP=$SRC/capture_v3 ;; offprev) CAP=$SRC/capture_v3; EXTRA=(--prev-commands 3) ;;
+            case $arm in prev) EXTRA=(--prev-commands 3) ;; off) CAP=$V3 ;; offprev) CAP=$V3; EXTRA=(--prev-commands 3) ;;
               *) die "unknown arm $arm" ;; esac ;;
     *) die "unknown run kind '$kind'" ;;
   esac
@@ -126,11 +129,18 @@ stage() {
       $ENVV $PY -u "$ROOT/tools/feature_probes.py" suite --scene "$REL30" --output-dir "$TREAL/suite" --count 100 --seed $SUITE_SEED --workers 10 || exit 1
       [ -f "$SUITE" ] || die "the suite tool did not write $SUITE"
       exit 0 ;;
+    capture_v3)  # physics v2 plus joint offsets of up to 3 degrees, recorded exactly as experiment 51 recorded its capture_v3
+      grep -q '"status": "complete"' "$V3/progress.json" 2>/dev/null && [ -f "$(dirname "$(cat "$V3/train_manifest.path")")/images.npy" ] \
+        && { echo "capture_v3 is complete already"; exit 0; }
+      $ENVV $PY -u "$ROOT/tools/capture_placements.py" --model "$REL30" --output-dir "$V3" --count 7200 --suite-seed 17 --frame-row-stride 30 \
+        --physics bench_physics_v3 --skip-failed --heldout-suite "$(cat "$LADDER/heldout_suite.path")" --heldout-from "$LADDER" --workers 10 || exit 1
+      [ -f "$(dirname "$(cat "$V3/train_manifest.path")")/images.npy" ] || die "the capture did not write its images"
+      exit 0 ;;
     rehearsal)   # every path of the queue on toy sizes, under rehearsal/ (nothing in it may be quoted); fails on the first error
       [ -f "$SUITE" ] || die "no evaluation suite ($SUITE)"
       local real_gate_before=absent s arm flags
       [ -e "$TREAL/gate.json" ] && real_gate_before=$(sha256sum < "$TREAL/gate.json")
-      T=$TREAL/rehearsal; rm -rf "$T"; mkdir -p "$T"
+      rm -f "$MARK"; T=$TREAL/rehearsal; rm -rf "$T"; mkdir -p "$T"
       SEEDS=(202); STEPS=20; LONG=40; SETTINGS=(lr1e-4_bb1e-5_kl10 lr3e-4_bb1e-4_kl1); TRANCHE=$TRANCHE-rehearsal
       REH=(--rehearsal --rollout-limit 1 --episode-limits 40 --batch 8 --micro 8 --eval-every 10 --scratch-every 10)
       EVAL_LIMIT=(--limit 3)
@@ -151,7 +161,7 @@ stage() {
       $EVAL --checkpoint "$T/runs/lr1e-4_bb1e-5_kl10_steps20_s202/model/act.pt" --scene "$REL30" --suite "$SUITE" --physics real_like_v1 --execute 30 \
         --output-dir "$T/timing/full_cell__servo_real_like_v1" || exit 1
       $PY -c "import json; r=json.load(open('$T/timing/full_cell__servo_real_like_v1/result.json')); assert r['rollouts'] == 100, r['rollouts']; print(f\"REHEARSAL: one 100-placement cell took {r['seconds']} s\")" || exit 1
-      echo "rehearsal complete"; exit 0 ;;
+      date > "$MARK"; echo "rehearsal complete"; exit 0 ;;
     train)  train "$@"; exit $? ;;
     cells)  cells "$@"; exit $? ;;
     select) case ${1:-} in
@@ -159,8 +169,12 @@ stage() {
               length) selector --stage length; exit $? ;;
               *) die "select needs sweep or length" ;;
             esac ;;
-    report) tool act_baseline_report.py; exit $? ;;
-    gate)   tool act_baseline_gate.py; exit $? ;;
+    report) [ -f "$MARK" ] || { echo "The rehearsal did not pass, so there is nothing to read: no report." >&2; exit 3; }
+            tool act_baseline_report.py; exit $? ;;
+    gate)   [ -f "$MARK" ] || { echo "The rehearsal did not pass, so there is nothing to read: no gate." >&2; exit 3; }
+            tool act_baseline_gate.py; exit $? ;;
+    analysis) [ -f "$MARK" ] || { echo "The rehearsal did not pass, so there is nothing to read: no analysis." >&2; exit 3; }
+            exec bash "$ROOT/tools/queue_analysis.sh" --experiment $EXPERIMENT --note $NOTE --dir "$TREAL" --predictions $PREDICTIONS --jobs "${1:-}" ;;
     *) echo "unknown stage '$kind'" >&2; exit 2 ;;
   esac
 }
@@ -178,7 +192,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 for f in "$REL30" "$SRC/capture_v2/train_manifest.path" "$SRC/capture_v2/heldout_manifest.path" "$SRC/capture_v2/heldout_suite.path" \
-         "$SRC/capture_v3/train_manifest.path" "$SRC/capture_v3/heldout_manifest.path" "$SRC/capture_v3/heldout_suite.path"; do
+         "$(dirname "$(cat "$SRC/capture_v2/train_manifest.path")")/images.npy" "$LADDER/heldout_suite.path"; do
   [ -f "$f" ] || die "missing $f"
 done
 for f in "$ROOT/$NOTE" "$ROOT/$PREDICTIONS"; do   # the analysis job needs both when it runs
@@ -200,7 +214,8 @@ q() {   # q <label> [-D id] command...: prints the new job's id. A dry run print
 me() { echo bash "$SELF" --stage "$@"; }
 
 FIRST=$(q abr-suite -D "$AFTER" $(me suite))
-GATE=$(q abr-rehearsal -D "$FIRST" $(me rehearsal))
+CAPV3=$(q abr-capture_v3 -D "$FIRST" $(me capture_v3))
+GATE=$(q abr-rehearsal -D "$CAPV3" $(me rehearsal))
 N_TRAIN=0; N_CELLS=0; LASTJOB=""
 pair() {   # pair <label> <dep> <run folder name, or "" when it is not known yet> KIND..: the training, then its cells
   local label=$1 dep=$2 name=$3 j c done=1; shift 3
@@ -224,7 +239,7 @@ for seed in "${SEEDS[@]}"; do
 done
 REPORT=$(q abr-report -D "$SEL2" $(me report))
 GATEJOB=$(q abr-gate -D "$REPORT" $(me gate))
-ANALYSIS=$(q analysis bash "$ROOT/tools/queue_analysis.sh" --experiment $EXPERIMENT --note $NOTE --dir "$TREAL" --predictions $PREDICTIONS --jobs "$FIRST-$GATEJOB")
-MSG="ACT baseline redo (experiment 66) queued: suite $FIRST${AFTER:+ (after $AFTER)}, rehearsal gate $GATE, sweep $SWEEP, select $SEL1, length $LENGTH, select $SEL2, 2x2 $N_TRAIN trainings, $N_CELLS cell jobs (the last $LASTJOB), report $REPORT, gate $GATEJOB, analysis $ANALYSIS"
+ANALYSIS=$(q analysis $(me analysis "$FIRST-$GATEJOB"))
+MSG="ACT baseline redo (experiment 66) queued: suite $FIRST${AFTER:+ (after $AFTER)}, capture_v3 $CAPV3, rehearsal gate $GATE, sweep $SWEEP, select $SEL1, length $LENGTH, select $SEL2, 2x2 $N_TRAIN trainings, $N_CELLS cell jobs (the last $LASTJOB), report $REPORT, gate $GATEJOB, analysis $ANALYSIS"
 if [ $DRY = 1 ]; then echo "(dry run) $MSG"; else echo "[$(date '+%F %T')] $MSG" | tee -a "$LOG"; fi
 echo "GATE_JOB=$GATEJOB"

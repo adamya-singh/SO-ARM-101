@@ -53,6 +53,7 @@ VCAP=$E/physics_v2_20261108/capture7200         # A: physics v2, servo strength 
 CUT=250                                         # probes.CLOSURE_STEP: the row just before the jaws close on the cube
 STATS=$REF/stats/stats.json                     # the one set of normalisation statistics: experiment 67's (its igr-stats job)
 SEEDS="202 101 303"
+MARK=$T/rehearsal_passed                        # written by a rehearsal that passed; the report and the analysis need it
 A_DATA="--scene $(scene so101_servo) --data-dirs $VCAP --episode-limits 4800 --cut-actions $CUT"
 B_DATA="--scene $(scene so101) --data-dirs $S30 --cut-actions 0"
 AB_DATA="--scene $(scene so101) --data-dirs $S30 $VCAP --episode-limits 0 4800 --cut-actions 0 $CUT"
@@ -91,7 +92,7 @@ stage() {
   case $1 in
     rehearsal)   # the shared statistics, a first half on A only and one on A + B, a second half started from the first,
                  # the cells and the report, on a few steps and 3 placements
-      R=$T/rehearsal; rm -rf "$R"
+      R=$T/rehearsal; rm -rf "$R" "$MARK"
       [ -f "$STATS" ] || { echo "FAILED: no shared statistics $STATS (experiment 67's statistics job)" >&2; exit 1; }
       # Run before experiment 66 has finished (the rehearsals are moved to the front of the queue so a broken script is
       # found now and not days later), the real gate does not exist yet: the rehearsal then takes the settings that
@@ -117,7 +118,8 @@ sys.exit(0 if same and given['state_q99'][6] > 0.9 else 1)" first_a first_ab || 
         --init-checkpoint "$R/first_a/model/act.pt" $SMALL || exit 1
       cmp "$R/first_a/stats.json" "$R/second/stats.json" || { echo "FAILED: the second half's stats.json differs from its first half's" >&2; exit 1; }
       for sc in so101 so101_servo; do cell "$R" low_first_s202_exec30 "$R/second/model/act.pt" 30 $sc --limit 3; done
-      [ $FAILED = 0 ] && { $ENVV $PY -u $ROOT/tools/training_order_report.py --layout redo --root "$R" --reference-root "$R" --probe-root "$PT" || FAILED=1; } ;;
+      [ $FAILED = 0 ] && { $ENVV $PY -u $ROOT/tools/training_order_report.py --layout redo --root "$R" --reference-root "$R" --probe-root "$PT" || FAILED=1; }
+      [ $FAILED = 0 ] && date > "$MARK" ;;
     train)       # train <run name>: the settings are read now; a half is a quarter of the gate's steps
       name=$2
       [ -f "$T/$name/result.json" ] && { echo "$name has finished already"; exit 0; }
@@ -139,7 +141,10 @@ sys.exit(0 if same and given['state_q99'][6] > 0.9 else 1)" first_a first_ab || 
         for sc in so101_servo so101; do cell "$T" $tag "$ckpt" $x $sc; done
       done
       $REPORT || FAILED=1 ;;
-    report) $REPORT || FAILED=1 ;;
+    report) [ -f "$MARK" ] || { echo "The rehearsal did not pass, so there is nothing to read: no report." >&2; exit 3; }
+            $REPORT || FAILED=1 ;;
+    analysis) [ -f "$MARK" ] || { echo "The rehearsal did not pass, so there is nothing to read: no analysis." >&2; exit 3; }
+            exec bash "$ROOT/tools/queue_analysis.sh" --experiment $EXPERIMENT --note $NOTE --dir "$T" --predictions $PREDICTIONS --jobs "${2:-}" ;;
     *) echo "unknown stage $1" >&2; exit 2 ;;
   esac
   exit $FAILED
@@ -200,7 +205,7 @@ for seed in $SEEDS; do
   arm low_then_high_s$seed "$FA"
 done
 LAST=$(q tor-report bash "$SELF" --stage report)
-ANALYSIS=$(q analysis bash "$ROOT/tools/queue_analysis.sh" --experiment $EXPERIMENT --note $NOTE --dir "$T" --predictions $PREDICTIONS --jobs "$FIRST-$LAST")
+ANALYSIS=$(q analysis bash "$SELF" --stage analysis "$FIRST-$LAST")
 MSG="training-order redo queued: rehearsal gate $GATE, ${#JOBS[@]} arms with cells (${JOBS[0]} .. ${JOBS[-1]}), report $LAST, analysis $ANALYSIS"
 if [ $DRY = 1 ]; then echo "(dry run) $MSG"; else echo "[$(date '+%F %T')] $MSG" | tee -a "$LOG"; fi
 echo "REPORT_JOB=$LAST"

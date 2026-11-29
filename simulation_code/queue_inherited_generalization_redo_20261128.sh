@@ -58,6 +58,7 @@ CUT=250                                         # probes.CLOSURE_STEP: the row j
 STATS=$T/stats/stats.json                       # the one set of normalisation statistics (also experiment 68's)
 STATS_SEED=202                                  # the statistics are read from 40,000 sampled rows; this seeds the draw
 SEEDS="202 101 303"
+MARK=$T/rehearsal_passed                        # written by a rehearsal that passed; the report and the analysis need it
 ARMS="test control floor_matched ceiling_matched test_all floor ceiling"
 
 settings() {   # the gate's flags, read when the job runs: "--lr <v> --backbone-lr <v> --kl-weight <v> --steps <n>"
@@ -99,7 +100,7 @@ stage() {
         --tranche $TRANCHE --seed $STATS_SEED || FAILED=1 ;;
     rehearsal)   # the new capture, the shared statistics, the gate's settings, the cut-off loader, the cells and the report,
                  # on a few steps and 3 placements; a stiff-only run and a test-style run must both carry the shared statistics
-      R=$T/rehearsal; rm -rf "$R"
+      R=$T/rehearsal; rm -rf "$R" "$MARK"
       [ -f "$STATS" ] || { echo "FAILED: no shared statistics $STATS (the statistics job)" >&2; exit 1; }
       # Run before experiment 66 has finished (the rehearsals are moved to the front of the queue so a broken script is
       # found now and not days later), the real gate does not exist yet: the rehearsal then takes the settings that
@@ -124,7 +125,8 @@ sys.exit(0 if same and given['state_q99'][6] > 0.9 else 1)" stiff_only train || 
       $PY -c "import json,sys; s=json.load(open('$R/train/identity.json'))['frame_row_strides']; print('frame row strides', s); sys.exit(0 if s == [30, 30] else 1)" \
         || { echo "FAILED: the rehearsal's captures are not both stored every 30 actions" >&2; exit 1; }
       for sc in so101 so101_servo; do cell "$R" test_s202_exec30 "$R/train/model/act.pt" 30 $sc --limit 3; done
-      [ $FAILED = 0 ] && { $ENVV $PY -u $ROOT/tools/inherited_generalization_report.py --layout redo --root "$R" --probe-root "$PT" || FAILED=1; } ;;
+      [ $FAILED = 0 ] && { $ENVV $PY -u $ROOT/tools/inherited_generalization_report.py --layout redo --root "$R" --probe-root "$PT" || FAILED=1; }
+      [ $FAILED = 0 ] && date > "$MARK" ;;
     train)       # train <run name>: the settings are read now
       name=$2
       [ -f "$T/$name/result.json" ] && { echo "$name has finished already"; exit 0; }
@@ -141,7 +143,10 @@ sys.exit(0 if same and given['state_q99'][6] > 0.9 else 1)" stiff_only train || 
         for sc in so101_servo so101; do cell "$T" $tag "$ckpt" $x $sc; done
       done
       $REPORT || FAILED=1 ;;
-    report) $REPORT || FAILED=1 ;;
+    report) [ -f "$MARK" ] || { echo "The rehearsal did not pass, so there is nothing to read: no report." >&2; exit 3; }
+            $REPORT || FAILED=1 ;;
+    analysis) [ -f "$MARK" ] || { echo "The rehearsal did not pass, so there is nothing to read: no analysis." >&2; exit 3; }
+            exec bash "$ROOT/tools/queue_analysis.sh" --experiment $EXPERIMENT --note $NOTE --dir "$T" --predictions $PREDICTIONS --jobs "${2:-}" ;;
     *) echo "unknown stage $1" >&2; exit 2 ;;
   esac
   exit $FAILED
@@ -194,7 +199,7 @@ run() {   # run <name>: the trainer (unless it finished) and then its cells
 }
 for seed in $SEEDS; do for arm in $ARMS; do run "${arm}_s$seed"; done; done
 LAST=$(q igr-report bash "$SELF" --stage report)
-ANALYSIS=$(q analysis bash "$ROOT/tools/queue_analysis.sh" --experiment $EXPERIMENT --note $NOTE --dir "$T" --predictions $PREDICTIONS --jobs "$FIRST-$LAST")
+ANALYSIS=$(q analysis bash "$SELF" --stage analysis "$FIRST-$LAST")
 MSG="inherited-generalization redo queued: capture ${CAP:-already there}, statistics ${ST:-already there}, rehearsal gate $GATE, ${#JOBS[@]} trainers with cells (${JOBS[0]} .. ${JOBS[-1]}), report $LAST, analysis $ANALYSIS"
 if [ $DRY = 1 ]; then echo "(dry run) $MSG"; else echo "[$(date '+%F %T')] $MSG" | tee -a "$LOG"; fi
 echo "REPORT_JOB=$LAST"
