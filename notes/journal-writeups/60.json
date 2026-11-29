@@ -1,246 +1,1388 @@
 {
- "question": "If the arm's joint zeros are a few degrees wrong and each episode starts where the readings say 'start pose', do the existing policies still pick the cube up?",
- "parts": [],
- "trust": [
-  {
-   "text": "Every rollout is paired with the same placement and the same draw without an offset, and with a readings-only offset.",
-   "ok": true
-  },
-  {
-   "text": "The scripted teacher, which knows the true pose, still works from a shifted start: 27 of 30 with no shift, 27 at 1.5 degrees, 26 at 3, 23 at 5.",
-   "ok": true
-  },
-  {
-   "text": "The decision rule and four predictions were written down before the run.",
-   "ok": true
-  },
-  {
-   "text": "Simulation only.",
-   "ok": false
-  },
-  {
-   "text": "30 rollouts per cell, so one cell alone is good to about 5 pickups.",
-   "ok": false
-  },
-  {
-   "text": "The offset points a random way each episode. The real arm has one fixed error that nobody has measured yet.",
-   "ok": false
-  }
- ],
- "run": {
-  "state": "Running: queued",
-  "line": "Queued Nov 29 at the front of the queue · 4 stages · nothing finished yet",
-  "command": "bash simulation_code/queue_zero_shift_20261129.sh",
-  "stages": [
-   {
-    "name": "Rehearsal",
-    "note": "",
-    "state": "waiting"
-   },
-   {
-    "name": "27 evaluations",
-    "note": "",
-    "state": "waiting"
-   },
-   {
-    "name": "Report",
-    "note": "",
-    "state": "waiting"
-   },
-   {
-    "name": "Automatic analysis",
-    "note": "",
-    "state": "waiting"
-   }
-  ],
-  "files": [
-   {
-    "path": "notes/zero-shift-20261129.md",
-    "note": "why experiment 51 did not answer this, what was built, the rule"
-   },
-   {
-    "path": "notes/zero-shift-20261129-predictions.json",
-    "note": "registered predictions"
-   },
-   {
-    "path": "simulation_code/queue_zero_shift_20261129.sh",
-    "note": "the queue"
-   },
-   {
-    "path": "tools/zero_shift_report.py",
-    "note": "the report and the rule"
-   }
-  ]
- },
- "post": {
-  "title": "60. Do wrong joint zeros hurt when the arm really starts in a different pose?",
-  "tldr": "Not run yet. It will tell us whether a few degrees of joint-zero error can explain the live misses, which experiment 51 could not say because it only shifted the readings.",
-  "sections": [
-   {
-    "name": "Problem",
-    "gist": "Experiment 51 randomized joint offsets and nothing changed. But the arm still started in the true start pose, so the offset cancelled.",
-    "story": [
-     {
-      "kind": "text",
-      "text": "Experiment 51 drew a random offset for each arm joint in every episode and added it to the readings the policy sees and took it off the commands it sends. The arm itself started in exactly the same place every time. The policy moves relative to what it reads, so the true motion was the same. On the real arm it is different: the runner drives the arm until the readings say 'start pose'. If the zeros are wrong, the readings match and the arm, camera included, sits a few degrees off for the whole episode."
-     },
-     {
-      "kind": "text",
-      "text": "*How we know:* with readings-only offsets the high-lift ACT picked up 19 of 30 against 20 without, and the eight policies of experiment 51 picked up 155 of 240 against 153. What I didn't know is what happens when the true pose moves."
-     }
-    ],
-    "detail": []
-   },
-   {
-    "name": "Experiment",
-    "gist": "The same random offsets, but now the arm starts where its readings equal the start pose. Nine existing policies, three sizes of error, nothing trained.",
-    "story": [
-     {
-      "kind": "text",
-      "text": "Each episode still draws its own offset for each joint. The arm is then placed at the start pose minus that offset, so it reads the start pose and is truly somewhere else. The safety gate works on the readings, as the real runner's does. I run the live high-lift ACT and experiment 51's eight policies at up to 1.5, 3 and 5 degrees."
-     },
-     {
-      "kind": "text",
-      "text": "*What we hope to learn:* if pickups fall as the error grows, the joint zeros are back as the leading explanation of the live misses, and the next step is to retrain with this randomization. If they hold, the misses need another cause."
-     }
-    ],
-    "detail": [
-     {
-      "kind": "table",
-      "head": [
-       "",
-       ""
+  "question": "If the arm's joint zeros are a few degrees wrong, and every episode starts by driving the readings to the recorded start pose (as the physical runner does), do the existing policies still pick the cube up?",
+  "measure": "Pickups (cube grasped and held >= 20 mm high for 30 frames with no prior safety violation) and full successes out of 30 rollouts per cell (10 unseen placements x 3 physics draws, replanning every 30 actions, real-like soft servos), plus step-250 jaw-to-cube lateral and vertical (dz) closure errors in millimetres.",
+  "outcome": "Verdict: zero_error_hurts. High-lift ACT pickups went 20, 20, 16, 11 of 30 at 0, 1.5, 3, 5 deg (19 readings-only); 16 missed the <= 14 bar (hurts_at_3 failed), so Experiment 51's pooled eight decided at 126 of 240 <= 129 (153, 159, 126, 95). Telemetry shows 4 of 6 lost pickups on high-lift ACT at 3 deg (29 of 44 pooled) still lifted ~100 mm and were only invalidated at step 1 by adapter.measurement() checking the -92 shoulder floor in the true frame; true grasp losses come from vertical gap dz climbing from 1.05 to 6.37 mm at 5 deg.",
+  "setup": "A policy is the neural network that maps a 256 x 256 wrist-camera image and a state vector (six normalized joint angles plus episode progress, and for prev/offprev the last 3 commands) to a 90-step residual action chunk. Replanning every 30 actions (execute 30) means running 30 commands before taking a new camera image. A rollout is one 480-action simulated attempt; each cell of 30 is 10 unseen held-out cube placements run 3 times under real-like soft servos (real_like_v1). A pickup (pickup_completed) requires a strict bilateral grasp held at least 20 mm above the table for 30 consecutive frames with no prior safety invalidation (unsafe_contact, command_bound_violation, delta_limiter_activated, or nonfinite_command). A full success also requires placing the cube inside the 50.8 mm target square, opening the gripper, and retreating with zero safety frames. Experiment 51 tested joint-zero errors (real_like_offset_v1, uniform in +-3 deg per arm joint) by shifting the readings and commands while starting the arm in the true reset pose, and found almost no drop (20 vs 19 of 30 on the high-lift ACT, 153 vs 155 of 240 pooled across its eight policies). However, the physical runner starts an episode by driving the joint readings to the recorded start pose: if the joint zeros are wrong, the true start pose (wrist camera included) is shifted by minus the offset (`MujocoTaskAdapter._shift_start_pose`, `joint_offset_pose = True`). Experiment 60 evaluates 9 existing checkpoints (the live high-lift ACT on `so101_servo_lift100`, and Experiment 51's 8 policies `base`, `off`, `prev`, `offprev` on seeds 202 and 101 on `so101_servo_lift100_rel30`) across three shifted-start doses (`1.5`, `3.0`, and `5.0` degrees), paired with the same episode draws under `real_like_v1` and `real_like_offset_v1`.",
+  "parts": [
+    {
+      "title": "1. Do shifted start poses hurt pickup counts across 1.5, 3, and 5 degrees?",
+      "why": "On the real arm, starting where the readings equal the reset pose shifts the true arm and wrist camera by the zero error. The pre-registered rule reads pickups of 30 on the high-lift ACT (hurts if <= 14 at 3 deg and <= 3-deg score at 5 deg; does not hurt if >= 17 at both; otherwise Experiment 51's pooled eight decide with hurts if <= 129 of 240 at 3 deg).",
+      "did": "Evaluated 9 existing checkpoints across `real_like_zero_shift_1p5deg_v1`, `real_like_zero_shift_3deg_v1`, and `real_like_zero_shift_5deg_v1` (27 evaluations, jobs 514 to 540) and compared them against paired `real_like_v1` and `real_like_offset_v1` controls (`tools/zero_shift_report.py`, job 541).",
+      "predictions": [
+        {
+          "text": "With the true start pose shifted by up to 3 degrees, the high-lift ACT picks the cube up 14 times or fewer in 30 (20 without an offset).",
+          "result": "failed"
+        },
+        {
+          "text": "Pickups of the high-lift ACT do not rise with the size of the shift: 1.5 degrees at least as many as 3, and 3 at least as many as 5.",
+          "result": "held"
+        },
+        {
+          "text": "At 1.5 degrees the high-lift ACT is within 3 pickups of its 20 without an offset.",
+          "result": "held"
+        },
+        {
+          "text": "At 3 degrees, the two policies trained with readings-only offsets (off) are not 5 or more pickups of 60 above the two baselines (base): experiment 51's randomization does not teach this.",
+          "result": "held"
+        }
       ],
-      "rows": [
-       [
-        "Policies",
-        "the high-lift ACT; experiment 51's base, off, prev, offprev at seeds 202 and 101"
-       ],
-       [
-        "Sizes",
-        "up to 1.5, 3 and 5 degrees per joint, random per episode"
-       ],
-       [
-        "Scoring",
-        "10 unseen placements, 3 draws each, replanning every 30 actions"
-       ],
-       [
-        "Read on",
-        "pickups (the cube was lifted)"
-       ],
-       [
-        "Controls",
-        "the same draws with no offset and with a readings-only offset, already run"
-       ],
-       [
-        "Decision rule",
-        "hurts if the high-lift ACT has 14 or fewer of 30 at 3 degrees and no more at 5; does not if 17 or more at both"
-       ]
-      ]
-     }
-    ]
-   },
-   {
-    "name": "Predictions",
-    "gist": "I wrote 4 predictions down before the run. None is read yet.",
-    "story": [
-     {
-      "kind": "predictions",
-      "items": [
-       {
-        "text": "With the start pose shifted by up to 3 degrees, the high-lift ACT picks the cube up 14 times or fewer in 30 (20 without an offset).",
-        "result": "open"
-       },
-       {
-        "text": "Pickups do not rise with the size of the shift: 1.5 degrees at least as many as 3, and 3 at least as many as 5.",
-        "result": "open"
-       },
-       {
-        "text": "At 1.5 degrees the high-lift ACT is within 3 pickups of its 20.",
-        "result": "open"
-       },
-       {
-        "text": "At 3 degrees, the policies trained with readings-only offsets are not 5 or more pickups of 60 above the baselines.",
-        "result": "open"
-       }
-      ]
-     }
+      "table": {
+        "head": [
+          "Policy or group",
+          "No offset (real_like_v1)",
+          "Readings only (3 deg)",
+          "Zero shift 1.5 deg",
+          "Zero shift 3 deg",
+          "Zero shift 5 deg",
+          "Paired 3 deg -/+",
+          "Paired 5 deg -/+"
+        ],
+        "rows": [
+          {
+            "cells": [
+              "Teacher ceiling (of 30)",
+              "27",
+              "27",
+              "27",
+              "26",
+              "23",
+              "",
+              ""
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "lift_act_ft (high-lift ACT, of 30)",
+              "20 (8 succ)",
+              "19 (7 succ)",
+              "20 (8 succ)",
+              "16 (5 succ)",
+              "11 (2 succ)",
+              "-6 / +2",
+              "-11 / +2"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "base_s202 / base_s101 (of 30)",
+              "18 / 18 (17 / 18)",
+              "17 / 20 (15 / 19)",
+              "19 / 21 (17 / 18)",
+              "16 / 16 (15 / 15)",
+              "11 / 11 (11 / 9)",
+              "-6 / +2",
+              "-17 / +3"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "off_s202 / off_s101 (of 30)",
+              "17 / 21 (15 / 19)",
+              "17 / 18 (14 / 16)",
+              "16 / 17 (14 / 15)",
+              "15 / 14 (14 / 12)",
+              "12 / 13 (11 / 12)",
+              "-12 / +3",
+              "-16 / +3"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "prev_s202 / prev_s101 (of 30)",
+              "19 / 22 (13 / 17)",
+              "19 / 23 (14 / 19)",
+              "21 / 23 (16 / 19)",
+              "17 / 18 (12 / 13)",
+              "9 / 12 (9 / 11)",
+              "-11 / +5",
+              "-22 / +2"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "offprev_s202 / offprev_s101 (of 30)",
+              "20 / 18 (15 / 13)",
+              "21 / 20 (18 / 16)",
+              "21 / 21 (16 / 17)",
+              "15 / 15 (11 / 11)",
+              "12 / 15 (9 / 13)",
+              "-15 / +7",
+              "-22 / +11"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "base summed / off summed (of 60)",
+              "36 / 38",
+              "37 / 35",
+              "40 / 33",
+              "32 / 29",
+              "22 / 25",
+              "",
+              ""
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "prev summed / offprev summed (of 60)",
+              "41 / 38",
+              "42 / 41",
+              "44 / 42",
+              "35 / 30",
+              "21 / 27",
+              "",
+              ""
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "Exp 51 pooled (8 policies, of 240)",
+              "153 (127 succ)",
+              "155 (131 succ)",
+              "159 (132 succ)",
+              "126 (103 succ)",
+              "95 (85 succ)",
+              "-44 / +17",
+              "-77 / +19"
+            ],
+            "mark": "ours"
+          }
+        ]
+      },
+      "conclusion": "At 1.5 degrees there is no loss (20 vs 20 on high-lift ACT, 159 vs 153 pooled). At 3 degrees high-lift ACT drops to 16 of 30 (failing the <= 14 prediction by 2 pickups) and at 5 degrees to 11 of 30; the tie-breaker rule on Experiment 51's pooled eight (126 of 240 <= 129) yields verdict = zero_error_hurts. At 3 degrees off scores 29 of 60 vs base's 32 of 60."
+    },
+    {
+      "title": "2. Why did contract pickups fall at 3 degrees while physical 30-frame lifts did not?",
+      "why": "In `lift_act_ft` at 3 degrees (`result.json`), 5 rollouts marked `pickup_completed: false` still recorded `maximum_height_gain_m` between 94.3 and 103.5 mm. Reading `src/so_arm101_v2/simulation/adapter.py` and `telemetry/*.json` explains why.",
+      "did": "Inspected `MujocoTaskAdapter.apply_policy_command` (line 517), `MujocoTaskAdapter.measurement` (line 620), `PrivilegedStagedController._plan` (lines 292, 515), and all 1,350 rollout telemetry files across the 45 policy-regime cells.",
+      "predictions": [],
+      "table": {
+        "head": [
+          "Policy or group",
+          "No offset: pick / read / lift",
+          "Readings 3°: pick / read / lift",
+          "Shift 1.5°: pick / read / lift",
+          "Shift 3°: pick / read / lift",
+          "Shift 5°: pick / read / lift",
+          "Step-1 floor draws (1.5 / 3 / 5°)"
+        ],
+        "rows": [
+          {
+            "cells": [
+              "lift_act_ft (of 30)",
+              "20 / 20 / 21",
+              "19 / 19 / 19",
+              "20 / 20 / 20",
+              "16 / 20 / 21",
+              "11 / 16 / 19",
+              "0 / 6 / 11 of 30"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "base summed (2 seeds, of 60)",
+              "36 / 36 / 41",
+              "37 / 38 / 42",
+              "40 / 40 / 46",
+              "32 / 40 / 48",
+              "22 / 33 / 37",
+              "0 / 12 / 22 of 60"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "off summed (2 seeds, of 60)",
+              "38 / 38 / 42",
+              "35 / 35 / 39",
+              "33 / 33 / 37",
+              "29 / 35 / 37",
+              "25 / 37 / 42",
+              "0 / 12 / 22 of 60"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "prev summed (2 seeds, of 60)",
+              "41 / 41 / 41",
+              "42 / 43 / 44",
+              "44 / 44 / 44",
+              "35 / 45 / 46",
+              "21 / 36 / 41",
+              "0 / 12 / 22 of 60"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "offprev summed (2 seeds, of 60)",
+              "38 / 38 / 43",
+              "41 / 41 / 45",
+              "42 / 42 / 46",
+              "30 / 39 / 44",
+              "27 / 43 / 47",
+              "0 / 12 / 22 of 60"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "Exp 51 pooled (8 policies, of 240)",
+              "153 / 153 / 167",
+              "155 / 157 / 170",
+              "159 / 159 / 173",
+              "126 / 159 / 175",
+              "95 / 149 / 167",
+              "0 / 48 / 88 of 240"
+            ],
+            "mark": "ours"
+          }
+        ]
+      },
+      "conclusion": "Commit 2b64ab8 updated `apply_policy_command` to gate on readings (`gate_on_readings = True`), but `adapter.measurement()` line 620 still checks `self.mujoco_qpos()[1] < self.bench.mujoco_low[1]` (-92.0 shoulder floor = -1.5433 rad) in the true frame. Because reset sits at -90.84 physical units (only +2.094 ACT-deg above -92.0), 0/30 draws at 1.5 deg, 6/30 at 3 deg, and 11/30 at 5 deg start below `bench.mujoco_low[1]` in the true frame and get invalidated at step 1 despite legal readings. Without that step-1 flag (`read`), 3-deg pickups are 20/30 on `lift_act_ft` and 159/240 pooled. The teacher avoided it because `_plan()` clips `observation_start` to `bench.mujoco_low` and writes it to `data.qpos`."
+    },
+    {
+      "title": "3. Why do sideways shifts cancel by step 250 while vertical closure error (dz) grows with the zero shift?",
+      "why": "Open-loop geometry predicts a 3 to 4 degree zero shift should miss by ~14 mm over a 200 mm reach, yet physical 30-frame lifts stayed at 21/30 at 3 deg and dropped to 16/30 (readings-frame) at 5 deg.",
+      "did": "Measured 30-rollout median joint and 3D jaw differences across steps 1, 30, 60, 90, 180, and 250 (`src/so_arm101_v2/simulation/closure.py`), and compared step-250 `lateral_median_mm`, `dz_median_mm`, `within_tolerance`, and `not_descended` across all 9 policies.",
+      "predictions": [],
+      "table": {
+        "head": [
+          "Policy",
+          "Metric at step 250",
+          "No offset",
+          "Readings 3 deg",
+          "Zero shift 1.5 deg",
+          "Zero shift 3 deg",
+          "Zero shift 5 deg"
+        ],
+        "rows": [
+          {
+            "cells": [
+              "lift_act_ft",
+              "Lat med / |dz| med (mm)",
+              "7.79 / 1.05",
+              "9.43 / 5.42",
+              "9.37 / 2.52",
+              "7.90 / 5.13",
+              "9.21 / 6.37"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "lift_act_ft",
+              "Within tol / Not desc (>6 mm)",
+              "16 / 9",
+              "12 / 12",
+              "14 / 9",
+              "15 / 10",
+              "9 / 14"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "base_s202",
+              "Lat med / |dz| med (mm)",
+              "6.54 / 1.13",
+              "7.60 / 4.58",
+              "6.65 / 2.28",
+              "6.75 / 4.25",
+              "7.94 / 6.43"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "base_s101",
+              "Lat med / |dz| med (mm)",
+              "10.51 / 1.73",
+              "6.61 / 4.77",
+              "5.83 / 2.35",
+              "6.50 / 4.71",
+              "8.92 / 6.20"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "base summed (of 60)",
+              "Within tol / Not desc (>6 mm)",
+              "30 / 16",
+              "31 / 14",
+              "37 / 8",
+              "32 / 14",
+              "21 / 23"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "off_s202",
+              "Lat med / |dz| med (mm)",
+              "4.32 / 3.08",
+              "5.42 / 3.46",
+              "5.59 / 3.60",
+              "5.67 / 3.58",
+              "6.04 / 4.36"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "off_s101",
+              "Lat med / |dz| med (mm)",
+              "4.49 / 2.66",
+              "4.17 / 3.21",
+              "4.93 / 2.27",
+              "5.12 / 2.74",
+              "4.02 / 4.91"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "off summed (of 60)",
+              "Within tol / Not desc (>6 mm)",
+              "35 / 12",
+              "33 / 17",
+              "32 / 16",
+              "32 / 17",
+              "32 / 12"
+            ],
+            "mark": "ours"
+          }
+        ]
+      },
+      "conclusion": "Even in Experiment 51 (`real_like_offset_v1`), replanning at step 30 already drove the readings of `shoulder_lift`, `elbow_flex`, and `wrist_flex` to the survey pose (`3.96 mm` jaw shift vs `4.11 mm` in `zero_shift_3deg_v1` at step 90), and eye-in-hand replanning after step 90 corrected `shoulder_pan` so the two 3-deg regimes converged within `0.94 mm` median 3D jaw distance by step 250. However, because the wrist camera looks down along the jaw axis, policies trained without offsets rely on joint readings for height `z`: on `lift_act_ft` and `base`, `dz_median_mm` rises from `1.05-1.73 mm` (0 deg) to `4.25-5.13 mm` (3 deg) and `6.20-6.43 mm` (5 deg, crossing the 6.0 mm not-descended bar on 14/30 and 23/60 rollouts), whereas `off` stays at `4.36-4.91 mm` (12/60 not descended) at 5 deg."
+    }
+  ],
+  "trust": [
+    {
+      "text": "Every rollout in all three zero-shift regimes (1.5, 3, 5 deg) uses the exact same 10 held-out placements and scaled per-episode random offset directions as `real_like_v1` and `real_like_offset_v1` (`EVAL_PHYSICS_SEED = 8`, `stream = 7`).",
+      "ok": true
+    },
+    {
+      "text": "The decision rule and all four predictions were registered in `notes/zero-shift-20261129-predictions.json` before any evaluation job ran.",
+      "ok": true
+    },
+    {
+      "text": "All 29 task-spooler jobs (513 to 541) finished with exit code 0, and every claim was verified against `src/so_arm101_v2/simulation/adapter.py` and the 1,350 per-rollout telemetry files.",
+      "ok": true
+    },
+    {
+      "text": "`MujocoTaskAdapter.measurement()` line 620 still checks `self.mujoco_qpos()[1] < self.bench.mujoco_low[1]` (-92.0 shoulder floor) in the true frame rather than the readings frame. Because reset sits at -90.84 physical units (+2.094 ACT-deg above -92.0), 6 of 30 draws at 3 deg and 11 of 30 at 5 deg are invalidated at step 1 even when their readings are legal and the arm lifts the cube 100 mm.",
+      "ok": false
+    },
+    {
+      "text": "`PrivilegedStagedController._plan()` clips `observation_start` to `bench.mujoco_low` and writes it back to `adapter.data.qpos` during `reset()`, so the scripted teacher ceiling (27, 27, 27, 26, 23) bypassed the step-1 shoulder-floor invalidations that hit the learned policies.",
+      "ok": false
+    },
+    {
+      "text": "Simulation only, 30 rollouts per cell (10 placements x 3 random offset directions). On the real arm the zero error is one fixed 5-joint vector, which could sit at a worst-case sign corner rather than the random draw median.",
+      "ok": false
+    },
+    {
+      "text": "Camera mount orientation is fixed to the gripper body; a separate camera-mount pitch error relative to the jaw tips is not varied.",
+      "ok": false
+    }
+  ],
+  "meaning": "By the pre-registered decision rule, `verdict = zero_error_hurts` (high-lift ACT scored 16/30 at 3 deg, falling into the tie-breaker where Experiment 51's pooled eight scored 126/240 <= 129). However, telemetry decomposition shows two distinct effects. First, at 3 degrees the entire drop in contract pickups (20 to 16 on `lift_act_ft`, 153 to 126 pooled) is an evaluation artifact in `MujocoTaskAdapter.measurement()` line 620, which checks the -92.0 shoulder floor in the true frame at step 1 on the 6 of 30 draws where `offset[1] > +2.094 deg`; physically, 21 of 30 rollouts on `lift_act_ft` (20 of 30 in the readings frame) and 175 of 240 pooled still complete the 30-frame strict-grasp lift because eye-in-hand replanning at `execute 30` cancels sideways offsets. Second, joint-zero errors genuinely degrade **vertical jaw height (`dz`)**: because height lies along the wrist camera's optical axis, policies trained without offsets rely on joint readings for height, so `dz_median_mm` on `lift_act_ft` climbs from `1.05 mm` (0 deg) to `2.52 mm` (1.5 deg), `5.13 mm` (3 deg), and `6.37 mm` (5 deg, where `not_descended` reaches 14/30 and readings-frame pickups drop to 16/30). This confirms that Experiment 70 (the physical bubble-level check) should run first to measure whether the real arm's zero errors exceed 3 degrees in the vertical plane, and `adapter.measurement()` line 620 should be patched before Experiment 75.",
+  "lesson": "When testing a coordinate-frame shift between readings and true state, check that every contract guard uses the same frame as the physical runner: updating the command gate in `apply_policy_command()` to use the readings frame while leaving `adapter.measurement()` line 620 on `self.mujoco_qpos()[1] < self.bench.mujoco_low[1]` turned 4 clean 100 mm lifts of `lift_act_ft` at 3 degrees (and 29 of 44 in Experiment 51 pooled) into step-1 safety invalidations.",
+  "next": [
+    {
+      "title": "Run Experiment 70 (bubble-level check of the physical arm's link angles)",
+      "why": "Measures the real zero errors on shoulder lift, elbow flex, and wrist flex before spending GPU hours on Experiment 75, and checks whether they align to push jaw height up by ~12 mm."
+    },
+    {
+      "title": "Patch `MujocoTaskAdapter.measurement()` line 620 to check the -92 shoulder floor in the readings frame under `joint_offset_pose`",
+      "why": "Eliminates the step-1 false invalidations whenever the start pose is shifted by more than +2.094 deg on shoulder lift while readings remain above -92.0."
+    },
+    {
+      "title": "Run Experiment 75 (retrain with shifted start poses) if residual zero errors exceed 3 degrees",
+      "why": "At 5 degrees, vertical closure error `dz` crosses the 6.0 mm tolerance on `base` (6.43 and 6.20 mm, 23/60 not descended), whereas `off` keeps `dz` at 4.36 and 4.91 mm (12/60 not descended)."
+    }
+  ],
+  "log": "",
+  "run": {
+    "state": "Finished",
+    "line": "Nov 29 · rehearsal + 27 evaluations + report (tsp 513 to 541, 55.0 min) · all exited 0",
+    "watch": [],
+    "command": "bash simulation_code/queue_zero_shift_20261129.sh",
+    "stages": [
+      {
+        "name": "Rehearsal gate (tsp 513)",
+        "note": "lift_act_ft and offprev_s202 on 2 placements under real_like_zero_shift_3deg_v1 at execute 30. Finished in 54.3 s (exit 0).",
+        "state": "done"
+      },
+      {
+        "name": "High-lift ACT evaluations (tsp 514 to 516)",
+        "note": "lift_act_ft across 3, 5, and 1.5 deg (30 rollouts each, ~110 s per cell). Pickups: 20 (1.5 deg), 16 (3 deg), 11 (5 deg).",
+        "state": "done"
+      },
+      {
+        "name": "base evaluations, seeds 202 & 101 (tsp 517 to 522)",
+        "note": "6 cells across 3, 5, and 1.5 deg (~115 s per cell). Summed pickups of 60: 40 (1.5 deg), 32 (3 deg), 22 (5 deg).",
+        "state": "done"
+      },
+      {
+        "name": "off evaluations, seeds 202 & 101 (tsp 523 to 528)",
+        "note": "6 cells across 3, 5, and 1.5 deg (~116 s per cell). Summed pickups of 60: 33 (1.5 deg), 29 (3 deg), 25 (5 deg).",
+        "state": "done"
+      },
+      {
+        "name": "prev evaluations, seeds 202 & 101 (tsp 529 to 534)",
+        "note": "6 cells across 3, 5, and 1.5 deg (~119 s per cell). Summed pickups of 60: 44 (1.5 deg), 35 (3 deg), 21 (5 deg).",
+        "state": "done"
+      },
+      {
+        "name": "offprev evaluations, seeds 202 & 101 (tsp 535 to 540)",
+        "note": "6 cells across 3, 5, and 1.5 deg (~116 s per cell). Summed pickups of 60: 42 (1.5 deg), 30 (3 deg), 27 (5 deg).",
+        "state": "done"
+      },
+      {
+        "name": "Report and analysis (tsp 541, 542)",
+        "note": "zero_shift_report.py wrote report.json in 0.09 s (verdict: zero_error_hurts); OpenClaw analysis wrote results.md, 60.json, patch.json.",
+        "state": "done"
+      }
     ],
-    "detail": []
-   },
-   {
-    "name": "Can I trust it?",
-    "gist": "Every rollout has a no-offset twin and the teacher still works from a shifted start. It is simulation only, with a random direction of error.",
-    "story": [
-     {
-      "kind": "checks",
-      "items": [
-       {
-        "text": "Every rollout is paired with the same placement and the same draw without an offset, and with a readings-only offset.",
+    "housekeeping": [
+      {
+        "text": "Built in commits 2b64ab8 and aad99db with unit tests in tests/test_physics_randomization.py",
         "ok": true
-       },
-       {
-        "text": "The scripted teacher, which knows the true pose, still works from a shifted start: 27 of 30 with no shift, 27 at 1.5 degrees, 26 at 3, 23 at 5.",
+      },
+      {
+        "text": "All 29 jobs (tsp 513 to 541) exited 0 and wrote report.json",
         "ok": true
-       },
-       {
-        "text": "The decision rule and four predictions were written down before the run.",
+      },
+      {
+        "text": "All 4 pre-registered predictions in notes/zero-shift-20261129-predictions.json scored against report.json",
         "ok": true
-       },
-       {
-        "text": "Simulation only.",
+      },
+      {
+        "text": "Drafted by the automatic analysis job; no separate research-log entry yet",
         "ok": false
-       },
-       {
-        "text": "30 rollouts per cell, so one cell alone is good to about 5 pickups.",
-        "ok": false
-       },
-       {
-        "text": "The offset points a random way each episode. The real arm has one fixed error that nobody has measured yet.",
-        "ok": false
-       }
-      ]
-     }
+      }
     ],
-    "detail": []
-   },
-   {
-    "name": "How it ran",
-    "gist": "Queued on Nov 29 at the front of the queue. Nothing has finished yet.",
-    "story": [
-     {
-      "kind": "listing",
-      "text": "stage                    result\nRehearsal                waiting\n27 evaluations           waiting\nReport                   waiting\nAutomatic analysis       waiting"
-     }
-    ],
-    "detail": [
-     {
-      "kind": "command",
-      "text": "bash simulation_code/queue_zero_shift_20261129.sh"
-     },
-     {
-      "kind": "files",
-      "files": [
-       {
+    "files": [
+      {
         "path": "notes/zero-shift-20261129.md",
-        "note": "why experiment 51 did not answer this, what was built, the rule"
-       },
-       {
+        "note": "experiment note with setup, teacher check, decision rule, and results"
+      },
+      {
         "path": "notes/zero-shift-20261129-predictions.json",
-        "note": "registered predictions"
-       },
-       {
+        "note": "the four predictions registered before the run"
+      },
+      {
+        "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/zero_shift_20261129/report.json",
+        "note": "pickups, successes, closure medians, paired diffs, and verdict"
+      },
+      {
         "path": "simulation_code/queue_zero_shift_20261129.sh",
-        "note": "the queue"
-       },
-       {
+        "note": "queue script for jobs 513 to 542"
+      },
+      {
         "path": "tools/zero_shift_report.py",
-        "note": "the report and the rule"
-       }
-      ]
-     }
+        "note": "aggregates the 27 new cells and 18 on-disk controls into report.json"
+      },
+      {
+        "path": "src/so_arm101_v2/contracts/physics.py",
+        "note": "PhysicsRegime.joint_offset_pose and real_like_zero_shift_{1p5deg,3deg,5deg}_v1"
+      },
+      {
+        "path": "src/so_arm101_v2/simulation/adapter.py",
+        "note": "MujocoTaskAdapter._shift_start_pose, gate_on_readings, and line 620 measurement check"
+      },
+      {
+        "path": "tests/test_physics_randomization.py",
+        "note": "unit tests for scaled offset draws and shifted start pose"
+      }
     ]
-   }
-  ]
- }
+  },
+  "post": {
+    "title": "60. If the arm's joint zeros are a few degrees wrong and each episode starts where the readings say 'start pose', do the existing policies still pick the cube up?",
+    "tldr": "By the rule I wrote down, yes, the zero error hurts: the pooled policies drop below the bar at the medium shift and fall further at the largest shift. But looking inside the rollouts split the drop in two: at the medium shift the lost pickups are really a simulator floor-check quirk at the start pose while the wrist camera steers the hand onto the cube anyway, whereas by the largest shift the jaws genuinely stop too high above the cube.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "Our earlier offset test shifted the joint readings but left the arm starting in the true reset pose, so the offset cancelled out. On the real arm, wrong zeros shift the physical start pose and the wrist camera with it.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "A policy is the neural network that looks through the wrist camera, reads the joint angles, and sends joint commands to pick up the cube. In the earlier offset experiment I tested wrong joint zeros by adding a random bias to the joint readings and taking it back off the commands. That barely changed the score, because the simulated arm still started in the exact true reset pose and moved relative to what it read."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* the real arm does not start in the true reset pose. The physical runner starts an episode by driving the joints until the readings match the recorded start pose. If the zeros are wrong, the readings match and the physical arm starts shifted, wrist camera included. On the live arm our high-lift policy missed nearly half its grasps by stopping high and short, and I needed to know whether a shifted start pose causes that."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Control baselines, pickups",
+              "No offset (real_like_v1)",
+              "Readings only, 3 deg (real_like_offset_v1)"
+            ],
+            "rows": [
+              [
+                "Scripted teacher ceiling (of 30)",
+                "27",
+                "27"
+              ],
+              [
+                "High-lift ACT (of 30)",
+                "20 (8 full wins)",
+                "19 (7 full wins)"
+              ],
+              [
+                "Experiment 51's eight policies, pooled (of 240)",
+                "153 (127 full wins)",
+                "155 (131 full wins)"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Read on pickups (the cube was grasped and lifted 20 mm for 30 frames) rather than full wins, because the high-lift ACT checkpoint loses full wins to fast gripper-release frames after the cube is already set down."
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "I added a simulation mode that places the arm where its readings equal the start pose, shifting the true arm and camera by the zero error. Then I evaluated nine existing policies across three shift sizes.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "No new training was needed. I built a start-pose shift flag into the physics regime so that after reset settles, the simulator places the arm at the reset pose minus the drawn joint offset. Its readings then equal the reset pose while the true arm and wrist camera sit off by the error, and the command gate checks the readings just like the physical runner does. I ran the live high-lift policy and all eight policies from the earlier offset experiment across a small, medium, and large shift, using the exact same episode draws as the controls."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* if pickups fall past the pre-written bar at the medium and large shifts, wrong zeros on the start pose hurt and we should measure the real arm's zeros and retrain with this shift. If they hold up, the live misses come from somewhere else."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Setting",
+              "Value"
+            ],
+            "rows": [
+              [
+                "Regimes built",
+                "real_like_zero_shift_1p5deg_v1 (1.5 deg), 3deg_v1 (3 deg), 5deg_v1 (5 deg)"
+              ],
+              [
+                "Offset draw",
+                "uniform in [-d, +d] per episode on the 5 arm joints, paired direction across all regimes"
+              ],
+              [
+                "Teacher ceiling (of 30)",
+                "27 (no shift), 27 (readings only), 27 (1.5 deg), 26 (3 deg), 23 (5 deg)"
+              ],
+              [
+                "Policies evaluated",
+                "high-lift ACT (lift_act_ft) + Experiment 51's 8 (base, off, prev, offprev on seeds 202 and 101)"
+              ],
+              [
+                "Rollouts per cell",
+                "30 (10 held-out placements x 3 draws), replanning every 30 actions"
+              ],
+              [
+                "Decision rule",
+                "hurts if <= 14/30 at 3 deg and <= 3-deg at 5 deg; not if >= 17 at both; else pooled 8 <= 129/240"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Predictions",
+        "gist": "I registered four predictions before the queue started. Three held, and the headline single-policy cutoff missed by two pickups so the tie-breaker rule decided.",
+        "story": [
+          {
+            "kind": "predictions",
+            "items": [
+              {
+                "text": "With the true start pose shifted by up to 3 degrees, the high-lift ACT picks the cube up 14 times or fewer in 30 (20 without an offset).",
+                "result": "failed"
+              },
+              {
+                "text": "Pickups of the high-lift ACT do not rise with the size of the shift: 1.5 degrees at least as many as 3, and 3 at least as many as 5.",
+                "result": "held"
+              },
+              {
+                "text": "At 1.5 degrees the high-lift ACT is within 3 pickups of its 20 without an offset.",
+                "result": "held"
+              },
+              {
+                "text": "At 3 degrees, the two policies trained with readings-only offsets (off) are not 5 or more pickups of 60 above the two baselines (base): experiment 51's randomization does not teach this.",
+                "result": "held"
+              }
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "At 3 degrees the high-lift ACT got 16 of 30 pickups (2 above the <= 14 cutoff), which put it in the pre-registered `otherwise` band where the pooled eight policies of Experiment 51 decide (`126 of 240 <= 129`). At 1.5, 3, and 5 degrees the high-lift ACT scored 20, 16, and 11 of 30; at 3 degrees `off` scored 29 of 60 against `base`'s 32 of 60. Source: `notes/zero-shift-20261129-predictions.json` and `report.json`."
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "A small start-pose shift costs nothing, a medium shift drops every policy and triggers the pooled hurt verdict, and a large shift cuts pickups nearly in half.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "On the official pickup counter, a tiny shift is harmless, the medium shift drops the live high-lift policy into the grey zone where the pooled eight decide, and the largest shift hurts across the board:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 30,
+              "rows": [
+                {
+                  "label": "Teacher, no shift",
+                  "value": 27,
+                  "note": "ceiling",
+                  "tone": "grey"
+                },
+                {
+                  "label": "Teacher, 3 deg shift",
+                  "value": 26,
+                  "note": "ceiling",
+                  "tone": "grey"
+                },
+                {
+                  "label": "Teacher, 5 deg shift",
+                  "value": 23,
+                  "note": "ceiling",
+                  "tone": "grey"
+                },
+                {
+                  "label": "High-lift ACT, no offset",
+                  "value": 20,
+                  "note": "8 wins",
+                  "tone": "grey"
+                },
+                {
+                  "label": "High-lift ACT, readings only",
+                  "value": 19,
+                  "note": "3 deg readings",
+                  "tone": "grey"
+                },
+                {
+                  "label": "High-lift ACT, 1.5 deg shift",
+                  "value": 20,
+                  "note": "8 wins",
+                  "tone": "blue"
+                },
+                {
+                  "label": "High-lift ACT, 3 deg shift",
+                  "value": 16,
+                  "note": "bar <= 14",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "High-lift ACT, 5 deg shift",
+                  "value": 11,
+                  "note": "2 wins",
+                  "tone": "bad",
+                  "strong": true
+                }
+              ]
+            },
+            "caption": "**Pickups out of 30 on the high-lift ACT and the scripted teacher.** At 3 degrees the high-lift ACT lands at 16 (between the 14 and 17 cutoffs), and at 5 degrees it drops to 11."
+          },
+          {
+            "kind": "text",
+            "text": "Because the live policy landed in the middle band at the medium shift, the decision rule fell through to the eight policies from the earlier offset experiment pooled together, which cleared the hurt threshold:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 240,
+              "rows": [
+                {
+                  "label": "Pooled eight, no offset",
+                  "value": 153,
+                  "note": "127 wins",
+                  "tone": "grey"
+                },
+                {
+                  "label": "Pooled eight, readings only",
+                  "value": 155,
+                  "note": "131 wins",
+                  "tone": "grey"
+                },
+                {
+                  "label": "Pooled eight, 1.5 deg shift",
+                  "value": 159,
+                  "note": "132 wins",
+                  "tone": "blue"
+                },
+                {
+                  "label": "Pooled eight, 3 deg shift",
+                  "value": 126,
+                  "note": "bar <= 129",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "Pooled eight, 5 deg shift",
+                  "value": 95,
+                  "note": "85 wins",
+                  "tone": "bad",
+                  "strong": true
+                }
+              ]
+            },
+            "caption": "**Pickups out of 240 pooled across Experiment 51's eight policies.** Dropping from 153 to 126 at 3 degrees crosses the <= 129 bar and sets the verdict to `zero_error_hurts`."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Policy or group",
+              "No offset",
+              "Readings 3 deg",
+              "Shift 1.5 deg",
+              "Shift 3 deg",
+              "Shift 5 deg"
+            ],
+            "rows": [
+              [
+                "teacher ceiling (of 30)",
+                "27",
+                "27",
+                "27",
+                "26",
+                "23"
+              ],
+              [
+                "lift_act_ft (of 30)",
+                "20 (8)",
+                "19 (7)",
+                "20 (8)",
+                "16 (5)",
+                "11 (2)"
+              ],
+              [
+                "base_s202 / s101 (of 30)",
+                "18 / 18",
+                "17 / 20",
+                "19 / 21",
+                "16 / 16",
+                "11 / 11"
+              ],
+              [
+                "off_s202 / s101 (of 30)",
+                "17 / 21",
+                "17 / 18",
+                "16 / 17",
+                "15 / 14",
+                "12 / 13"
+              ],
+              [
+                "prev_s202 / s101 (of 30)",
+                "19 / 22",
+                "19 / 23",
+                "21 / 23",
+                "17 / 18",
+                "9 / 12"
+              ],
+              [
+                "offprev_s202 / s101 (of 30)",
+                "20 / 18",
+                "21 / 20",
+                "21 / 21",
+                "15 / 15",
+                "12 / 15"
+              ],
+              [
+                "Exp 51 pooled (of 240)",
+                "153 (127)",
+                "155 (131)",
+                "159 (132)",
+                "126 (103)",
+                "95 (85)"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Source: `artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/zero_shift_20261129/report.json`."
+          }
+        ]
+      },
+      {
+        "name": "Why · the start floor",
+        "gist": "**At the medium shift, the lost pickups actually lifted the cube.** They were thrown out on the very first step because the simulator still checked the shoulder floor in the true frame.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**At the medium shift, the lost pickups actually lifted the cube.** When I read the rollout logs to see where the arm missed, the high-lift policy had physically grasped and lifted the cube all the way up on every one of the pickups it supposedly lost at the medium shift. What disqualified them was the simulator's own safety check on the first step. The recorded start pose parks the shoulder just above the software floor. When a random draw shifts the true shoulder down by a couple of degrees, the readings stay legal and the command gate lets the move through, but a second check in the measurement code still looks at the true shoulder angle and flags a bound violation on step one. Think of a referee blowing the whistle before the runner leaves the blocks while the race runs anyway."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "outcomes",
+              "column": "placement",
+              "legend": [
+                {
+                  "code": "p",
+                  "label": "picked up",
+                  "tone": "good"
+                },
+                {
+                  "code": "f",
+                  "label": "lifted, step-1 floor flag",
+                  "tone": "warn"
+                },
+                {
+                  "code": "l",
+                  "label": "lifted, limit hold",
+                  "tone": "soft"
+                },
+                {
+                  "code": "x",
+                  "label": "did not lift",
+                  "tone": "bad"
+                }
+              ],
+              "rows": [
+                {
+                  "label": "No offset",
+                  "cells": [
+                    "xxx",
+                    "ppp",
+                    "xxx",
+                    "ppp",
+                    "xxx",
+                    "ppl",
+                    "ppp",
+                    "ppp",
+                    "ppp",
+                    "ppp"
+                  ],
+                  "total": "20 / 30",
+                  "gap": false
+                },
+                {
+                  "label": "Readings only, 3 deg",
+                  "cells": [
+                    "xxx",
+                    "ppp",
+                    "xxx",
+                    "ppp",
+                    "xxx",
+                    "xpp",
+                    "ppp",
+                    "pxp",
+                    "ppp",
+                    "ppp"
+                  ],
+                  "total": "19 / 30",
+                  "gap": true
+                },
+                {
+                  "label": "Shifted start, 1.5 deg",
+                  "cells": [
+                    "xxx",
+                    "ppp",
+                    "xxx",
+                    "ppp",
+                    "xxx",
+                    "xpp",
+                    "ppp",
+                    "ppp",
+                    "ppp",
+                    "ppp"
+                  ],
+                  "total": "20 / 30",
+                  "gap": false
+                },
+                {
+                  "label": "Shifted start, 3 deg",
+                  "cells": [
+                    "xxx",
+                    "ppp",
+                    "xlx",
+                    "ppp",
+                    "pxx",
+                    "xpp",
+                    "pff",
+                    "fxp",
+                    "pfp",
+                    "ppp"
+                  ],
+                  "total": "16 / 30",
+                  "gap": false
+                },
+                {
+                  "label": "Shifted start, 5 deg",
+                  "cells": [
+                    "xxx",
+                    "ppf",
+                    "xlx",
+                    "ppl",
+                    "pxx",
+                    "xfp",
+                    "pff",
+                    "xlx",
+                    "fxp",
+                    "ppp"
+                  ],
+                  "total": "11 / 30",
+                  "gap": false
+                }
+              ]
+            },
+            "caption": "**Every rollout of the high-lift ACT across the 10 placements (3 draws each).** At 3 degrees, all 4 net pickup losses (`f` on placements 6, 7, 8) physically lifted the cube 99.9 to 103.5 mm and were only disqualified by the step-1 true-frame shoulder floor check."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Group",
+              "Metric",
+              "No offset",
+              "Shift 1.5 deg",
+              "Shift 3 deg",
+              "Shift 5 deg"
+            ],
+            "rows": [
+              [
+                "lift_act_ft (of 30)",
+                "Official contract pickups",
+                "20",
+                "20",
+                "16",
+                "11"
+              ],
+              [
+                "lift_act_ft (of 30)",
+                "Pickups with readings-frame floor check",
+                "20",
+                "20",
+                "20 (+4)",
+                "16 (+5)"
+              ],
+              [
+                "lift_act_ft (of 30)",
+                "Physical 30-frame strict-grasp lifts",
+                "21",
+                "20",
+                "21",
+                "19"
+              ],
+              [
+                "Exp 51 pooled (of 240)",
+                "Official contract pickups",
+                "153",
+                "159",
+                "126",
+                "95"
+              ],
+              [
+                "Exp 51 pooled (of 240)",
+                "Pickups with readings-frame floor check",
+                "153",
+                "159",
+                "159 (+33)",
+                "149 (+54)"
+              ],
+              [
+                "Exp 51 pooled (of 240)",
+                "Physical 30-frame strict-grasp lifts",
+                "167",
+                "173",
+                "175",
+                "167"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Code: `MujocoTaskAdapter.measurement()` (`src/so_arm101_v2/simulation/adapter.py` line 620) checks `self.mujoco_qpos()[1] < self.bench.mujoco_low[1]` (-1.5433 rad = -92.0 physical units). Because reset sits at -90.84 physical units (+2.094 ACT-deg above -92.0), 0/30 draws at 1.5 deg, 6/30 at 3 deg (`pose_000_r2`, `pose_002_r2`, `pose_006_r1`, `pose_006_r2`, `pose_007_r0`, `pose_008_r1`), and 11/30 at 5 deg start below `bench.mujoco_low[1]` at step 0. The scripted teacher escaped this because `PrivilegedStagedController._plan()` clips `observation_start` to `bench.mujoco_low` and writes it back to `data.qpos`."
+          }
+        ]
+      },
+      {
+        "name": "Why · height vs sideways",
+        "gist": "**The wrist camera fixes sideways shifts and misses vertical ones.** Because the camera looks straight down the gripper, it steers sideways onto the cube, while wrong joint readings make the jaws stop too high.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**The wrist camera fixes sideways shifts and misses vertical ones.** Why did the policies still grab the cube at the medium shift when the whole arm started crooked? Two reasons showed up in the joint traces. First, even in the earlier readings-only experiment, replanning partway through the opening survey move already drove the shoulder, elbow, and wrist to the shifted survey pose, so the two experiments were already in almost the same place when the camera took its survey look. Second, the camera rides on the hand: when the hand starts to the left, the cube appears to the right in the image, and replanning on the way down steers the jaws back over the cube. What the downward-looking camera cannot easily see is height above the table. Policies trained without joint offsets trust the joint readings for height, so as the zero error grows, their jaws stop higher and higher above the cube until the largest shift pushes them past the grasp margin:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "policy and zero-shift size",
+              "log": false,
+              "marks": [
+                {
+                  "y": 6.0,
+                  "label": "not-descended limit, 6 mm"
+                }
+              ],
+              "bars": [
+                {
+                  "label": "lift 0°",
+                  "value": 1.05,
+                  "tone": "grey",
+                  "top": "9 high"
+                },
+                {
+                  "label": "lift 1.5°",
+                  "value": 2.52,
+                  "tone": "blue",
+                  "top": "9 high"
+                },
+                {
+                  "label": "lift 3°",
+                  "value": 5.13,
+                  "tone": "accent",
+                  "top": "10 high"
+                },
+                {
+                  "label": "lift 5°",
+                  "value": 6.37,
+                  "tone": "bad",
+                  "top": "14 high"
+                },
+                {
+                  "label": "base 0°",
+                  "value": 1.13,
+                  "tone": "grey",
+                  "top": "9 high"
+                },
+                {
+                  "label": "base 3°",
+                  "value": 4.25,
+                  "tone": "accent",
+                  "top": "8 high"
+                },
+                {
+                  "label": "base 5°",
+                  "value": 6.43,
+                  "tone": "bad",
+                  "top": "12 high"
+                },
+                {
+                  "label": "off 0°",
+                  "value": 3.08,
+                  "tone": "grey",
+                  "top": "8 high"
+                },
+                {
+                  "label": "off 3°",
+                  "value": 3.58,
+                  "tone": "blue",
+                  "top": "8 high"
+                },
+                {
+                  "label": "off 5°",
+                  "value": 4.36,
+                  "tone": "good",
+                  "top": "6 high"
+                }
+              ]
+            },
+            "caption": "**Median vertical jaw-to-cube gap `dz` at step 250 in mm, labelled with how many of 30 rollouts stopped more than 6 mm high (`not_descended`).** `base` and `off` bars show seed 202 (seed 101 follows the same pattern: `base` 1.73 -> 4.71 -> 6.20 mm, `off` 2.66 -> 2.74 -> 4.91 mm)."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Policy",
+              "No offset lat / dz (not desc)",
+              "Shift 1.5° lat / dz (not desc)",
+              "Shift 3° lat / dz (not desc)",
+              "Shift 5° lat / dz (not desc)"
+            ],
+            "rows": [
+              [
+                "lift_act_ft",
+                "7.79 / 1.05 mm (9)",
+                "9.37 / 2.52 mm (9)",
+                "7.90 / 5.13 mm (10)",
+                "9.21 / 6.37 mm (14)"
+              ],
+              [
+                "base_s202",
+                "6.54 / 1.13 mm (9)",
+                "6.65 / 2.28 mm (6)",
+                "6.75 / 4.25 mm (8)",
+                "7.94 / 6.43 mm (12)"
+              ],
+              [
+                "base_s101",
+                "10.51 / 1.73 mm (7)",
+                "5.83 / 2.35 mm (2)",
+                "6.50 / 4.71 mm (6)",
+                "8.92 / 6.20 mm (11)"
+              ],
+              [
+                "off_s202",
+                "4.32 / 3.08 mm (8)",
+                "5.59 / 3.60 mm (9)",
+                "5.67 / 3.58 mm (8)",
+                "6.04 / 4.36 mm (6)"
+              ],
+              [
+                "off_s101",
+                "4.49 / 2.66 mm (4)",
+                "4.93 / 2.27 mm (7)",
+                "5.12 / 2.74 mm (9)",
+                "4.02 / 4.91 mm (6)"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Source: `report.json` `cells.*.{lateral_median_mm, dz_median_mm, not_descended}`."
+          }
+        ]
+      },
+      {
+        "name": "Why · offset training",
+        "gist": "**Readings-only offset training did not beat the baseline at the medium shift, and edged ahead only at the largest shift.** Because the two regimes already match after the first replan, offset training helps only when vertical error crosses the grasp margin.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Readings-only offset training did not beat the baseline at the medium shift, and edged ahead only at the largest shift.** Before the run I predicted that the policies trained with readings-only offsets would not beat the plain baselines at the medium shift, and they did not. At the medium shift, the vertical gap of the plain baseline is still just inside the jaw pad margin, so the baseline still catches the cube. At the largest shift, where the plain baseline's jaws stop above the margin on nearly half the tries, the offset-trained arms keep their vertical gap smaller and pull slightly ahead:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 60,
+              "rows": [
+                {
+                  "label": "base, no offset",
+                  "value": 36,
+                  "note": "35 wins",
+                  "tone": "grey"
+                },
+                {
+                  "label": "off, no offset",
+                  "value": 38,
+                  "note": "34 wins",
+                  "tone": "grey"
+                },
+                {
+                  "label": "base, 3 deg shift",
+                  "value": 32,
+                  "note": "30 wins",
+                  "tone": "grey"
+                },
+                {
+                  "label": "off, 3 deg shift",
+                  "value": 29,
+                  "note": "26 wins",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "prev, 3 deg shift",
+                  "value": 35,
+                  "note": "25 wins",
+                  "tone": "grey"
+                },
+                {
+                  "label": "offprev, 3 deg shift",
+                  "value": 30,
+                  "note": "22 wins",
+                  "tone": "blue"
+                },
+                {
+                  "label": "base, 5 deg shift",
+                  "value": 22,
+                  "note": "20 wins",
+                  "tone": "grey"
+                },
+                {
+                  "label": "off, 5 deg shift",
+                  "value": 25,
+                  "note": "23 wins",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "prev, 5 deg shift",
+                  "value": 21,
+                  "note": "20 wins",
+                  "tone": "grey"
+                },
+                {
+                  "label": "offprev, 5 deg shift",
+                  "value": 27,
+                  "note": "22 wins",
+                  "tone": "blue",
+                  "strong": true
+                }
+              ]
+            },
+            "caption": "**Pickups out of 60 (two seeds summed) for the four arms of Experiment 51.** At 3 degrees `off` trails `base` (29 vs 32); at 5 degrees `off` and `offprev` beat `base` and `prev` (25 and 27 vs 22 and 21; or 37 and 43 vs 33 and 36 without the step-1 floor flag)."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Source: `report.json` `experiment_51_by_arm_pickups_of_60`."
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "The draws and rules are cleanly paired, and the telemetry exposed a step-one shoulder-floor quirk in the evaluator that inflated the medium-shift drop.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "Every rollout across all three shift sizes uses the exact same unseen placements and scaled offset directions as the no-offset and readings-only controls.",
+                "ok": true
+              },
+              {
+                "text": "The decision rule and all four predictions were registered before any evaluation job started.",
+                "ok": true
+              },
+              {
+                "text": "All twenty-nine queue jobs finished cleanly and were checked down to the per-rollout telemetry and simulator code.",
+                "ok": true
+              },
+              {
+                "text": "The measurement code still checks the shoulder floor in the true frame at step one, which falsely disqualifies six of thirty draws at the medium shift and eleven at the largest shift even when the readings are legal and the arm lifts the cube.",
+                "ok": false
+              },
+              {
+                "text": "The scripted teacher clips the start pose back inside the true floor during reset, so the teacher ceiling did not face that step-one disqualification.",
+                "ok": false
+              },
+              {
+                "text": "Simulation only, with random offset directions per episode. The real arm has one fixed error vector, which can sit at a bad sign corner where shoulder, elbow, and wrist errors all stack in height.",
+                "ok": false
+              },
+              {
+                "text": "The camera mount is fixed to the hand; a separate camera-mount pitch tilt relative to the jaws is not tested here.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Takeaway",
+        "gist": "Eye-in-hand replanning forgives a sideways zero error and does not forgive a height error. And when you shift a coordinate frame in simulation, make sure every contract guard shifts with it.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Eye-in-hand replanning forgives a sideways zero error and does not forgive a height error. Because the wrist camera rides on the hand and looks down, a sideways shift moves the cube in the image and gets corrected on the way down, whereas height sits along the camera's line of sight and the policy trusts the joint readings for it. And whenever you split the readings frame from the true frame in a simulator, check every safety guard: leaving one floor check on the true frame turned clean pickups into step-one disqualifications."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Measure the real arm's link angles with the bubble level first, fix the step-one shoulder-floor check in the adapter, and only retrain with shifted start poses if the real zero error stays large.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Are the real arm's joint-zero errors inside the range we randomized in simulation?",
+                "why": "The bubble-level check (Experiment 70) measures the real zero errors on shoulder lift, elbow, and wrist flex directly, showing whether they stack in height or exceed 3 degrees before we spend GPU hours retraining."
+              },
+              {
+                "title": "Patch the shoulder-floor check in MujocoTaskAdapter.measurement to use the readings frame",
+                "why": "Fixes line 620 of src/so_arm101_v2/simulation/adapter.py so shifted start poses with legal readings above -92 are not invalidated at step 1."
+              },
+              {
+                "title": "Can a policy trained with shifted start poses learn jaw height from the camera image?",
+                "why": "If residual zero errors exceed 3 degrees (Experiment 75), training with shifted start poses after the baseline redo (Experiment 61) tests whether the policy can hold vertical error under the 6 mm margin."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "All twenty-nine jobs finished cleanly in under an hour at the front of the queue.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "jobs        stage                                   result\n513         rehearsal (2 policies x 2 placements)   ok       54 s\n514 to 516  high-lift ACT (3, 5, 1.5 deg)           ok       20 / 16 / 11 of 30\n517 to 522  base, seeds 202 and 101                 ok       40 / 32 / 22 of 60\n523 to 528  off, seeds 202 and 101                  ok       33 / 29 / 25 of 60\n529 to 534  prev, seeds 202 and 101                 ok       44 / 35 / 21 of 60\n535 to 540  offprev, seeds 202 and 101              ok       42 / 30 / 27 of 60\n541         zero_shift_report.py                    ok       report.json, zero_error_hurts"
+          },
+          {
+            "kind": "text",
+            "text": "Everything ran at the front of the task spooler ahead of the baseline redo queue and finished without a single retry."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "command",
+            "text": "bash simulation_code/queue_zero_shift_20261129.sh"
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/zero-shift-20261129.md",
+                "note": "the experiment note and pre-registered decision rule"
+              },
+              {
+                "path": "notes/zero-shift-20261129-predictions.json",
+                "note": "the four predictions registered before the run"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/zero_shift_20261129/report.json",
+                "note": "summary counts, closure medians, paired diffs, and verdict"
+              },
+              {
+                "path": "simulation_code/queue_zero_shift_20261129.sh",
+                "note": "queue script for jobs 513 to 542"
+              },
+              {
+                "path": "tools/zero_shift_report.py",
+                "note": "builds report.json from the 27 cells and on-disk controls"
+              },
+              {
+                "path": "src/so_arm101_v2/contracts/physics.py",
+                "note": "PhysicsRegime.joint_offset_pose and the three zero-shift regimes"
+              },
+              {
+                "path": "src/so_arm101_v2/simulation/adapter.py",
+                "note": "_shift_start_pose, gate_on_readings, and the line 620 measurement check"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
 }
