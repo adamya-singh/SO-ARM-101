@@ -85,4 +85,13 @@ everything queued behind it waits.
 
 ## Results
 
-(not run yet)
+### Rehearsal (2026-11-29, tsp 543, passed)
+
+Every path of the queue ran on toy sizes in 2,384 s: two trainings, their cells, the selection, the longer run, the
+length choice and the report. One whole 100-placement cell under real-like physics took 1,120.9 s (about 19 minutes)
+with a 20-step toy policy, whose every episode ended in a safety invalidation; a trained policy's cell may take
+longer. At that figure the 84 cells are about 26 hours, not the 34 estimated above, and the total stays at about 11
+to 13 days. The rehearsal does not measure steady training speed (its runs are 20 and 40 steps); the 75 samples a
+second is still experiment 56's.
+
+The sweep has not run yet.

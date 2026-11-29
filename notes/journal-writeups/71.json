@@ -37,13 +37,13 @@
  ],
  "run": {
   "state": "Running: queued",
-  "line": "Queued Nov 29 · 7 stages · nothing finished yet",
+  "line": "Queued Nov 29 · rehearsal passed · the sweep waits behind experiments 61 to 63",
   "command": "bash simulation_code/queue_vla_baselines_20261129.sh smolvla",
   "stages": [
    {
     "name": "Rehearsal",
-    "note": "",
-    "state": "waiting"
+    "note": "passed Nov 29: every path ran on toy sizes; one 100-placement cell took 1,121 s",
+    "state": "done"
    },
    {
     "name": "Sweep: 18 trainings, each then scored",
@@ -245,11 +245,11 @@
    },
    {
     "name": "How it ran",
-    "gist": "Queued on Nov 29 at the end of the queue, behind experiments 61 to 63. Nothing has finished yet. Estimated at 11 to 13 days from experiment 56's log; the rehearsal measures it.",
+    "gist": "Queued on Nov 29 at the end of the queue, behind experiments 61 to 63. The rehearsal passed; the sweep has not started. Estimated at 11 to 13 days from experiment 56's log; the rehearsal measures it.",
     "story": [
      {
       "kind": "listing",
-      "text": "stage                                       result\nRehearsal                                   waiting\nSweep: 18 trainings, each then scored       waiting\nPick the setting                            waiting\nDouble length: 3 trainings, scored          waiting\nPick the length                             waiting\nReport against the ACT                      waiting\nAutomatic analysis                          waiting"
+      "text": "stage                                       result\nRehearsal                                   ok\nSweep: 18 trainings, each then scored       waiting\nPick the setting                            waiting\nDouble length: 3 trainings, scored          waiting\nPick the length                             waiting\nReport against the ACT                      waiting\nAutomatic analysis                          waiting"
      }
     ],
     "detail": [
