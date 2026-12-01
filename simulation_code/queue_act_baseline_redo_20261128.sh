@@ -22,10 +22,13 @@
 # Order in the queue is what puts the selection after the sweep (tsp here takes one -D id per job and runs one job at a
 # time); a selection that starts before its runs exist fails by itself and everything after it is skipped.
 #
-# No CUDA_LAUNCH_BLOCKING (experiment 51 set it; it nearly doubles the run time, and experiments 58 and 59 ran 19 trainings
-# without it). The trainer's default speed path. A training job whose result.json exists is skipped; one that exits
-# non-zero is retried once by the wrapper, which resumes from scratch.pt (written every 2,500 steps), and says so in
-# runs/<name>/retry.log.
+# CUDA_LAUNCH_BLOCKING=1 since 2026-12-01 (ABR_CUDA_BLOCKING=0 turns it off). The script first ran without it (experiment
+# 51 set it; it nearly doubles the run time, and experiments 58 and 59 ran 19 trainings without it), with one retry. After
+# the restart of 2026-11-30, 14 of the first 19 sweep trainings died twice with "RuntimeError: CUDA error: unknown error"
+# at random steps (2,840 to 24,640 of 40,000), the second attempt often within minutes. The root cause is not known;
+# blocking launches are the workaround that held in experiment 51. The trainer's default speed path otherwise. A training
+# job whose result.json exists is skipped; one that exits non-zero is retried by the wrapper, up to ABR_ATTEMPTS (4)
+# attempts in all, each resuming from scratch.pt (written every 2,500 steps); runs/<name>/retry.log says what happened.
 #
 # The 100 placements: feature_probes_20261118's suite (seed 31) was screened on the 30 mm lift scenes; on the 100 mm
 # lift scene the teacher completes 80 of them (cells/teacher__so101_servo_lift100). So the first job screens a new
@@ -93,19 +96,23 @@ resolve() {   # resolve <sweep SETTING SEED | length SEED | arm ARM SEED>: sets 
 
 train() {     # train KIND..: one training; skipped when finished, retried once from the scratch checkpoint when it fails
   resolve "$@"
-  local out=$T/runs/$NAME rc where
+  local out=$T/runs/$NAME rc where attempt=1 attempts=${ABR_ATTEMPTS:-4}
   [ -f "$out/result.json" ] && { echo "TRAIN $NAME: result.json exists, skipped"; return 0; }
   mkdir -p "$out"
-  local cmd=($TRAINER --scene "$REL30" --output-dir "$out" --data-dirs "$CAP" --seed "$SEED" --run-name "abr-$NAME" --tranche "$TRANCHE"
+  local cmd=(env CUDA_LAUNCH_BLOCKING=${ABR_CUDA_BLOCKING:-1} $TRAINER --scene "$REL30" --output-dir "$out" --data-dirs "$CAP" --seed "$SEED" --run-name "abr-$NAME" --tranche "$TRANCHE"
              $ACT_ARGS --execs 30 --steps "$RSTEPS" --lr "$LR" --backbone-lr "$BB" --kl-weight "$KL" "${EXTRA[@]}" "${REH[@]}")
   echo "TRAIN $NAME: ${cmd[*]}"
-  "${cmd[@]}" 2>&1 | tee -a "$out/train.log"; rc=${PIPESTATUS[0]}
-  [ "$rc" = 0 ] && [ -f "$out/result.json" ] && return 0
-  where=$($PY -c "import json; print(json.load(open('$out/progress.json')).get('step', 0))" 2>/dev/null || echo unknown)
-  echo "[$(date '+%F %T')] attempt 1 exited $rc at step $where; scratch.pt $([ -f "$out/scratch.pt" ] && echo present || echo absent). Retrying once: the trainer resumes from scratch.pt if it is there, else from step 0." | tee -a "$out/retry.log"
-  "${cmd[@]}" 2>&1 | tee -a "$out/train.log"; rc=${PIPESTATUS[0]}
-  [ "$rc" = 0 ] && [ ! -f "$out/result.json" ] && rc=1
-  echo "[$(date '+%F %T')] attempt 2 exited $rc$([ "$rc" = 0 ] && echo ': finished' || echo ': FAILED, not retried again')" | tee -a "$out/retry.log"
+  while :; do
+    "${cmd[@]}" 2>&1 | tee -a "$out/train.log"; rc=${PIPESTATUS[0]}
+    [ "$rc" = 0 ] && [ ! -f "$out/result.json" ] && rc=1
+    [ "$rc" = 0 ] && { [ $attempt = 1 ] || echo "[$(date '+%F %T')] attempt $attempt exited 0: finished" | tee -a "$out/retry.log"; return 0; }
+    where=$($PY -c "import json; print(json.load(open('$out/progress.json')).get('step', 0))" 2>/dev/null || echo unknown)
+    if [ $attempt -ge $attempts ]; then
+      echo "[$(date '+%F %T')] attempt $attempt exited $rc at step $where: FAILED, not retried again" | tee -a "$out/retry.log"; break
+    fi
+    echo "[$(date '+%F %T')] attempt $attempt exited $rc at step $where; scratch.pt $([ -f "$out/scratch.pt" ] && echo present || echo absent). Retrying (attempt $((attempt + 1)) of $attempts) after 60 s: the trainer resumes from scratch.pt if it is there, else from step 0." | tee -a "$out/retry.log"
+    attempt=$((attempt + 1)); sleep 60
+  done
   return "$rc"
 }
 
