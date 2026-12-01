@@ -102,8 +102,12 @@ class PhysicalCommandEvaluation:
 
 
 def load_physical_calibration(
-    name: str = "physical_inference_calibration_20260620.json",
+    name: str = "physical_inference_calibration_20261201.json",
 ) -> PhysicalCalibration:
+    # 20261201 = the 20260620 calibration with the pan servo's homing offset moved a quarter turn (-1374 -> 1698, i.e.
+    # +1024 ticks on every reading): the reprinted shoulder part went onto the pan horn one screw position (90 degrees)
+    # over. Ranges are unchanged, so normalized pan values mean what they did. The June file stays for the legacy
+    # coordinate contract and the January dataset's inventory, which pin it by hash.
     payload = load_json_resource(name)
     if not isinstance(payload, dict) or tuple(payload) != JOINT_NAMES:
         raise ValueError("physical calibration keys are not in canonical order")

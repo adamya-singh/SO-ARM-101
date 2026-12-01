@@ -1,0 +1,348 @@
+<title>Bubble Level Check</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a workbench. The arm on the left as the thing you look at, one instruction card on the right, the log underneath. */
+:root {
+  --bg: #f3f4f1; --panel: #ffffff; --ink: #1c211e; --muted: #5f6b64; --line: #d9ddd6;
+  --level: #c9a400; --level-ink: #6a5600; --go: #1f7a55; --go-ink: #ffffff; --bad: #b3402e; --arm: #8d968f; --arm-hi: #2f8f6b; --stage: #e6e9e3;
+  --display: "Space Grotesk", "Inter", system-ui, sans-serif; --body: "Inter", system-ui, sans-serif; --mono: "JetBrains Mono", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #151816; --panel: #1d211f; --ink: #e9ece8; --muted: #9aa69f; --line: #2f3632;
+  --level: #f0cc2e; --level-ink: #f5dd7a; --go: #3fae80; --go-ink: #0c1a14; --bad: #ef7f6c; --arm: #7d8780; --arm-hi: #55c79a; --stage: #101311; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #151816; --panel: #1d211f; --ink: #e9ece8; --muted: #9aa69f; --line: #2f3632;
+  --level: #f0cc2e; --level-ink: #f5dd7a; --go: #3fae80; --go-ink: #0c1a14; --bad: #ef7f6c; --arm: #7d8780; --arm-hi: #55c79a; --stage: #101311; color-scheme: dark }
+body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.5;
+  padding-block: 20px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.wrap { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; }
+h1 { font-family: var(--display); font-size: 22px; font-weight: 600; margin: 0; text-wrap: balance; }
+header p { margin: 0; color: var(--muted); }
+.bench { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: stretch; }
+@media (max-width: 760px) { .bench { grid-template-columns: minmax(0, 1fr); } }
+.stage { position: relative; background: var(--stage); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; min-height: 380px; aspect-ratio: 5 / 4; max-width: 100%; }
+.stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.stage .hint { position: absolute; left: 12px; bottom: 10px; font-size: 12px; color: var(--muted); pointer-events: none; }
+.stage .tag { position: absolute; left: 12px; top: 10px; font-family: var(--mono); font-size: 12px; color: var(--level-ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.rail { display: flex; gap: 5px; flex-wrap: wrap; }
+.rail button { font-family: var(--mono); font-size: 12px; width: 34px; height: 26px; border-radius: 6px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; }
+.rail button.done { background: var(--go); color: var(--go-ink); border-color: var(--go); }
+.rail button.now { border-color: var(--level); color: var(--ink); box-shadow: inset 0 0 0 1px var(--level); }
+.rail button:focus-visible, .act:focus-visible, .ghost:focus-visible { outline: 2px solid var(--level); outline-offset: 2px; }
+.eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+h2 { font-family: var(--display); font-size: 19px; font-weight: 600; margin: 0; text-wrap: balance; }
+ol.how { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+.act { font: 600 15px var(--body); background: var(--go); color: var(--go-ink); border: 0; border-radius: 8px; padding: 13px 16px; cursor: pointer; }
+.act[disabled] { opacity: .55; cursor: default; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; }
+.ghost { font: 500 13px var(--body); background: transparent; color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; cursor: pointer; }
+.status { font-size: 14px; color: var(--muted); min-height: 21px; }
+.status.bad { color: var(--bad); } .status.good { color: var(--go); }
+.fallback { font-family: var(--mono); font-size: 13px; background: var(--stage); border: 1px dashed var(--line); border-radius: 8px; padding: 10px; user-select: all; overflow-wrap: anywhere; }
+.reading { font-family: var(--mono); font-size: 28px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.reading small { font-size: 13px; color: var(--muted); font-weight: 400; }
+.log { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 6px 10px 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; white-space: nowrap; }
+th { font-weight: 500; color: var(--muted); font-size: 12px; }
+td.num { font-family: var(--mono); }
+.verdict { margin-top: 12px; font-size: 15px; }
+.verdict b { font-weight: 600; }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Bubble level check</h1>
+    <p>Experiment 70. Are the arm's joint zeros within 3 degrees? The Move, Raise and Lower buttons move the real arm, slowly and through the safety gate. Keep hands clear when you press one.</p>
+  </header>
+
+  <div class="bench">
+    <div class="stage" id="stage">
+      <canvas id="view" aria-label="3D view of the arm with the level's position marked in yellow"></canvas>
+      <div class="tag" id="tag">loading the arm</div>
+      <div class="hint">drag to turn, scroll to zoom</div>
+    </div>
+
+    <section class="card" aria-live="polite">
+      <div class="rail" id="rail" role="tablist" aria-label="Steps"></div>
+      <div class="eyebrow" id="eyebrow"></div>
+      <h2 id="title"></h2>
+      <ol class="how" id="how"></ol>
+      <button class="act" id="act" type="button"></button>
+      <div class="row" id="extra"></div>
+      <div class="status" id="status"></div>
+      <div class="fallback" id="fallback" hidden></div>
+      <div id="result"></div>
+    </section>
+  </div>
+
+  <section class="log">
+    <table>
+      <thead><tr><th>Step</th><th>Link</th><th>Tilt the simulator believes</th><th>Note</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="4" style="color:var(--muted)">Readings appear here as you record them.</td></tr></tbody>
+    </table>
+    <div class="verdict" id="verdict"></div>
+  </section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+const LINK_NAME = { table: "Table", upper_arm: "Upper arm", lower_arm: "Forearm", wrist: "Wrist block" };
+const COPY = {
+  t0: { title: "First, check the table", how: [
+      "Leave the arm where it is. Torque is off, so every joint moves freely by hand.",
+      "Put the level on the table right next to the arm's base, pointing the way the arm reaches (front to back).",
+      "If the bubble is not centred, shim the table or the board until it is. Every later reading assumes the base is level."],
+    act: "The table is level" },
+  u: { title: "Upper arm, flat forward", how: [
+      "Keep hands clear and press Move the arm here. The arm swings its upper arm (shoulder to elbow) flat forward by itself and holds, gripper folded up.",
+      "Lay the level along the upper arm's long flat plate, now facing up, pointing along the arm. Yellow block in the picture.",
+      "Look at the bubble. Use Raise or Lower to tip the far (elbow) end until the bubble is centred. Take your hands off before each press.",
+      "Press Bubble is centred, record it."],
+    act: "Bubble is centred, record it" },
+  f: { title: "Forearm, level", how: [
+      "Keep hands clear and press Move the arm here. The upper arm goes to its pictured angle (@) and the forearm (elbow to wrist) holds where the simulator thinks level is.",
+      "Lay the level along the forearm's flat top, pointing along the arm.",
+      "Use Raise or Lower to tip the far (wrist) end until the bubble is centred. Only the elbow moves.",
+      "Press Bubble is centred, record it."],
+    act: "Bubble is centred, record it" },
+  w: { title: "Wrist block, level", how: [
+      "Keep hands clear and press Move the arm here. The forearm goes to its pictured angle (@) and the wrist holds where the simulator thinks level is.",
+      "Lay the level on the flat top of the wrist block, the squarish servo holder between forearm and gripper, pointing along the arm. Any flat face of that block works, top or underside.",
+      "Use Raise or Lower to tip the far (gripper) end until the bubble is centred. Only the wrist moves.",
+      "Press Bubble is centred, record it."],
+    act: "Bubble is centred, record it" },
+};
+const VARIANT = { f1: "leaning back", f2: "upright", f3: "leaning forward", w1: "level", w2: "tilted up", w3: "tilted down" };
+const REPEAT = { u2: "This repeat starts from a different side: press Lower 1° three times first, then come back up to centred. It shows how much play the gears have.", u3: "Once more: press Raise 1° three times first, then come back down to centred." };
+const JOINT = { u: "shoulder_lift", f: "elbow_flex", w: "wrist_flex" };
+
+let DATA = null, db = null, room = null, canSend = "off";
+let readings = {}, summary = null, current = null, waiting = null, tableOk = false, arm = null, busy = null;
+const $ = (id) => document.getElementById(id);
+
+function stepById(id) { return DATA.steps.find((s) => s.id === id); }
+function isDone(s) { return s.id === "t0" ? tableOk : !!readings[s.id]; }
+function firstOpen() { return (DATA.steps.find((s) => !isDone(s)) || DATA.steps[DATA.steps.length - 1]).id; }
+
+function renderRail() {
+  const rail = $("rail"); rail.textContent = "";
+  DATA.steps.forEach((s) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = s.id; b.id = "rail-" + s.id;
+    b.className = (isDone(s) ? "done " : "") + (s.id === current ? "now" : "");
+    b.setAttribute("aria-label", "Step " + s.id + (isDone(s) ? ", recorded" : ""));
+    b.addEventListener("click", () => show(s.id));
+    rail.appendChild(b);
+  });
+}
+
+function show(id) {
+  current = id;
+  const s = stepById(id), c = COPY[id] || COPY[id[0]];
+  const n = DATA.steps.indexOf(s) + 1;
+  $("eyebrow").textContent = "Step " + n + " of " + DATA.steps.length + " · " + LINK_NAME[s.link];
+  $("title").textContent = c.title + (id !== "t0" ? " (" + id.slice(1) + " of 3)" : "");
+  const how = $("how"); how.textContent = "";
+  c.how.forEach((line, i) => {
+    const li = document.createElement("li");
+    li.textContent = line.replace("(@)", "(" + (VARIANT[id] || "") + ")");
+    how.appendChild(li);
+  });
+  if (REPEAT[id]) { const li = document.createElement("li"); li.textContent = REPEAT[id]; how.appendChild(li); }
+  $("act").textContent = isDone(s) && id !== "t0" ? "Record this step again" : c.act;
+  $("act").disabled = waiting === id || !!busy;
+  $("fallback").hidden = true;
+  renderExtra(s);
+  setStatus(waiting === id ? "Reading the servos. Hold still for a few seconds." : (busy ? busy : armLine()), arm && arm.refused && !busy ? "bad" : "");
+  renderResult(); renderRail(); poseArm(s);
+}
+
+function armLine() { return arm && arm.text ? arm.text : ""; }
+function renderExtra(s) {
+  const row = $("extra"); row.textContent = "";
+  if (s.id === "t0") return;
+  const mk = (text, payload, wait) => { const b = document.createElement("button"); b.type = "button"; b.className = "ghost"; b.textContent = text; b.disabled = !!busy || waiting === s.id; b.addEventListener("click", () => command(payload, wait)); row.appendChild(b); };
+  const base = { experiment: "70", step: s.id, link: s.link, joint: JOINT[s.id[0]] };
+  mk("Move the arm here", Object.assign({ label: "Level check " + s.id + ": move the arm to this pose", action: "goto" }, base), "Moving the arm. Keep hands clear.");
+  [["Raise 1°", "raise", 1], ["Raise ¼°", "raise", 0.25], ["Lower ¼°", "lower", 0.25], ["Lower 1°", "lower", 1]].forEach(([text, dir, deg]) =>
+    mk(text, Object.assign({ label: "Level check " + s.id + ": " + dir + " the far end " + deg + " degrees", action: "jog", direction: dir, deg: deg }, base), "Jogging. Hands off the arm."));
+  mk("Finished: park the arm", { label: "Level check: park the arm and switch torque off", experiment: "70", action: "park" }, "Parking the arm. Keep hands clear.");
+}
+async function command(payload, wait) {
+  payload.clicked_at = new Date().toISOString();
+  busy = wait; show(current);
+  let sent = false;
+  if (room && room.sendToClaudeSession && ["available", "available_if_summoned", "available_if_opened"].includes(canSend)) {
+    try { await room.sendToClaudeSession(payload, { deliver: "send", attachPresence: false }); sent = true; } catch (e) { sent = false; }
+  }
+  if (!sent) {
+    busy = null; show(current);
+    const fb = $("fallback"); fb.hidden = false;
+    fb.textContent = payload.action === "jog" ? payload.direction + " " + payload.deg + " " + payload.step : payload.action + (payload.step ? " " + payload.step : "");
+    setStatus("This view cannot message Claude by itself. Type the line below in the chat.", "bad");
+  }
+  setTimeout(() => { if (busy === wait) { busy = null; show(current); } }, 90000);
+}
+function setStatus(text, kind) { const el = $("status"); el.textContent = text; el.className = "status" + (kind ? " " + kind : ""); }
+
+function renderResult() {
+  const box = $("result"); box.textContent = "";
+  const r = readings[current]; if (!r) return;
+  const big = document.createElement("div"); big.className = "reading";
+  const v = Number(r.tilt);
+  big.textContent = (v > 0 ? "+" : "") + v.toFixed(2) + "° ";
+  const sm = document.createElement("small"); sm.textContent = "believed tilt of a link that is truly level";
+  big.appendChild(sm); box.appendChild(big);
+  if (r.moving) { const w = document.createElement("div"); w.className = "status bad"; w.textContent = "The arm was moving during this reading. Record it again."; box.appendChild(w); }
+}
+
+function renderLog() {
+  const rows = $("rows"); rows.textContent = "";
+  const ids = DATA.steps.map((s) => s.id).filter((id) => readings[id]);
+  if (!ids.length) { const tr = rows.insertRow(); const td = tr.insertCell(); td.colSpan = 4; td.style.color = "var(--muted)"; td.textContent = "Readings appear here as you record them."; }
+  ids.forEach((id) => {
+    const r = readings[id], tr = rows.insertRow();
+    tr.insertCell().textContent = id;
+    tr.insertCell().textContent = LINK_NAME[stepById(id).link];
+    const c = tr.insertCell(); c.className = "num"; const v = Number(r.tilt); c.textContent = (v > 0 ? "+" : "") + v.toFixed(2) + "°";
+    tr.insertCell().textContent = r.moving ? "arm was moving, redo" : (r.note || "");
+  });
+  const vd = $("verdict"); vd.textContent = "";
+  if (summary && summary.text) {
+    const b = document.createElement("b"); b.textContent = summary.headline || "Result"; vd.appendChild(b);
+    vd.appendChild(document.createTextNode(" " + summary.text));
+  }
+}
+
+async function record() {
+  const s = stepById(current);
+  if (s.id === "t0") {
+    tableOk = true;
+    if (db) { try { await db.doc("session/table").set({ level: true, at: Date.now() }); } catch (e) {} }
+    show(firstOpen()); return;
+  }
+  waiting = s.id; $("act").disabled = true;
+  setStatus("Asking Claude to read the servos. Confirm the send if a dialog appears, and hold still.", "");
+  const payload = { label: "Level check " + s.id + ": bubble centred", experiment: "70", action: "record", step: s.id, link: s.link, clicked_at: new Date().toISOString() };
+  if (db) { try { await db.doc("clicks/" + s.id).set(payload); } catch (e) {} }
+  let sent = false;
+  if (room && room.sendToClaudeSession && ["available", "available_if_summoned", "available_if_opened"].includes(canSend)) {
+    try { await room.sendToClaudeSession(payload, { deliver: "send", attachPresence: false }); sent = true; } catch (e) { sent = false; }
+  }
+  if (!sent) {
+    const fb = $("fallback"); fb.hidden = false; fb.textContent = "record " + s.id;
+    setStatus("This view cannot message Claude by itself. Type the line below in the chat and the reading will appear here.", "bad");
+  } else {
+    setStatus("Sent. Reading the servos; the number appears here in a few seconds.", "");
+  }
+}
+
+function onReadings(list) {
+  const before = readings[waiting];
+  readings = {}; list.forEach((r) => { if (r && r.step) readings[r.step] = r; });
+  if (waiting && readings[waiting] && (!before || before.at !== readings[waiting].at)) {
+    const got = waiting; waiting = null;
+    if (!readings[got].moving) { renderLog(); show(firstOpen()); setStatus("Recorded " + got + ". Next step is up.", "good"); return; }
+  }
+  renderLog(); if (current) show(current);
+}
+
+/* ---------- 3D ---------- */
+let renderer, scene, camera, controls, bodies = {}, levelMesh, ringMesh, matArm, matHi;
+function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+function initScene() {
+  THREE.Object3D.DefaultUp.set(0, 0, 1);
+  const canvas = $("view");
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(38, 1.25, 0.01, 10);
+  camera.position.set(0.55, -0.25, 0.42);
+  controls = new THREE.OrbitControls(camera, canvas);
+  controls.target.set(0, 0.16, 0.14); controls.enableDamping = true; controls.minDistance = 0.15; controls.maxDistance = 1.6;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x555555, 0.95));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.7); sun.position.set(0.6, -0.5, 1); scene.add(sun);
+  matArm = new THREE.MeshStandardMaterial({ color: css("--arm"), roughness: 0.75, metalness: 0.05, flatShading: true });
+  matHi = new THREE.MeshStandardMaterial({ color: css("--arm-hi"), roughness: 0.6, metalness: 0.05, flatShading: true });
+  const grid = new THREE.GridHelper(0.8, 16, css("--line"), css("--line")); grid.rotation.x = Math.PI / 2; grid.position.set(0, 0.2, 0); scene.add(grid);
+  const lv = new THREE.Group();
+  lv.add(new THREE.Mesh(new THREE.BoxGeometry(0.0254, 0.009, 0.009), new THREE.MeshStandardMaterial({ color: css("--level"), roughness: 0.4, emissive: css("--level"), emissiveIntensity: 0.35 })));
+  const vial = new THREE.Mesh(new THREE.CylinderGeometry(0.0024, 0.0024, 0.011, 12), new THREE.MeshStandardMaterial({ color: 0xe9ffd0, roughness: 0.2 }));
+  vial.rotation.z = Math.PI / 2; vial.position.z = 0.0036; lv.add(vial);
+  levelMesh = lv; scene.add(levelMesh);
+  ringMesh = new THREE.Mesh(new THREE.RingGeometry(0.02, 0.0225, 40), new THREE.MeshBasicMaterial({ color: css("--level"), side: THREE.DoubleSide, transparent: true }));
+  scene.add(ringMesh);
+  new ResizeObserver(resize).observe($("stage")); resize();
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  (function loop(t) {
+    controls.update();
+    if (ringMesh.visible) { const k = still ? 1.15 : 1 + 0.35 * (0.5 + 0.5 * Math.sin(t / 380)); ringMesh.scale.setScalar(k); ringMesh.material.opacity = still ? 0.8 : 1.25 - k * 0.6; }
+    renderer.render(scene, camera); requestAnimationFrame(loop);
+  })(0);
+}
+function resize() { const r = $("stage").getBoundingClientRect(); renderer.setSize(r.width, r.height, false); camera.aspect = r.width / Math.max(r.height, 1); camera.updateProjectionMatrix(); }
+function buildBodies(buf) {
+  DATA.bodies.forEach((b) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(buf, b.offset, b.tris * 9), 3));
+    g.computeVertexNormals();
+    const mesh = new THREE.Mesh(g, matArm); bodies[b.name] = mesh; scene.add(mesh);
+  });
+}
+function poseArm(s) {
+  if (!renderer) return;
+  Object.keys(bodies).forEach((name) => {
+    const t = s.pose[name], m = bodies[name];
+    m.position.set(t.p[0], t.p[1], t.p[2]); m.quaternion.set(t.q[1], t.q[2], t.q[3], t.q[0]);
+    m.material = name === s.link ? matHi : matArm;
+  });
+  const mk = s.marker;
+  if (mk) {
+    const n = new THREE.Vector3(mk.n[0], mk.n[1], mk.n[2]).normalize(), a = new THREE.Vector3(mk.a[0], mk.a[1], mk.a[2]).normalize();
+    const side = new THREE.Vector3().crossVectors(n, a).normalize();
+    const basis = new THREE.Matrix4().makeBasis(a, side, n);
+    levelMesh.quaternion.setFromRotationMatrix(basis); ringMesh.quaternion.setFromRotationMatrix(basis);
+    levelMesh.position.set(mk.p[0], mk.p[1], mk.p[2]).addScaledVector(n, 0.0048);
+    ringMesh.position.set(mk.p[0], mk.p[1], mk.p[2]).addScaledVector(n, 0.0012);
+    controls.target.set(mk.p[0] * 0.6, mk.p[1] * 0.6 + 0.06, mk.p[2] * 0.6 + 0.05);
+    $("tag").textContent = "level goes on the yellow block · " + LINK_NAME[s.link].toLowerCase();
+  } else {
+    levelMesh.position.set(0.085, 0.02, 0.0048); levelMesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0, 1)));
+    ringMesh.position.set(0.085, 0.02, 0.0012); ringMesh.quaternion.identity();
+    controls.target.set(0.02, 0.1, 0.08);
+    $("tag").textContent = "level goes on the table beside the base";
+  }
+  levelMesh.visible = ringMesh.visible = true;
+}
+
+async function boot() {
+  DATA = await (await fetch("arm.json")).json();
+  current = "t0"; show("t0"); renderLog();
+  $("act").addEventListener("click", record);
+  try {
+    initScene();
+    const raw = atob(DATA.bin), bytes = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+    buildBodies(bytes.buffer);
+    poseArm(stepById(current));
+  } catch (e) { $("tag").textContent = "3D view unavailable; follow the written steps"; }
+  if (!window.claude || !window.claude.use) { setStatus("Open this page beside your Claude session to record readings.", "bad"); return; }
+  db = await window.claude.use("db");
+  room = await window.claude.use("room");
+  if (room && room.canSendToClaudeSession) { try { canSend = await room.canSendToClaudeSession(); } catch (e) { canSend = "off"; } }
+  if (!db) { setStatus("Readings cannot be shown here in this view. Claude will report them in the chat.", "bad"); return; }
+  try { const t = await db.doc("session/table").get(); if (t.exists && t.data().level) tableOk = true; } catch (e) {}
+  let first = true;
+  db.collection("readings").onSnapshot((snap) => {
+    onReadings(snap.docs.map((d) => d.data()));
+    if (first) { first = false; show(firstOpen()); }
+  }, () => setStatus("Lost the connection to the readings. Reload the page.", "bad"));
+  db.doc("session/arm").onSnapshot((d) => { const next = d.exists ? d.data() : null; const fresh = !arm || !next || arm.at !== next.at; arm = next; if (fresh) busy = null; if (current) show(current); }, () => {});
+  db.doc("session/summary").onSnapshot((d) => { summary = d.exists ? d.data() : null; renderLog(); }, () => {});
+}
+boot();
+</script>

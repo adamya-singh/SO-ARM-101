@@ -91,3 +91,14 @@ def test_model_contract_v2_is_pinned_and_consistent_with_code() -> None:
         mapping["model_conversion_offset"], MODEL_CONVERSION_OFFSET, atol=1e-7
     )
 
+
+
+def test_deployment_calibration_is_the_june_one_with_the_pan_offset_moved_a_quarter_turn() -> None:
+    """2026-12-01: the reprinted shoulder part sits 90 degrees over on the pan horn; only the pan servo's offset changed."""
+    june = load_json_resource("physical_inference_calibration_20260620.json")
+    now = load_json_resource("physical_inference_calibration_20261201.json")
+    assert tuple(now) == JOINT_NAMES
+    for name in JOINT_NAMES:
+        differing = {key for key in june[name] if june[name][key] != now[name][key]}
+        assert differing == ({"homing_offset"} if name == "shoulder_pan" else set())
+    assert (june["shoulder_pan"]["homing_offset"] - now["shoulder_pan"]["homing_offset"]) % 4096 == 1024

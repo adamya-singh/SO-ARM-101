@@ -23,7 +23,7 @@ def main():
     args = p.parse_args()
     from lerobot.robots.so_follower import SO101Follower, SO101FollowerConfig
     robot = SO101Follower(SO101FollowerConfig(id='None', port=args.port, cameras={}, use_degrees=False))
-    pinned = Path(__file__).resolve().parents[1] / 'src/so_arm101_v2/data/resources/physical_inference_calibration_20260620.json'
+    pinned = Path(__file__).resolve().parents[1] / 'src/so_arm101_v2/data/resources/physical_inference_calibration_20261201.json'
     if json.loads(robot.calibration_fpath.read_text()) != json.loads(pinned.read_text()):
         raise RuntimeError('live calibration differs from pinned calibration')
     rows, raw_rows = [], []

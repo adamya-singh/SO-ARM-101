@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Client of tools/level_server.py: send one command, print its one-line JSON answer.   tools/lv <command...>
+D=/home/win10ubuntu/projects/SO-ARM-101/artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/level_check_20261130
+[ -p "$D/server.fifo" ] || { echo '{"ok": false, "error": "level_server is not running"}'; exit 2; }
+id="c$(date +%s%N)"
+echo "$id $*" > "$D/server.fifo"
+for _ in $(seq 1 1200); do
+  line=$(grep -m1 "\"id\": \"$id\"" "$D/server_answers.jsonl" 2>/dev/null) && { echo "$line"; exit 0; }
+  sleep 0.1
+done
+echo '{"ok": false, "error": "no answer in 120 s"}'; exit 3
