@@ -25,10 +25,15 @@
 #      predictions, `tsp -l`, and the rules (the skill, the write-up guide, its model and a voice example) are copied to the laptop,
 #      into ~/.openclaw/workspace/so-arm-101-analysis/exp-<NN>/in, with a helper, in/pcread, that runs one
 #      read-only command on this machine (the code, every artifact, git history, the memory notes).
-#   2. `openclaw agent` is given the instructions and writes three files into .../out: results.md (the results
-#      section for the note), <NN>.json (the journal write-up) and patch.json (the record's outcome).
+#      Also in/metrics-keys.txt (every metric the runs logged: tools/journal_metrics.py <NN> --keys) and
+#      in/charts-now.json (the experiment's charts file, or its launch file's charts, when it has one).
+#   2. `openclaw agent` is given the instructions and writes four files into .../out: results.md (the results
+#      section for the note), <NN>.json (the journal write-up), patch.json (the record's outcome) and charts.json
+#      (the charts of the logged metrics the journal keeps beside the write-up).
 #   3. This machine copies them back, appends results.md to the note (it never rewrites the note), validates and
-#      uploads the write-up, sets the outcome and commits the note and the write-up. Nothing is pushed.
+#      uploads the write-up, sets the outcome, takes the charts (tools/journal_writeup.py charts <NN> --take: it writes
+#      notes/journal-writeups/<NN>.charts.json and uploads it; a failure there is only a NOTE in the log) and commits
+#      the note, the write-up and the charts file. Nothing is pushed.
 # The job returns at once; steps 2 and 3 run detached, so the GPU queue is never held. The log is
 # <dir>/analysis_<time>.log. ANALYSIS_HOST (default ubuntu-laptop), ANALYSIS_TIMEOUT in seconds (default 3000),
 # ANALYSIS_MODEL (an OpenClaw model id) and ANALYSIS_THINKING (default high). The model is Gemini 4 Argon until
@@ -82,6 +87,17 @@ cp notes/journal-writeups/README.md "$stage/in/rules/writeup-guide.md"
 cp notes/journal-writeups/56.json "$stage/in/rules/writeup-model-56.json"
 cp ~/.claude/skills/summarize-experiment-as-adamya/references/example-entry.md "$stage/in/rules/voice-example.md" 2>/dev/null || true
 python3 tools/journal_writeup.py record > "$stage/in/journal-record.txt" 2>/dev/null || echo "the journal did not answer" > "$stage/in/journal-record.txt"
+# Every metric the runs logged, for choosing the charts; never a reason to stop.
+charts_file="notes/journal-writeups/$experiment.charts.json"; launch_file="notes/journal-writeups/$experiment.launch.json"
+if [[ -f "$charts_file" || -f "$launch_file" ]]; then keys_from=(); else keys_from=(--results "$dir"); fi
+python3 tools/journal_metrics.py "$experiment" --keys ${keys_from[@]+"${keys_from[@]}"} > "$stage/in/metrics-keys.txt" 2>&1 \
+  || echo "(tools/journal_metrics.py $experiment --keys failed, so this list is incomplete or empty; read the runs' metrics.jsonl through in/pcread)" >> "$stage/in/metrics-keys.txt"
+if [[ -f "$charts_file" ]]; then
+  cp "$charts_file" "$stage/in/charts-now.json" || true
+elif [[ -f "$launch_file" ]]; then
+  python3 -c 'import json, sys; print(json.dumps({"charts": json.load(open(sys.argv[1])).get("charts", [])}, indent=1))' "$launch_file" \
+    > "$stage/in/charts-now.json" 2>/dev/null || rm -f "$stage/in/charts-now.json"
+fi
 cat > "$stage/in/pcread" <<PCREAD
 #!/usr/bin/env bash
 # Run one read-only shell command in the SO-ARM-101 repository on the PC. Usage: ./pcread '<command line>'
@@ -105,6 +121,8 @@ This is an automatic job with nobody watching, so do not ask questions: decide, 
 
 A machine-learning experiment queue has finished for the SO-ARM-101 robot-arm project (experiment $experiment in the Agentic Journal's record). Everything you need is in $base/in on this computer:
 - in/results/: the report, matrix, summary, result and log files the jobs wrote.
+- in/metrics-keys.txt: every metric the runs logged (the same numbers W&B has), with how many runs logged each and its first and last value. The full curves are in each run folder's metrics.jsonl, heldout_curve.jsonl and train.log under in/results (files over 2 MB are not copied; read those through in/pcread).
+- in/charts-now.json (if it is there): the charts the journal showed while it ran.
 - in/note.md: the experiment's note (its plan, what was run, the baselines).$pred_line
 - in/tsp.txt: the job queue's listing. A job with a non-zero exit failed; "skipped" jobs did not run.$jobs_line
 - in/journal-record.txt: the journal's experiments, so you can name the ones this builds on.
@@ -113,10 +131,11 @@ A machine-learning experiment queue has finished for the SO-ARM-101 robot-arm pr
 - in/rules/writeup-guide.md and in/rules/writeup-model-56.json: the fields, limits and rules of a journal write-up, and a finished one to copy. The journal shows a write-up as its "post": read the guide's section on the post and the post inside the model before you write anything.
 - in/rules/voice-example.md (if it is there): a research-log entry the user approved. The post's paragraphs are in this voice.
 
-Write exactly these three files into $base/out:
+Write exactly these four files into $base/out:
 1. results.md: the results section for the note, starting with a "## Results" heading that carries today's date. Tables with their baseline rows, what held and what failed, what it means for the decision the experiment was for, the limits, and what to run next.
 2. $experiment.json: the journal write-up, following the guide exactly (valid JSON, only the guide's fields, within its limits). It MUST have a "post": that is all the journal shows, with run.state and run.line as its status line. The post is the research-log entry with its charts: the question as its title, a TL;DR, then the sections the guide names, in its order. Every section opens with a gist of one or two sentences that makes sense alone, then a story (a short paragraph in the first person, in the user's voice as in the model and the voice example, with one chart or table right after the paragraph that points at it), then the details (exact settings, the full table, the files). Keep numbers out of the sentences: they go on the charts, in captions, in tables and in the listing of stages. A chart's numbers are copied from a file you read, as that file gives them; draw no chart you would have to estimate. Also fill the guide's other fields (question, measure, outcome, parts with their tables and predictions, trust, next, run) as before: they are the record the post is checked against.
 3. patch.json: {"status": "worked" | "failed" | "mixed" | "finding", "answer": "<one line>", "numbers": ["<up to 8 short strings>"]}. If the queue failed part-way, write up what exists, name the failed stage as "trouble" in run.stages, and use "status": "running".
+4. charts.json: {"charts": [...]}: the up to 8 charts of the logged metrics that the journal keeps beside the write-up, drawn by the journal itself from the runs' files. Go through ALL the keys in in/metrics-keys.txt and choose the ones a reader needs to judge this experiment: first what shows the outcome and whether the policy generalises (held-out against training), then what shows whether training was healthy (loss, gradient size), then anything that explains a failure or a surprise in this run; leave out throughput unless it explains something. Each chart: key (letters, digits, - and _), title, caption (at most 300 characters: what the chart measures in plain words, which way is good, and what it showed in THIS run), metrics (1 to 8 exact keys from the listing, or one with a single *), x (the step key, normally 03_training/step), runs (a glob on run names, "" for every run; use it to keep a chart readable when there are many runs), lineBy ("run" or "metric"), log (true or false), good ("down", "up" or ""), marks (up to 4 of {y, label} for a level the curve should be read against; only levels you read from a file). If the runs logged no metrics, write {"charts": []}.
 
 Rules: every number comes from a file you read; copy it as the file gives it and never estimate one. If predictions were registered, mark every one of them held, failed, half or open, not only the headline ones, and say plainly which failed. Plain words for a new intern, every term defined on first use, no em dashes. Write only inside $base. Reach the PC only through in/pcread, never with ssh directly, and do not contact any other computer or start jobs. If a claim rests on how a probe, a score or a gain is computed, read that code through in/pcread and say what you found; do not guess. Finish by replying with five short lines: what the experiment found, what failed, what you could not determine, which files you wrote, and anything a person should check.
 PROMPT
@@ -165,8 +184,15 @@ if [[ -s "\$out/$experiment.json" ]]; then
     [[ -s "\$out/patch.json" ]] && { python3 tools/journal_writeup.py update $experiment "\$out/patch.json" || { say "FAILED: the record's outcome was refused."; ok=0; }; }
   else say "FAILED: the write-up is not valid or the journal refused it. The file is kept at notes/journal-writeups/$experiment.json."; ok=0; fi
 else say "FAILED: no write-up file."; ok=0; fi
-git add -- "$note" "notes/journal-writeups/$experiment.json" 2>/dev/null
-git commit -q -m "Experiment $experiment: results section and journal write-up, written by OpenClaw at the end of the queue (not reviewed)" -- "$note" "notes/journal-writeups/$experiment.json" && say "Committed \$(git log --oneline -1 | cut -c1-70)"
+# The charts are secondary: a failure here is a NOTE and never stops the steps above or the commit.
+if [[ -s "\$out/charts.json" ]]; then
+  python3 tools/journal_writeup.py charts $experiment --take "\$out/charts.json" --results "$dir" \
+    || say "NOTE: the charts OpenClaw chose (charts.json) were not taken or not uploaded; see the lines above. The write-up is not affected."
+fi
+paths=("$note" "notes/journal-writeups/$experiment.json")
+[[ -f "notes/journal-writeups/$experiment.charts.json" ]] && paths+=("notes/journal-writeups/$experiment.charts.json")
+git add -- "\${paths[@]}" 2>/dev/null
+git commit -q -m "Experiment $experiment: results section and journal write-up, written by OpenClaw at the end of the queue (not reviewed)" -- "\${paths[@]}" && say "Committed \$(git log --oneline -1 | cut -c1-70)"
 [[ \$ok -eq 1 ]] && say "Done." || say "Done, with the failures above."
 rm -rf "\$out" "$finish"
 FINISH

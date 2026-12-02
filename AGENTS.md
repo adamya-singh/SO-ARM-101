@@ -82,7 +82,12 @@ part of the work, for every agent:
   which needs no write-up yet). Then write a first
   `notes/journal-writeups/<NN>.json` with the question, the setup, the registered predictions
   (`result: "open"`) and `run.stages` as `waiting`, and `put` it. Update the stages when you check
-  on the queue.
+  on the queue. Also write `notes/journal-writeups/<NN>.charts.json`: the results folder, the W&B entity,
+  project and group (the trainer's `family`), and the charts that show how the run is going, chosen from the
+  rehearsal's `python3 tools/journal_metrics.py <NN> --keys --rehearsal` listing, each caption saying what to
+  watch for. Upload it with `python tools/journal_writeup.py charts <NN>`, so the journal shows the charts and
+  an "Open in W&B" button from the first logged step. An experiment with a launch file already has charts and
+  needs this only to change them. The fields are in `notes/journal-writeups/README.md`.
 - **Every queue script ends with the analysis job** (user request 2026-11-25). A queue often finishes after
   the session that started it has gone, and then nobody reads the results. So the last job a queue script adds
   is `tsp -L analysis bash tools/queue_analysis.sh --experiment <NN> --note <note> --dir <results folder>
@@ -92,8 +97,9 @@ part of the work, for every agent:
   memory notes), in a sandbox with nothing writable, no GPU, no serial port and no network, so it cannot train,
   evaluate or move the arm. The job then appends OpenClaw's results section
   to the note, uploads the write-up (written as a post, the form the journal shows; the job's log says FAILED if
-  the post is missing), sets the record's outcome and commits. `--dry-run` shows what it would
-  send. So the experiment needs its journal record and its note before the queue is built, and anything the
+  the post is missing), sets the record's outcome and commits. OpenClaw also chooses the final charts
+  (`charts.json`) from every metric the runs logged, and the job takes them into `<NN>.charts.json`. `--dry-run`
+  shows what it would send. So the experiment needs its journal record and its note before the queue is built, and anything the
   analysis must know (the baselines, the question, the pass bars) has to be in the note or the predictions file.
   What OpenClaw writes is marked "not reviewed" in the note and the commit. If you are in a session when or
   after a queue ends, read `<results folder>/analysis_*.log`, check the numbers against the files and correct

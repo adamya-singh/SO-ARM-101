@@ -1,0 +1,96 @@
+{
+ "experiment": "72",
+ "results": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/pi05_baseline_20261129",
+ "wandb": {
+  "entity": "7adamyasingh-rutgers-university",
+  "project": "so-arm101-v2-scaling",
+  "group": "pi05"
+ },
+ "charts": [
+  {
+   "key": "heldout-lora",
+   "title": "Held-out loss, with adapters",
+   "caption": "Error on 10 placements the policy never trained on, for the settings that train the action expert and LoRA adapters, three seeds each; lr2.5e-5_lora is experiment 56's. Lower is better. Watch whether it is still falling at the end, as in experiment 56.",
+   "metrics": [
+    "02_generalisation/heldout_start_90"
+   ],
+   "x": "03_training/step",
+   "runs": "*_lora_*",
+   "lineBy": "run",
+   "log": true,
+   "good": "down",
+   "marks": [
+    {
+     "y": 0.00068,
+     "label": "pi0.5 in experiment 56, 10,000 steps"
+    }
+   ]
+  },
+  {
+   "key": "heldout-expert",
+   "title": "Held-out loss, action expert alone",
+   "caption": "The same for the settings that train the action expert alone, three seeds each. Lower is better. Prediction 2 says each scores fewer rollout successes than its partner with adapters; a curve level with the adapters' would make that less likely.",
+   "metrics": [
+    "02_generalisation/heldout_start_90"
+   ],
+   "x": "03_training/step",
+   "runs": "*_expert_*",
+   "lineBy": "run",
+   "log": true,
+   "good": "down",
+   "marks": [
+    {
+     "y": 0.00068,
+     "label": "pi0.5 in experiment 56, 10,000 steps"
+    }
+   ]
+  },
+  {
+   "key": "loss",
+   "title": "Training loss, every run",
+   "caption": "Error on each run's own training data, all 21 runs (past 8 lines they are drawn thin and grey). It should fall steadily. pi0.5 logs its loss as flow_loss. A line that jumps up or stops early is a run that diverged or crashed: read its name.",
+   "metrics": [
+    "03_training/flow_loss"
+   ],
+   "x": "03_training/step",
+   "runs": "",
+   "lineBy": "run",
+   "log": true,
+   "good": "down",
+   "marks": []
+  },
+  {
+   "key": "grad",
+   "title": "Gradient size, every run",
+   "caption": "How hard each training step pushes the weights, all 21 runs. It settles low after the first steps. A climb by orders of magnitude means the run is blowing up, usually just before its loss does. Prediction 5 says no setting diverges.",
+   "metrics": [
+    "03_training/grad_norm"
+   ],
+   "x": "03_training/step",
+   "runs": "",
+   "lineBy": "run",
+   "log": true,
+   "good": "",
+   "marks": []
+  },
+  {
+   "key": "speed",
+   "title": "Training speed",
+   "caption": "Samples trained per second, every run. Higher is better. The plan assumed experiment 56's 7.2 a second; the expert-alone runs should be several times faster. Their real speed decides whether the sweep takes about 11 days or 18.5.",
+   "metrics": [
+    "04_throughput/samples_per_s"
+   ],
+   "x": "03_training/step",
+   "runs": "",
+   "lineBy": "run",
+   "log": false,
+   "good": "up",
+   "marks": [
+    {
+     "y": 7.2,
+     "label": "experiment 56's speed"
+    }
+   ]
+  }
+ ]
+}

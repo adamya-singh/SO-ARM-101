@@ -1,0 +1,96 @@
+{
+ "experiment": "63",
+ "results": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/training_order_redo_20261128",
+ "wandb": {
+  "entity": "7adamyasingh-rutgers-university",
+  "project": "so-arm101-v2-scaling",
+  "group": "act"
+ },
+ "charts": [
+  {
+   "key": "heldout-arms",
+   "title": "Held-out loss, every run, seed 202",
+   "caption": "First halves (first_a, first_b, first_ab) and second halves (low_first, high_first, mixed, low_then_high) on seed 202; a second half restarts at step 0 from its first half. Lower is better. first_a is scored on the mixed-servo recording of the held-out placements.",
+   "metrics": [
+    "02_generalisation/heldout_start_90"
+   ],
+   "x": "03_training/step",
+   "runs": "*_s202",
+   "lineBy": "run",
+   "log": true,
+   "good": "down",
+   "marks": [
+    {
+     "y": 0.00036,
+     "label": "CNN-4800 run's held-out error (reference)"
+    }
+   ]
+  },
+  {
+   "key": "heldout-order",
+   "title": "Held-out loss, approach first against pick-up first",
+   "caption": "Second halves of low_first (approach first) and high_first (pick-up first), three seeds each. Lower is better. In experiment 59 approach-first was hurt by its input scaling; now both share one scaling, so watch whether low_first starts and ends near high_first.",
+   "metrics": [
+    "02_generalisation/heldout_start_90"
+   ],
+   "x": "03_training/step",
+   "runs": "*_first_s*",
+   "lineBy": "run",
+   "log": true,
+   "good": "down",
+   "marks": [
+    {
+     "y": 0.00036,
+     "label": "CNN-4800 run's held-out error (reference)"
+    }
+   ]
+  },
+  {
+   "key": "heldout-mixed",
+   "title": "Held-out loss, mixed",
+   "caption": "Mixed (everything in both halves), three seeds: the arm approach-first is judged against, and the one prediction 4 compares, at half the training, with experiment 62's full-length test arm. Lower is better.",
+   "metrics": [
+    "02_generalisation/heldout_start_90"
+   ],
+   "x": "03_training/step",
+   "runs": "mixed_s*",
+   "lineBy": "run",
+   "log": true,
+   "good": "down",
+   "marks": [
+    {
+     "y": 0.00036,
+     "label": "CNN-4800 run's held-out error (reference)"
+    }
+   ]
+  },
+  {
+   "key": "loss",
+   "title": "Training loss, every run",
+   "caption": "Error on each run's own training data, all 21 runs (past 8 lines they are drawn thin and grey). It should fall steadily. Each second half starts again at step 0 and should begin below its first half's start. A line that jumps up or stops early is a run that diverged or crashed: read its name.",
+   "metrics": [
+    "03_training/loss"
+   ],
+   "x": "03_training/step",
+   "runs": "",
+   "lineBy": "run",
+   "log": true,
+   "good": "down",
+   "marks": []
+  },
+  {
+   "key": "grad",
+   "title": "Gradient size, every run",
+   "caption": "How hard each training step pushes the weights, all 21 runs. It settles low after the first steps. A climb by orders of magnitude means the run is blowing up, usually just before its loss does.",
+   "metrics": [
+    "03_training/grad_norm"
+   ],
+   "x": "03_training/step",
+   "runs": "",
+   "lineBy": "run",
+   "log": true,
+   "good": "",
+   "marks": []
+  }
+ ]
+}

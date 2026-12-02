@@ -392,6 +392,86 @@ def test_metrics_is_fast_on_sixty_runs(repo):
     assert took < 4.0, took                                          # the contract asks for 2 s; the margin is for a busy machine
 
 
+def keys(env: dict, *args) -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, "-I", str(REPO / "tools" / "journal_metrics.py"), NN, "--keys", *args], env=env,
+                          capture_output=True, text=True, timeout=60)
+
+
+CHARTS_FILE = {"experiment": NN, "results": RESULTS, "wandb": {"entity": "someone", "project": "so-arm101-v2-scaling", "group": ""},
+               "charts": [dict(CHART, caption="Loss of every run. " * 10)]}
+
+
+def test_metrics_from_a_charts_file_without_a_launch_file(repo):
+    root, env = repo
+    build_runs(root)
+    (root / "notes/journal-writeups" / f"{NN}.launch.json").unlink()
+    grad = dict(CHART, key="grad", metrics=["03_training/grad_norm"], marks=[])
+    (root / "notes/journal-writeups" / f"{NN}.charts.json").write_text(json.dumps(dict(CHARTS_FILE, charts=[grad])))
+    d = metrics(env, "")                                            # empty stdin: the charts file's charts
+    assert d["ok"] and {s["metric"] for s in d["series"]} == {"03_training/grad_norm"}
+    assert {s["run"] for s in d["series"]} == {"b_fallback"}       # from train.log; a_jsonl never logged it
+    (root / "notes/journal-writeups" / f"{NN}.charts.json").write_text("{not json")
+    d = metrics(env, "")
+    assert d["ok"] is False and f"{NN}.charts.json" in d["error"] and f"{NN}.launch.json" in d["error"]
+
+
+def test_runs_are_found_without_a_runs_folder(repo):
+    root, env = repo
+    base = root / RESULTS
+    def run(rel, name, text):
+        (base / rel).mkdir(parents=True, exist_ok=True)
+        (base / rel / name).write_text(text)
+    line = lambda step, loss: json.dumps({"step": step, "03_training/step": step, "03_training/loss": loss}) + "\n"
+    run("test_s202", "metrics.jsonl", line(20, 1.0) + line(40, 0.5))
+    run("test_s202/evaluations/exec30", "progress.json", json.dumps(dict(status="running", step=1)))   # inside a run: not a run
+    run("arms/control_s202", "heldout_curve.jsonl", json.dumps(dict(step=0, heldout_start_90=0.2)) + "\n")
+    run("x/same", "train.log", "PI05 step 100/200 loss 0.5000 grad 1.500 10.0 samples/s wait 3% eta 0.1 h\n")
+    run("y/same", "progress.json", json.dumps(dict(status="running", phase="load", steps_target=200)))
+    run("rehearsal/train", "metrics.jsonl", line(20, 9.0))                               # the rehearsal: never a run
+    run("rehearsal_2/train", "metrics.jsonl", line(20, 9.0))
+    run("cap2400_s30", "progress.json", json.dumps(dict(status="complete", episodes=2400)))   # a capture job
+    run("stats", "progress.json", json.dumps(dict(status="complete", model="act", steps_target=30000)))   # a statistics job
+    run("evals/cell", "metrics.jsonl", line(20, 9.0))
+    run("a/b/c/deep", "metrics.jsonl", line(20, 9.0))                                    # deeper than 3 levels
+    d = metrics(env, {"metrics": ["03_training/loss", "03_training/flow_loss", "02_generalisation/heldout_start_90"]})
+    assert d["ok"]
+    assert sorted(r["name"] for r in d["runs"]) == ["control_s202", "test_s202", "x/same", "y/same"]
+    series = {(s["run"], s["metric"]): s["points"] for s in d["series"]}
+    assert series == {("test_s202", "03_training/loss"): [[20, 1.0], [40, 0.5]], ("control_s202", "02_generalisation/heldout_start_90"): [[0, 0.2]],
+                      ("x/same", "03_training/flow_loss"): [[100, 0.5]]}
+    assert {r["name"]: r["state"] for r in d["runs"]}["y/same"] == "running"
+
+
+def test_keys_lists_every_metric_and_the_runs(repo):
+    root, env = repo
+    build_runs(root)
+    before = tree(root)
+    done = keys(env)
+    assert done.returncode == 0, done.stderr
+    assert tree(root) == before                                     # nothing written
+    text = done.stdout
+    assert text.splitlines()[0].startswith(f"Metrics logged by the runs of experiment {NN}: 4 runs")
+    loss = next(l for l in text.splitlines() if l.startswith("03_training/loss "))
+    assert "2 runs" in loss and "1003 points" in loss and "steps 0..19980" in loss and "1 -> 0.001 (a_jsonl)" in loss
+    assert any(l.startswith("03_training/grad_norm ") and l.endswith("(log)") for l in text.splitlines())
+    assert "02_generalisation/pose/pose_001 " in text
+    assert ["a_jsonl", "running", "step", "19980/40000", "https://wandb.ai/x/y/runs/aaa"] in [l.split() for l in text.splitlines()]
+    assert "c_failed" in text and "d_empty" in text
+    # the rehearsal's runs, before the real ones exist
+    toy = root / RESULTS / "rehearsal" / "runs" / "toy"
+    toy.mkdir(parents=True)
+    (toy / "metrics.jsonl").write_text(json.dumps({"step": 10, "03_training/step": 10, "01_outcome/successes_exec30": 0}) + "\n")
+    done = keys(env, "--rehearsal")
+    assert done.returncode == 0 and done.stdout.startswith("REHEARSAL") and "01_outcome/successes_exec30" in done.stdout and "\ntoy " in done.stdout
+    assert "a_jsonl" not in done.stdout
+    # no charts or launch file: --results names the folder
+    (root / "notes/journal-writeups" / f"{NN}.launch.json").unlink()
+    assert keys(env).returncode == 1
+    done = keys(env, "--results", RESULTS)
+    assert done.returncode == 0 and "b_fallback" in done.stdout
+    assert keys(env, "--results", "/etc").returncode == 1
+
+
 # ---- journal_writeup.py launch
 
 
@@ -428,3 +508,62 @@ def test_launch_builds_the_plan_and_puts_it(repo, monkeypatch, capsys):
     with pytest.raises(SystemExit, match="Rehearse again"):
         journal_writeup.main(["launch", NN])
     assert len(sent) == 2
+
+
+# ---- journal_writeup.py charts
+
+
+def test_charts_file_problems():
+    assert journal_writeup.charts_problems(NN, CHARTS_FILE) == []
+    assert journal_writeup.charts_problems(NN, dict(CHARTS_FILE, charts=[dict(CHART, key=f"c{i}") for i in range(8)])) == []
+    found = " | ".join(journal_writeup.charts_problems(NN, dict(CHARTS_FILE, charts=[dict(CHART, key=f"c{i}") for i in range(9)])))
+    assert "9 charts, the limit is 8" in found
+    found = " | ".join(journal_writeup.charts_problems(NN, dict(CHARTS_FILE, charts=[dict(CHART, caption="x" * 301)])))
+    assert "caption: must be text of at most 300 characters" in found
+    found = " | ".join(journal_writeup.charts_problems(NN, dict(CHARTS_FILE, wandb={"entity": "someone", "project": "p"})))
+    assert "wandb: must be {entity, project, group}" in found
+    found = " | ".join(journal_writeup.charts_problems(NN, dict(CHARTS_FILE, wandb={"entity": "", "project": "p", "group": ""})))
+    assert "wandb.entity: must not be empty" in found
+    found = " | ".join(journal_writeup.charts_problems(NN, dict(CHARTS_FILE, results="/abs", charts=[dict(CHART, key="a b", metrics=["03_training/loss"] * 9)])))
+    assert "results: must be a path inside the repository" in found and "key: must be 1 to 40" in found and "1 to 8 metric names" in found
+    assert journal_writeup.charts_problems(NN, {k: v for k, v in CHARTS_FILE.items() if k != "wandb"}) == ["missing field 'wandb'"]
+
+
+def test_charts_take_builds_the_file_and_uploads_it(repo, monkeypatch, capsys, tmp_path):
+    root, env = repo
+    (root / "notes/journal-writeups" / f"{NN}.launch.json").unlink()
+    monkeypatch.setattr(journal_writeup, "ROOT", root)
+    sent = []
+    monkeypatch.setattr(journal_writeup, "call", lambda method, path, body=None: sent.append((method, path, body)) or {"success": True, "data": {}})
+    taken = tmp_path / "charts.json"
+    target = root / "notes/journal-writeups" / f"{NN}.charts.json"
+    # refused: nothing is written
+    taken.write_text(json.dumps({"charts": [dict(CHART, caption="x" * 301)]}))
+    with pytest.raises(SystemExit, match="was not written"):
+        journal_writeup.main(["charts", NN, "--take", str(taken), "--results", RESULTS])
+    with pytest.raises(SystemExit, match="not inside the repository"):
+        journal_writeup.main(["charts", NN, "--take", str(taken), "--results", "/tmp"])
+    assert not target.exists() and not sent
+    taken.write_text(json.dumps({"charts": [CHART]}))
+    journal_writeup.main(["charts", NN, "--take", str(taken), "--results", str(root / RESULTS)])
+    written = json.loads(target.read_text())
+    assert target.read_text().endswith("\n")
+    assert written == {"experiment": NN, "results": RESULTS, "charts": [CHART],
+                       "wandb": {"entity": "7adamyasingh-rutgers-university", "project": "so-arm101-v2-scaling", "group": ""}}
+    assert sent == [("PUT", "/api/experiments/charts", {"id": NN, "charts": {k: written[k] for k in ("results", "wandb", "charts")}})]
+    assert f"{NN}: charts uploaded (1 charts)" in capsys.readouterr().out
+    # a second take keeps the file's results and W&B address unless the analysis gives a complete one
+    wandb = {"entity": "e", "project": "p", "group": "g"}
+    taken.write_text(json.dumps({"charts": [CHART, dict(CHART, key="two")], "wandb": wandb}))
+    journal_writeup.main(["charts", NN, "--take", str(taken), "--results", "artifacts/elsewhere"])
+    written = json.loads(target.read_text())
+    assert written["results"] == RESULTS and written["wandb"] == wandb and len(written["charts"]) == 2
+    journal_writeup.main(["charts-check", NN])
+    assert "1 charts files are valid." in capsys.readouterr().out
+    # the journal does not answer: the file is kept and the command fails
+    def down(method, path, body=None):
+        raise SystemExit("The journal refused: unknown endpoint")
+    monkeypatch.setattr(journal_writeup, "call", down)
+    with pytest.raises(SystemExit, match="NOT uploaded"):
+        journal_writeup.main(["charts", NN])
+    assert json.loads(target.read_text()) == written

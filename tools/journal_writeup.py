@@ -16,12 +16,19 @@ The fields and their limits are in notes/journal-writeups/README.md.
   python tools/journal_writeup.py launch NN        check NN.launch.json and its rehearsal, then give the journal the plan
                                                    to send it (the experiment shows as ready; nothing is queued)
   python tools/journal_writeup.py launch-status NN print what the journal has about sending NN
+  python tools/journal_writeup.py charts NN        check NN.charts.json (the charts beside the write-up), then upload it
+  python tools/journal_writeup.py charts NN --take FILE [--results DIR]
+                                                   build NN.charts.json from FILE ({"charts": [...]}, what the analysis
+                                                   chose), keeping the results folder and W&B address the experiment
+                                                   has (else DIR), check it, write it and upload it
+  python tools/journal_writeup.py charts-check [NN ...]   validate charts files (all of them when none is named)
 
 The journal's address comes from JOURNAL_URL (default: the laptop's tailnet address).
 """
 import hashlib
 import json
 import os
+import re
 import shlex
 import subprocess
 import sys
@@ -333,7 +340,7 @@ def load(number):
 
 
 def numbers(args):
-    return args or sorted(p.stem for p in DIR.glob("[0-9]*.json"))
+    return args or sorted(p.stem for p in DIR.glob("[0-9]*.json") if p.stem.isdigit())   # not NN.launch.json, NN.charts.json
 
 
 # What a new record must say. The journal itself accepts less and fills the gaps silently (a record without a
@@ -363,6 +370,59 @@ CHART_FIELDS = ("key", "title", "caption", "metrics", "x", "runs", "lineBy", "lo
 SECTIONS = ("01_outcome/", "02_generalisation/", "03_training/", "04_throughput/", "05_phases/")
 
 
+def chart_problems(charts, most, caption, metrics_most, key_pattern=False):
+    """What is wrong with a list of live charts (a launch file's, at most 6 with captions of 200 characters and 12 metrics
+    each; a charts file's, at most 8, 300 and 8, with keys the journal accepts)."""
+    out = []
+    if not isinstance(charts, list):
+        return ["charts: must be a list"]
+    if len(charts) > most:
+        out.append(f"charts: {len(charts)} charts, the limit is {most}")
+    keys = set()
+    for i, c in enumerate(charts):
+        at = f"charts[{i}]"
+        if not isinstance(c, dict):
+            out.append(f"{at}: must be an object")
+            continue
+        out += [f"{at}: unknown field '{k}'" for k in sorted(set(c) - set(CHART_FIELDS))]
+        out += [f"{at}: missing field '{k}'" for k in CHART_FIELDS if k not in c]
+        if not isinstance(c.get("key"), str) or not c["key"] or c["key"] in keys:
+            out.append(f"{at}.key: must be non-empty and unique")
+        elif key_pattern and not CHART_KEY.fullmatch(c["key"]):
+            out.append(f"{at}.key: must be 1 to 40 letters, digits, '-' or '_'")
+        keys.add(c.get("key"))
+        for key, limit in (("title", 80), ("caption", caption)):
+            if not isinstance(c.get(key), str) or len(c[key].strip()) > limit or (key == "title" and not c[key].strip()):
+                out.append(f"{at}.{key}: must be text of at most {limit} characters{' and not empty' if key == 'title' else ''}")
+        metrics = c.get("metrics")
+        if not isinstance(metrics, list) or not metrics or len(metrics) > metrics_most:
+            out.append(f"{at}.metrics: must list 1 to {metrics_most} metric names")
+        else:
+            for m in metrics:
+                if not isinstance(m, str) or not m.startswith(SECTIONS) or m.count("*") > 1:
+                    out.append(f"{at}.metrics: {m!r} must be a numbered W&B key with at most one '*'")
+        if not isinstance(c.get("x"), str) or not c["x"]:
+            out.append(f"{at}.x: must be the name of the x axis metric")
+        if not isinstance(c.get("runs"), str):
+            out.append(f"{at}.runs: must be text (empty for every run)")
+        if c.get("lineBy") not in ("run", "metric"):
+            out.append(f"{at}.lineBy: must be 'run' or 'metric'")
+        if not isinstance(c.get("log"), bool):
+            out.append(f"{at}.log: must be true or false")
+        if c.get("good") not in ("down", "up", ""):
+            out.append(f"{at}.good: must be 'down', 'up' or ''")
+        marks = c.get("marks")
+        if not isinstance(marks, list) or len(marks) > 4:
+            out.append(f"{at}.marks: must be a list of at most 4 levels")
+        else:
+            for j, m in enumerate(marks):
+                ok = isinstance(m, dict) and set(m) == {"y", "label"} and isinstance(m["y"], (int, float)) and not isinstance(m["y"], bool) \
+                    and isinstance(m["label"], str) and len(m["label"]) <= 60 and (not c.get("log") or m["y"] > 0)
+                if not ok:
+                    out.append(f"{at}.marks[{j}]: must be {{y: number (above zero on a log chart), label: text of at most 60 characters}}")
+    return out
+
+
 def launch_problems(nn, launch):
     """What is wrong with a launch file (an empty list when it is fine)."""
     out = []
@@ -390,52 +450,110 @@ def launch_problems(nn, launch):
     wandb = launch.get("wandb")
     if not isinstance(wandb, dict) or set(wandb) != {"entity", "project", "group"} or not all(isinstance(v, str) and v for v in wandb.values()):
         out.append("wandb: must be {entity, project, group}, all non-empty text")
-    charts = launch.get("charts", [])
-    if not isinstance(charts, list):
-        return out + ["charts: must be a list"]
-    if len(charts) > 6:
-        out.append(f"charts: {len(charts)} charts, the limit is 6")
-    keys = set()
-    for i, c in enumerate(charts):
-        at = f"charts[{i}]"
-        if not isinstance(c, dict):
-            out.append(f"{at}: must be an object")
-            continue
-        out += [f"{at}: unknown field '{k}'" for k in sorted(set(c) - set(CHART_FIELDS))]
-        out += [f"{at}: missing field '{k}'" for k in CHART_FIELDS if k not in c]
-        if not isinstance(c.get("key"), str) or not c["key"] or c["key"] in keys:
-            out.append(f"{at}.key: must be non-empty and unique")
-        keys.add(c.get("key"))
-        for key, most in (("title", 80), ("caption", 200)):
-            if not isinstance(c.get(key), str) or len(c[key].strip()) > most or (key == "title" and not c[key].strip()):
-                out.append(f"{at}.{key}: must be text of at most {most} characters{' and not empty' if key == 'title' else ''}")
-        metrics = c.get("metrics")
-        if not isinstance(metrics, list) or not metrics or len(metrics) > 12:
-            out.append(f"{at}.metrics: must list 1 to 12 metric names")
-        else:
-            for m in metrics:
-                if not isinstance(m, str) or not m.startswith(SECTIONS) or m.count("*") > 1:
-                    out.append(f"{at}.metrics: {m!r} must be a numbered W&B key with at most one '*'")
-        if not isinstance(c.get("x"), str) or not c["x"]:
-            out.append(f"{at}.x: must be the name of the x axis metric")
-        if not isinstance(c.get("runs"), str):
-            out.append(f"{at}.runs: must be text (empty for every run)")
-        if c.get("lineBy") not in ("run", "metric"):
-            out.append(f"{at}.lineBy: must be 'run' or 'metric'")
-        if not isinstance(c.get("log"), bool):
-            out.append(f"{at}.log: must be true or false")
-        if c.get("good") not in ("down", "up", ""):
-            out.append(f"{at}.good: must be 'down', 'up' or ''")
-        marks = c.get("marks")
-        if not isinstance(marks, list) or len(marks) > 4:
-            out.append(f"{at}.marks: must be a list of at most 4 levels")
-        else:
-            for j, m in enumerate(marks):
-                ok = isinstance(m, dict) and set(m) == {"y", "label"} and isinstance(m["y"], (int, float)) and not isinstance(m["y"], bool) \
-                    and isinstance(m["label"], str) and len(m["label"]) <= 60 and (not c.get("log") or m["y"] > 0)
-                if not ok:
-                    out.append(f"{at}.marks[{j}]: must be {{y: number (above zero on a log chart), label: text of at most 60 characters}}")
-    return out
+    return out + chart_problems(launch.get("charts", []), 6, 200, 12)
+
+
+# The charts beside the write-up (2026-12-02): notes/journal-writeups/<NN>.charts.json, for any experiment, launch file or
+# not. tools/journal_metrics.py reads its results folder and charts; `charts NN` gives them to the journal, which draws
+# them live from the runs' files and links the W&B group.
+CHARTS_FIELDS = ("experiment", "results", "wandb", "charts")
+CHART_KEY = re.compile(r"[\w-]{1,40}", re.A)
+
+
+def wandb_problems(wandb):
+    if not isinstance(wandb, dict) or set(wandb) != {"entity", "project", "group"} or not all(isinstance(v, str) for v in wandb.values()):
+        return ["wandb: must be {entity, project, group}, all text"]
+    return [f"wandb.{k}: must not be empty" for k in ("entity", "project") if not wandb[k].strip()]
+
+
+def charts_problems(nn, spec):
+    """What is wrong with a charts file (an empty list when it is fine)."""
+    if not isinstance(spec, dict):
+        return ["the charts file must be a JSON object"]
+    out = [f"unknown field '{k}'" for k in sorted(set(spec) - set(CHARTS_FIELDS))]
+    out += [f"missing field '{k}'" for k in CHARTS_FIELDS if k not in spec]
+    if str(spec.get("experiment")) != str(nn):
+        out.append(f"experiment is {spec.get('experiment')!r}, the file is for {nn}")
+    results = spec.get("results")
+    if not isinstance(results, str) or not results.strip():
+        out.append("results: must be non-empty text")
+    elif results.startswith("/") or ".." in Path(results).parts:
+        out.append("results: must be a path inside the repository")
+    if "wandb" in spec:
+        out += wandb_problems(spec["wandb"])
+    return out + chart_problems(spec.get("charts", []), 8, 300, 8, key_pattern=True)
+
+
+def read_spec(rel):
+    """A JSON object from the repository, or None when the file is missing or unreadable."""
+    try:
+        value = json.loads((ROOT / rel).read_text())
+    except (OSError, ValueError):
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def default_wandb():
+    """The project's W&B entity (from 75.launch.json) and project (tracking.PROJECT), with no group."""
+    entity = ((read_spec("notes/journal-writeups/75.launch.json") or {}).get("wandb") or {}).get("entity")
+    try:
+        project = re.search(r'^PROJECT = "([^"]+)"', (ROOT / "src/so_arm101_v2/tracking.py").read_text(), re.M).group(1)
+    except (OSError, AttributeError):
+        project = None
+    return {"entity": entity if isinstance(entity, str) and entity else "7adamyasingh-rutgers-university",
+            "project": project or "so-arm101-v2-scaling", "group": ""}
+
+
+def upload_charts(nn, spec, rel):
+    """PUT the charts to the journal; a refusal or no answer is said plainly and exits non-zero, the file is kept."""
+    try:
+        call("PUT", "/api/experiments/charts", {"id": nn, "charts": {k: spec[k] for k in ("results", "wandb", "charts")}})
+    except (SystemExit, OSError, ValueError) as error:
+        raise SystemExit(f"{nn}: the charts were NOT uploaded ({error}). The file {rel} is kept; upload it when the journal "
+                         f"is back with `python tools/journal_writeup.py charts {nn}`.")
+    print(f"{nn}: charts uploaded ({len(spec['charts'])} charts)")
+
+
+def take_charts(nn, taken_path, results_arg):
+    """Build <NN>.charts.json from the analysis's {"charts": [...]}, check it, write it and upload it."""
+    rel = f"notes/journal-writeups/{nn}.charts.json"
+    try:
+        taken = json.loads(Path(taken_path).read_text())
+    except (OSError, ValueError) as error:
+        raise SystemExit(f"{taken_path}: not readable JSON ({error}); {rel} was not written.")
+    if not isinstance(taken, dict) or not isinstance(taken.get("charts"), list):
+        raise SystemExit(f'{taken_path}: must be {{"charts": [...]}}; {rel} was not written.')
+    if not taken["charts"]:
+        print(f"{nn}: the analysis chose no charts (its runs logged no metrics); {rel} was left as it is.")
+        return
+    now, launch = read_spec(rel) or {}, read_spec(f"notes/journal-writeups/{nn}.launch.json") or {}
+    results = next((r for r in (now.get("results"), launch.get("results")) if isinstance(r, str) and r.strip()), None)
+    if results is None and results_arg:
+        path = Path(results_arg) if Path(results_arg).is_absolute() else ROOT / results_arg
+        try:
+            results = path.resolve().relative_to(ROOT.resolve()).as_posix()
+        except ValueError:
+            raise SystemExit(f"--results {results_arg} is not inside the repository ({ROOT}); {rel} was not written.")
+    if results is None:
+        raise SystemExit(f"{nn} has no charts file or launch file naming its results folder: pass --results DIR. {rel} was not written.")
+    wandb = next((w for w in (taken.get("wandb"), now.get("wandb"), launch.get("wandb")) if not wandb_problems(w)), None) or default_wandb()
+    spec = {"experiment": str(nn), "results": results, "wandb": dict(wandb), "charts": taken["charts"]}
+    found = charts_problems(nn, spec)
+    if found:
+        raise SystemExit(f"The charts in {taken_path} have problems; {rel} was not written:\n" + "\n".join(f"  {p}" for p in found))
+    (ROOT / rel).write_text(json.dumps(spec, indent=1, ensure_ascii=False) + "\n")
+    print(f"{nn}: wrote {rel} ({len(spec['charts'])} charts, results {results}, W&B group {wandb['group'] or '(none)'})")
+    upload_charts(nn, spec, rel)
+
+
+def load_charts(nn):
+    rel = f"notes/journal-writeups/{nn}.charts.json"
+    if not (ROOT / rel).exists():
+        raise SystemExit(f"No charts file {rel}")
+    try:
+        return rel, json.loads((ROOT / rel).read_text())
+    except ValueError as error:
+        raise SystemExit(f"{rel}: not valid JSON ({error})")
 
 
 def committed(rel):
@@ -539,6 +657,30 @@ def main(argv):
         if len(args) != 1 or not args[0].isdigit():
             raise SystemExit("Usage: journal_writeup.py launch-status NN")
         print(json.dumps(call("GET", f"/api/experiments/launch?id={args[0]}"), indent=2, ensure_ascii=False))
+    elif command == "charts":
+        if not args or not args[0].isdigit() or len(args) not in (1, 3, 5) or (len(args) > 1 and args[1] != "--take") \
+                or (len(args) == 5 and args[3] != "--results"):
+            raise SystemExit("Usage: journal_writeup.py charts NN [--take FILE [--results DIR]]")
+        if len(args) > 1:
+            take_charts(args[0], args[2], args[4] if len(args) == 5 else None)
+            return
+        rel, spec = load_charts(args[0])
+        found = charts_problems(args[0], spec)
+        if found:
+            raise SystemExit(f"{rel} has problems; nothing was uploaded:\n" + "\n".join(f"  {p}" for p in found))
+        upload_charts(args[0], spec, rel)
+    elif command == "charts-check":
+        chosen = args or sorted(p.name.split(".")[0] for p in (ROOT / "notes" / "journal-writeups").glob("[0-9]*.charts.json"))
+        bad = 0
+        for nn in chosen:
+            rel, spec = load_charts(nn)
+            found = charts_problems(nn, spec)
+            for problem in found:
+                print(f"{nn}: {problem}")
+            bad += bool(found)
+        if bad:
+            raise SystemExit(f"{bad} of {len(chosen)} charts files have problems.")
+        print(f"{len(chosen)} charts files are valid.")
     elif command == "update":
         call("POST", "/api/experiments", {"op": "update", "id": args[0], "patch": json.loads(Path(args[1]).read_text())})
         print(f"{args[0]}: record updated")

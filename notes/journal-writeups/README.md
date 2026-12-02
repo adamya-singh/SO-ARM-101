@@ -101,3 +101,37 @@ The numbers in a figure are never typed. Write a short script beside the write-u
 run's result files and writes `post` into `NN.json`, then run `check`. The automatic analysis job
 (`tools/queue_analysis.sh`) cannot run scripts here: it copies each number from a file it read, and what it writes
 is marked not reviewed, so check its charts against the files.
+
+## Charts beside the write-up
+
+Any experiment can have live charts of the metrics its runs log, drawn by the journal itself from each run's
+`metrics.jsonl` (the same numbers W&B has), with an "Open in W&B" button. They live in a second, small file,
+`NN.charts.json`:
+
+    {"experiment": "61",
+     "results": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/act_baseline_redo_20261128",
+     "wandb": {"entity": "7adamyasingh-rutgers-university", "project": "so-arm101-v2-scaling", "group": "act"},
+     "charts": [...]}
+
+- `results`: the results folder, inside the repository. The runs are `<results>/runs/*/` when there is a `runs`
+  folder, else every folder up to three levels down that holds `metrics.jsonl`, `heldout_curve.jsonl` or
+  `train.log` (rehearsal folders are left out).
+- `wandb`: the W&B entity and project (both required) and the group, the `family` the trainer gives
+  `tracking.init_run` (`""` links the project page).
+- `charts`: at most 8. Each has `key` (1 to 40 letters, digits, `-`, `_`; unique), `title` (80), `caption` (300:
+  what the chart measures in plain words, which way is good, what to watch for in this experiment), `metrics` (1 to 8
+  numbered W&B keys, one `*` allowed), `x` (normally `03_training/step`), `runs` (a glob on run names with `*` and
+  `?`; `""` is every run; past 8 lines the rest are drawn thin and grey, so split a big sweep into one chart per
+  question), `lineBy` (`run` or `metric`), `log`, `good` (`down`, `up` or `""`) and `marks` (up to 4 `{y, label}`
+  levels, only ones read from a file or from `tracking.REFERENCES`).
+
+An experiment with a launch file (`NN.launch.json`) already has charts. When both files exist, `journal_metrics.py`
+takes the results folder and the default charts from the charts file.
+
+    python3 tools/journal_metrics.py 61 --keys               # every key the runs logged, then the runs
+    python3 tools/journal_metrics.py 61 --keys --rehearsal   # the same for the rehearsal's runs, before the real ones
+    python tools/journal_writeup.py charts-check 61          # validate
+    python tools/journal_writeup.py charts 61                # validate, then upload
+
+Choose the charts from the `--keys` listing. At the end of the queue the analysis job has OpenClaw choose the final
+charts from every key the runs logged and takes them with `journal_writeup.py charts NN --take`.
