@@ -4,8 +4,14 @@
 Same gate, ramp, clearance check, load and temperature limits as tools/level_jog.py (it calls that module). Commands
 are single lines written to a FIFO; each answer is one JSON line in the answers file. Use tools/lv:
 
+Since 2026-12-02 the gate, the clearance check, the named poses and the angles and tilts in every answer use the
+corrected joint map (measured_20261201_so101): ``lift``/``elbow``/``wrist`` and ``tilt_*`` are TRUE, and a level link
+reads about 0 (or a multiple of 90). The tilt the old map believes is reported next to them as ``old_map_tilt_*``; a
+level-check reading (``read``) is still recorded under the old map, as tools/level_check.py defines it, with the true
+tilt added as ``true_tilt_deg``.
+
   tools/lv goto f1                 move to a step's pose (enables torque if needed)
-  tools/lv seek elbow_flex 19      jog that joint until its link's believed tilt is the target (deg)
+  tools/lv seek elbow_flex 19      jog that joint until its link's TRUE tilt is the target (deg)
   tools/lv nudge elbow_flex 1      raise the far end of that joint's link by 1 degree of MEASURED movement (negative lowers)
   tools/lv read lower_arm f1 note  record a level-check reading (tools/level_check.py format)
   tools/lv status
@@ -61,10 +67,11 @@ class Server:
     # ---- reading --------------------------------------------------------------------------------------------
     def snapshot(self) -> dict:
         physical = J.read_physical(self.robot)
-        qpos = np.degrees(J.qpos_from_physical(physical))
+        qpos = np.degrees(J.qpos_from_physical(physical))                                # true angles (corrected map)
+        old_map_qpos = np.degrees(J.qpos_from_physical(physical, LC.JOINT_MAP))          # what the level check measured against
         load = self.robot.bus.sync_read("Present_Load", normalize=False)
         temps = J.temperatures(self.robot)
-        return dict(physical=physical, qpos=qpos, torque=J.torque_on(self.robot), shoulder_load=abs(int(load["shoulder_lift"])),
+        return dict(physical=physical, qpos=qpos, old_map_qpos=old_map_qpos, torque=J.torque_on(self.robot), shoulder_load=abs(int(load["shoulder_lift"])),
                     hottest=max(temps.values()), temps=temps)
 
     @staticmethod
@@ -72,10 +79,13 @@ class Server:
         return float(-np.sum(qpos[1:2 + PITCH_JOINTS.index(joint)]))
 
     def brief(self, s: dict) -> dict:
+        old = s["old_map_qpos"]
         return dict(lift=round(float(s["qpos"][1]), 2), elbow=round(float(s["qpos"][2]), 2), wrist=round(float(s["qpos"][3]), 2),
                     tilt_upper=round(self.tilt(s["qpos"], "shoulder_lift"), 2), tilt_forearm=round(self.tilt(s["qpos"], "elbow_flex"), 2),
-                    tilt_wrist=round(self.tilt(s["qpos"], "wrist_flex"), 2), torque=s["torque"], shoulder_load=s["shoulder_load"],
-                    hottest_c=s["hottest"])
+                    tilt_wrist=round(self.tilt(s["qpos"], "wrist_flex"), 2),
+                    old_map_tilt_upper=round(self.tilt(old, "shoulder_lift"), 2), old_map_tilt_forearm=round(self.tilt(old, "elbow_flex"), 2),
+                    old_map_tilt_wrist=round(self.tilt(old, "wrist_flex"), 2), joint_map=J.TRUE_MAP,
+                    torque=s["torque"], shoulder_load=s["shoulder_load"], hottest_c=s["hottest"])
 
     # ---- moving ---------------------------------------------------------------------------------------------
     def move(self, pitch_deg, label: str) -> dict:
@@ -85,7 +95,7 @@ class Server:
         if not s["torque"] or self.fixed is None:
             self.fixed = s["physical"].copy()
         target, goal_qpos = J.target_for(pitch_deg, self.fixed)
-        clearance = J.path_clearance(J.qpos_from_physical(s["physical"]), goal_qpos, end_min=0.005 if label == "rest" else J.MIN_CLEAR_M)
+        clearance = J.clearance_for(J.qpos_from_physical(s["physical"]), goal_qpos, label, pitch_deg)
         if not clearance["ok"]:
             raise J.Refused(f"the path comes within {clearance['lowest_m'] * 1000:.0f} mm of the table")
         if not s["torque"]:
@@ -95,7 +105,7 @@ class Server:
             self.robot.bus.enable_torque()
         result = J.ramp(self.robot, target, self.calibration)
         self.pitch, self.label = [float(v) for v in pitch_deg], label
-        J.STATE.write_text(json.dumps(dict(fixed_physical=[float(v) for v in self.fixed], goal_pitch_deg=self.pitch, label=label, at=time.time())) + "\n")
+        J.write_state(self.fixed, self.pitch, label)
         J.log(dict(server=True, label=label, pitch_deg=self.pitch, result=result))
         return result
 
@@ -119,7 +129,7 @@ class Server:
         result = J.ramp(self.robot, target, self.calibration)
         self.fixed = target.copy()
         self.pitch, self.label = [float(v) for v in np.degrees(goal_qpos[1:4])], label
-        J.STATE.write_text(json.dumps(dict(fixed_physical=[float(v) for v in self.fixed], goal_pitch_deg=self.pitch, label=label, at=time.time())) + "\n")
+        J.write_state(self.fixed, self.pitch, label)
         J.log(dict(server=True, label=label, target_physical=[float(v) for v in target], result=result))
         return dict(pose="physical", measured_physical=result["measured_physical"], **self.brief(self.snapshot()))
 
@@ -188,18 +198,22 @@ class Server:
             time.sleep(0.04)
         spread = np.ptp(rows, axis=0)
         mj, m, d = self.mj
-        pitch = LC.link_pitch_deg(mj, m, d, np.radians(s["qpos"]))
+        # The level-check record is defined under the map being measured (LC.JOINT_MAP), not the corrected one.
+        pitch = LC.link_pitch_deg(mj, m, d, np.radians(s["old_map_qpos"]))
+        true_pitch = LC.link_pitch_deg(mj, m, d, np.radians(s["qpos"]))
         from datetime import datetime, timezone
         record = dict(experiment="70", step=step, link=link, note=note, timestamp=datetime.now(timezone.utc).isoformat(),
                       joint_map=LC.JOINT_MAP, joint_names=list(JOINT_NAMES), physical_normalized=[round(float(v), 4) for v in s["physical"]],
                       raw_ticks=[float(v) for v in np.median(rows, axis=0)], raw_tick_spread=[float(v) for v in spread],
                       moving=bool(np.any(spread > 8)), torque_enable={n: int(s["torque"]) for n in JOINT_NAMES},
-                      mujoco_qpos_deg=[round(float(v), 3) for v in s["qpos"]], temperature_c=s["temps"],
+                      mujoco_qpos_deg=[round(float(v), 3) for v in s["old_map_qpos"]], temperature_c=s["temps"],
                       believed_pitch_deg={k: round(v, 3) for k, v in pitch.items()}, believed_tilt_deg=round(LC.residual(pitch[link]), 3),
+                      true_map=J.TRUE_MAP, true_qpos_deg=[round(float(v), 3) for v in s["qpos"]],
+                      true_tilt_deg=round(LC.residual(true_pitch[link]), 3),
                       meaning="the link was truly level (bubble centred); believed_tilt_deg is what the simulator thinks its tilt is")
         dest = LC.OUT / f"reading_{step}_{record['timestamp'][:19].replace(':', '')}.json"
         dest.write_text(json.dumps(record, indent=2) + "\n")
-        return dict(step=step, link=link, tilt=record["believed_tilt_deg"], moving=record["moving"], file=dest.name, hottest_c=s["hottest"])
+        return dict(step=step, link=link, tilt=record["believed_tilt_deg"], true_tilt=record["true_tilt_deg"], moving=record["moving"], file=dest.name, hottest_c=s["hottest"])
 
     # ---- commands -------------------------------------------------------------------------------------------
     def handle(self, line: str) -> dict:

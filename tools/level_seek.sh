@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Experiment 70: jog one joint until the simulator's believed tilt of a link reaches a target, then stop.
-#   tools/level_seek.sh <shoulder_lift|elbow_flex|wrist_flex> <target believed tilt of that joint's link, deg> [max jogs] [tolerance]
+# Experiment 70: jog one joint until the tilt of its link reaches a target, then stop. Since 2026-12-02 the tilt is the
+# TRUE one (tools/level_jog.py status reports angles under the corrected joint map measured_20261201_so101).
+#   tools/level_seek.sh <shoulder_lift|elbow_flex|wrist_flex> <target tilt of that joint's link, deg> [max jogs] [tolerance]
 # Stops at once, sending nothing more, on: a failed read, torque off on any servo, a refused jog, shoulder load over 650, any servo at 50 C.
 set -u
 ROOT=/home/win10ubuntu/projects/SO-ARM-101; cd "$ROOT" || exit 2

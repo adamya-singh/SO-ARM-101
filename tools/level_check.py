@@ -12,6 +12,13 @@ it does not matter whether the link is held flat or upright.
 
   tools/level_check.py read --link upper_arm|lower_arm|wrist --step <id> [--note ..]   one reading -> JSON file + stdout
   tools/level_check.py summary                                                       joint-zero errors from all readings
+
+Both commands work against ``JOINT_MAP``, the map the level check measured the errors OF (``measured_20260908b_so101``):
+the recorded readings, ``summary.json`` and the derivation of the corrected map are defined relative to it, so that is
+the default and it must stay. ``--joint-map measured_20261201_so101`` (``TRUE_MAP``, the corrected map, the real arm's
+geometry since 2026-12-01) gives the same quantities under the corrected map instead: a level link then reads about
+zero, and ``summary`` recomputes every recorded reading from its servo positions and writes ``summary_<map>.json``
+(never ``summary.json``).
 """
 from __future__ import annotations
 
@@ -27,7 +34,8 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 SCENE = ROOT / "simulation_code/model/bench_pick_replace_v1_so101_servo_lift100/scene_bench_pick_replace_v1.xml"
 OUT = ROOT / "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/level_check_20261130"
-JOINT_MAP = "measured_20260908b_so101"
+JOINT_MAP = "measured_20260908b_so101"      # the map the level check measured; `read` and `summary` default to it
+TRUE_MAP = "measured_20261201_so101"        # the corrected map it produced: where the arm really is (tools/level_jog.py)
 LINKS = ("upper_arm", "lower_arm", "wrist")
 CHAIN = dict(upper_arm=("shoulder_lift",), lower_arm=("shoulder_lift", "elbow_flex"), wrist=("shoulder_lift", "elbow_flex", "wrist_flex"))
 
@@ -65,6 +73,13 @@ def zero_shoulder(mj, m):
         mj.mj_forward(m, d)
         _ZERO_SHOULDER = d.xmat[m.body("shoulder").id].reshape(3, 3).copy()
     return _ZERO_SHOULDER
+
+
+def qpos_under(joint_map: str, physical_normalized) -> np.ndarray:
+    """Simulator joint angles (rad) of servo readings (normalized units) under a named joint map."""
+    from so_arm101_v2.contracts.joint_map import load_joint_map
+    from so_arm101_v2.contracts.physical import physical_normalized_to_act
+    return np.asarray(load_joint_map(joint_map).act_to_mujoco(physical_normalized_to_act(np.asarray(physical_normalized, dtype=np.float32))), dtype=float)
 
 
 def residual(deg: float) -> float:
@@ -106,15 +121,13 @@ def read_arm(port: str, samples: int):
 
 
 def cmd_read(args) -> int:
-    from so_arm101_v2.contracts.joint_map import load_joint_map
-    from so_arm101_v2.contracts.physical import physical_normalized_to_act
     names, norm, raw, spread, torque = read_arm(args.port, args.samples)
-    qpos = np.asarray(load_joint_map(JOINT_MAP).act_to_mujoco(physical_normalized_to_act(norm)), dtype=float)
+    qpos = qpos_under(args.joint_map, norm)
     mj, m, d = model()
     pitch = link_pitch_deg(mj, m, d, qpos)
     record = dict(
         experiment="70", step=args.step, link=args.link, note=args.note, timestamp=datetime.now(timezone.utc).isoformat(),
-        joint_map=JOINT_MAP, joint_names=names, physical_normalized=[round(float(v), 4) for v in norm],
+        joint_map=args.joint_map, joint_names=names, physical_normalized=[round(float(v), 4) for v in norm],
         raw_ticks=[float(v) for v in raw], raw_tick_spread=[float(v) for v in spread], moving=bool(np.any(spread > 8)),
         torque_enable=torque, mujoco_qpos_deg=[round(float(np.degrees(v)), 3) for v in qpos],
         believed_pitch_deg={k: round(v, 3) for k, v in pitch.items()},
@@ -151,14 +164,27 @@ def summarize(readings: list[dict], signs: dict[str, float]) -> dict:
                 rule="all three within 3 degrees = inside the range experiment 51 randomized; larger = correct the joint map")
 
 
+def under_map(reading: dict, joint_map: str, mj, m, d) -> dict:
+    """The reading as it would have been recorded under ``joint_map``: same servo positions, tilt recomputed."""
+    if reading["joint_map"] == joint_map:
+        return reading
+    pitch = link_pitch_deg(mj, m, d, qpos_under(joint_map, reading["physical_normalized"]))
+    return dict(reading, joint_map=joint_map, believed_pitch_deg={k: round(v, 3) for k, v in pitch.items()},
+                believed_tilt_deg=round(residual(pitch[reading["link"]]), 3), recomputed_from=reading["joint_map"])
+
+
 def cmd_summary(args) -> int:
     readings = [json.loads(p.read_text()) for p in sorted(OUT.glob("reading_*.json"))]
     latest = {}
     for r in readings:                       # a step read twice keeps its last reading
         latest[r["step"]] = r
     mj, m, d = model()
-    out = summarize(list(latest.values()), joint_signs(mj, m, d))
-    (OUT / "summary.json").write_text(json.dumps(out, indent=2) + "\n")
+    out = summarize([under_map(r, args.joint_map, mj, m, d) for r in latest.values()], joint_signs(mj, m, d))
+    if args.joint_map == JOINT_MAP:          # the record the corrected map was derived from
+        (OUT / "summary.json").write_text(json.dumps(out, indent=2) + "\n")
+    else:
+        out = dict(joint_map=args.joint_map, **out)
+        (OUT / f"summary_{args.joint_map}.json").write_text(json.dumps(out, indent=2) + "\n")
     print(json.dumps(out, indent=2))
     return 0
 
@@ -174,6 +200,9 @@ def main(argv=None) -> int:
     r.add_argument("--samples", type=int, default=20)
     r.set_defaults(func=cmd_read)
     s = sub.add_parser("summary")
+    for q in (r, s):
+        q.add_argument("--joint-map", default=JOINT_MAP, choices=(JOINT_MAP, TRUE_MAP),
+                       help=f"default {JOINT_MAP}: the map the level check measured (keep it for the record); {TRUE_MAP} = true geometry")
     s.set_defaults(func=cmd_summary)
     args = p.parse_args(argv)
     return args.func(args)
