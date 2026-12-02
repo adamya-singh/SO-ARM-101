@@ -56,6 +56,21 @@ Also on 2026-12-01: the reprinted shoulder part went onto the pan horn one screw
 servo's homing offset was moved a quarter turn (-1374 to 1698); deployment calibration is now
 `physical_inference_calibration_20261201.json`. Pan has not yet been verified against the camera.
 
+## Evidence that does not fit (2026-12-01, unresolved)
+
+- **Rest pose.** With torque off the arm rests folded. Under the old map the simulator puts the lowest jaw point 8 to
+  12 mm above the table there; under the corrected map 13 to 17 mm BELOW it, which cannot be.
+- **Servo replays.** Re-fitting the servo model by replaying the October and September recordings through the
+  corrected-map scene fits worse, not better: 4.1 and 4.2 units rms on shoulder lift and elbow against 0.7 and 0.8
+  under the old map (`servo_model_fit_so101_m1201.json`). Probably the same symptom: the replayed arm meets the table.
+- **November's live runs.** 7 carries in 17 with the misses about 12 mm high. A 51 mm height error at the reach, as
+  the corrected map implies for the old one, is hard to square with that unless the wrist camera's feedback absorbed
+  it; experiment 60 says vision absorbs a few degrees, not ten.
+
+So the corrected map is supported by the level readings and by the cube-position check, and contradicted in height
+by these three. Until a direct height measurement settles it (jaw-tip height above the table with a ruler at two or
+three held poses, compared with both maps), experiment 75 should not be sent.
+
 ## Incidents
 
 - 2026-11-30: shoulder servo overheated and softened the shoulder part (above). The jog tools now log temperature,

@@ -1,0 +1,101 @@
+{
+  "tool": "fit_servo_model",
+  "model": "/tmp/claude-1000/-home-win10ubuntu-projects-SO-ARM-101/842bbbdb-2a4a-4ae0-ad24-59ac195b5fa5/scratchpad/scene_so101_m1201/scene_bench_pick_replace_v1.xml",
+  "scene_dependencies_sha256": "41dc7a026ba3f3581a45ffc83771a89729a765f470486c77c7389f5f3d87e0dc",
+  "fit_runs": [
+    "/home/win10ubuntu/projects/SO-ARM-101/artifacts/so_arm101_v2/bench_pick_replace_v1/physical/servo_probe_20261004/run_1",
+    "/home/win10ubuntu/projects/SO-ARM-101/artifacts/so_arm101_v2/bench_pick_replace_v1/physical/servo_probe_20261004/run_3",
+    "/home/win10ubuntu/projects/SO-ARM-101/artifacts/so_arm101_v2/bench_pick_replace_v1/physical/servo_probe_20261004/replay_full_1",
+    "/home/win10ubuntu/projects/SO-ARM-101/artifacts/so_arm101_v2/bench_pick_replace_v1/physical/servo_probe_20261004/replay_full_2",
+    "/home/win10ubuntu/projects/SO-ARM-101/artifacts/so_arm101_v2/bench_pick_replace_v1/physical/episode_10_20260910"
+  ],
+  "joints": [
+    "elbow_flex",
+    "shoulder_lift",
+    "wrist_flex",
+    "shoulder_pan",
+    "wrist_roll"
+  ],
+  "sweeps": 3,
+  "objective": {
+    "moving_weight": 0.25,
+    "rest_speed_units": 0.2
+  },
+  "fitted_rms_units_unweighted": {
+    "shoulder_pan": 1.877,
+    "shoulder_lift": 3.961,
+    "elbow_flex": 4.175,
+    "wrist_flex": 0.806,
+    "wrist_roll": 0.144,
+    "gripper": 1.961
+  },
+  "certified": {
+    "kp": [
+      50.0,
+      50.0,
+      50.0,
+      50.0,
+      50.0,
+      50.0
+    ],
+    "kv": [
+      4.801783492311639,
+      4.8230660428750545,
+      4.660670084960263,
+      4.494368396793079,
+      4.473043054278071,
+      4.47249672381429
+    ],
+    "frictionloss": [
+      0.1,
+      0.1,
+      0.1,
+      0.1,
+      0.1,
+      0.1
+    ],
+    "rms_units": {
+      "shoulder_pan": 2.005,
+      "shoulder_lift": 4.452,
+      "elbow_flex": 3.586,
+      "wrist_flex": 1.009,
+      "wrist_roll": 0.172,
+      "gripper": 1.968
+    }
+  },
+  "fitted": {
+    "kp": [
+      86.4,
+      96.0,
+      7.56,
+      60.48,
+      40.0,
+      50.0
+    ],
+    "kv": [
+      10.368,
+      14.9299,
+      1.1757,
+      8.064,
+      4.32,
+      4.4725
+    ],
+    "frictionloss": [
+      0.3888,
+      0.7776,
+      0.3472,
+      0.25,
+      0.2222,
+      0.1
+    ],
+    "rms_units": {
+      "shoulder_pan": 1.905,
+      "shoulder_lift": 4.074,
+      "elbow_flex": 4.185,
+      "wrist_flex": 0.695,
+      "wrist_roll": 0.141,
+      "gripper": 1.827
+    }
+  },
+  "checks": {}
+}
