@@ -252,10 +252,12 @@ class TaskContract:
             expected_act_low = ACT_DATASET_LOW.copy()
             expected_act_low[1] = physical_normalized_to_act([0, -92, 0, 0, 0, 0])[1]
             expected_mujoco_low = BenchConfig().mujoco_low
-            # The Menagerie SO-101 scenes (joint map measured_20260908b_so101) use that map's envelope instead.
-            so101 = BenchConfig(joint_map="measured_20260908b_so101")
-            if np.allclose(self.safety.mujoco_joint_low, so101.mujoco_low, atol=1e-6, rtol=0.0):
-                expected_mujoco_low, expected_mujoco_high = so101.mujoco_low, so101.mujoco_high
+            # The Menagerie SO-101 scenes use their own map's envelope instead: measured_20260908b_so101, or
+            # measured_20261201_so101 (the zeros corrected by the bubble-level check, experiment 70).
+            for so101_map in ("measured_20260908b_so101", "measured_20261201_so101"):
+                so101 = BenchConfig(joint_map=so101_map)
+                if np.allclose(self.safety.mujoco_joint_low, so101.mujoco_low, atol=1e-6, rtol=0.0):
+                    expected_mujoco_low, expected_mujoco_high = so101.mujoco_low, so101.mujoco_high
             if np.any(reset < expected_mujoco_low):
                 raise ValueError("bench reset exceeds task safety bounds")
         expected_bounds = (

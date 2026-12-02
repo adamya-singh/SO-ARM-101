@@ -45,12 +45,27 @@ def rebase_suite(suite, suite_path: Path, bench, root: Path) -> Path:
     if np.allclose(stored, reset, atol=1e-5):
         return suite_path
     converted = MODEL_CONVERSION_SIGN.astype(np.float64) * (stored - MODEL_CONVERSION_OFFSET.astype(np.float64))
+    suffix, reason = "_so101", "reset pose in the Menagerie SO-101's joint conventions"
     if not np.allclose(converted, reset, atol=1e-4):
-        raise RuntimeError("held-out suite reset poses are neither this scene's reset nor its SO-100 equivalent")
+        # 2026-12-01: a suite made on a scene with an earlier joint map of the same arm. It is the same physical start
+        # pose (the same servo readings) if that map takes the stored angles to the readings this scene's map takes
+        # its own reset to.
+        from so_arm101_v2.contracts.joint_map import KNOWN_JOINT_MAPS, load_joint_map
+        mine = bench.joint_map_object
+        for name in KNOWN_JOINT_MAPS:
+            if name == "legacy_affine_v1" or name == mine.name or not name.endswith("_so101"):
+                continue
+            through = np.asarray(mine.act_to_mujoco(load_joint_map(name).mujoco_to_act(stored)), dtype=np.float64)
+            if np.allclose(through[:, :5], reset[:5], atol=1e-4):
+                suffix, reason = f"_{mine.name.split('_')[1]}", f"same servo readings; reset pose moved from joint map {name} to {mine.name}"
+                break
+        else:
+            raise RuntimeError("held-out suite reset poses are neither this scene's reset, its SO-100 equivalent, nor the same "
+                               "servo readings under an earlier joint map")
     scenarios = tuple(dataclasses.replace(s, robot_qpos_mujoco=tuple(float(v) for v in reset)) for s in suite.scenarios)
-    rebased = dataclasses.replace(suite, suite_id=f"{suite.suite_id}_so101", scenarios=scenarios)
+    rebased = dataclasses.replace(suite, suite_id=f"{suite.suite_id}{suffix}", scenarios=scenarios)
     payload = suite_payload(rebased)
-    payload["generator"] = dict(rebased_from=str(suite_path.resolve()), reason="reset pose in the Menagerie SO-101's joint conventions")
+    payload["generator"] = dict(rebased_from=str(suite_path.resolve()), reason=reason)
     payload["content_sha256"] = content_sha256(payload)
     path = root / "suites" / rebased.suite_id / "suite.json"
     if not path.exists():
