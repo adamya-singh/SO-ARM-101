@@ -14,6 +14,20 @@ the "pocket" is the grasp point between the jaws at the fixed pad (the teacher's
     claude_arm.py joints --set shoulder_pan=10 --delta elbow_flex=-5
     claude_arm.py goto X Y Z [--yaw DEG] [--pitch DEG] [--grip G]
     claude_arm.py grip G
+
+Geometry (changed 2026-12-02). The kinematics are the corrected scene's: the Menagerie SO-101 model with the joint
+map ``measured_20261201_so101`` (bubble-level check of 2026-12-01, confirmed by a ruler to about 1 mm at the survey
+pose). Before, this tool used the SO-100 scene and the September map, which put the jaws 33-38 mm above the table
+while they were touching it. Every position it prints, the IK and the height floor are now in true geometry, as far
+as the map is right: shoulder lift and elbow zeros are each good to about 1 degree, which is about 5 mm of height at
+a 300 mm reach, and the servos rest a few units short under load, so the arm sits LOWER than a commanded pose until
+the correction step has run. The height floor is checked on the commanded pose only.
+
+Height floor: the lowest point of the jaws (every mesh vertex and collision shape of the gripper body and the moving
+jaw, ``so_arm101_v2.physical.clearance``) stays ``MIN_TIP_Z_M`` (4 mm) above the table, i.e. 3 mm above the 1 mm
+paper square and 17 mm BELOW the top of the 20 mm cube standing on it: the floor protects the table, not the cube,
+since a grasp has to put the jaws around the cube. ``--allow-low`` lowers it to -1 mm (the jaws may touch the square).
+The forearm, the wrist and the camera mount always keep 4 mm, whatever the flag.
 """
 from __future__ import annotations
 
@@ -32,7 +46,12 @@ from so_arm101_v2.contracts.bench import BenchConfig  # noqa: E402
 from so_arm101_v2.contracts.coordinates import JOINT_NAMES  # noqa: E402
 from so_arm101_v2.contracts.physical import act_to_physical_normalized, physical_normalized_to_act  # noqa: E402
 
-SCENE = ROOT / "simulation_code/model/bench_pick_replace_v1/scene_bench_pick_replace_v1.xml"
+from so_arm101_v2.physical.clearance import JAW_BODIES, MOVING_BODIES, lowest_point_m  # noqa: E402
+
+# The corrected scene (SO-101 model, joint map measured_20261201_so101). Its wrist-camera pose is being re-fitted
+# (2026-12-02); that changes `locate` only, never the kinematics.
+SCENE = ROOT / "simulation_code/model/bench_pick_replace_v1_so101_servo_lift100_rel30_m1201/scene_bench_pick_replace_v1.xml"
+JOINT_MAP = "measured_20261201_so101"
 OUT = ROOT / "artifacts/claude_arm"
 HZ = 30.0
 MAX_SPEED = 25.0          # normalized units per second, per joint
@@ -47,9 +66,14 @@ class Kinematics:
         import mujoco
         self.mj = mujoco
         self.bench = BenchConfig.load(SCENE.parent / "bench_config.json")
+        if self.bench.joint_map != JOINT_MAP:
+            raise RuntimeError(f"{SCENE.parent.name} is built on the joint map {self.bench.joint_map}, not {JOINT_MAP}: "
+                               "its heights would not be the real arm's")
         self.jm = self.bench.joint_map_object
         self.model = mujoco.MjModel.from_xml_path(str(SCENE))
         self.data = mujoco.MjData(self.model)
+        from so_arm101_v2.simulation.arm_profiles import arm_profile
+        self.arm_profile = arm_profile(self.model)      # the teacher's pocket frame needs it (SO-101 jaw geometry)
         self._joint_qpos = [int(self.model.joint(n).qposadr[0]) for n in JOINT_NAMES]
 
     def qpos(self, physical) -> np.ndarray:
@@ -74,34 +98,19 @@ class Kinematics:
                     pitch_from_down_deg=round(float(np.degrees(np.arccos(np.clip(-depth[2], -1, 1)))), 1),
                     jaw_yaw_deg=round(yaw, 1), tips_z_mm=[round(float(t[2]) * 1000, 1) for t in tips],
                     lowest_jaw_mm=round(self.lowest_jaw(physical) * 1000, 1),
+                    lowest_arm_mm=round(self.lowest_arm(physical) * 1000, 1), joint_map=self.jm.name,
                     camera_mm=None if cam is None else (cam * 1000).round(1).tolist())
 
     def lowest_jaw(self, physical) -> float:
-        """Lowest z of any jaw/gripper collision geom vertex-ish (box corners, capsule/sphere radius)."""
+        """Lowest z (m) of the jaws at servo readings: every mesh vertex and collision shape of the gripper body
+        and the moving jaw, through the corrected joint map (shared with tools/level_jog.py)."""
         self.set(self.qpos(physical))
-        low = 1.0
-        for g in range(self.model.ngeom):
-            body = self.model.body(self.model.geom_bodyid[g]).name
-            if body not in ("gripper", "moving_jaw_so101_v1"):
-                continue
-            if not (self.model.geom_contype[g] or self.model.geom_conaffinity[g]):
-                continue
-            t = self.model.geom_type[g]
-            pos = self.data.geom_xpos[g]
-            mat = self.data.geom_xmat[g].reshape(3, 3)
-            size = self.model.geom_size[g]
-            if t == self.mj.mjtGeom.mjGEOM_BOX:
-                corners = np.array([[sx, sy, sz] for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1)]) * size
-                z = (pos + corners @ mat.T)[:, 2].min()
-            elif t in (self.mj.mjtGeom.mjGEOM_SPHERE,):
-                z = pos[2] - size[0]
-            elif t in (self.mj.mjtGeom.mjGEOM_CAPSULE, self.mj.mjtGeom.mjGEOM_CYLINDER):
-                axis = mat[:, 2] * size[1]
-                z = min(pos[2] + axis[2], pos[2] - axis[2]) - size[0]
-            else:
-                z = pos[2] - float(self.model.geom_rbound[g])
-            low = min(low, float(z))
-        return low
+        return lowest_point_m(self.mj, self.model, self.data, JAW_BODIES)
+
+    def lowest_arm(self, physical) -> float:
+        """Lowest z (m) of every moving link past the elbow (forearm, wrist, camera mount, jaws)."""
+        self.set(self.qpos(physical))
+        return lowest_point_m(self.mj, self.model, self.data, MOVING_BODIES)
 
     def ik(self, target_m, yaw_deg, pitch_deg, seed_physical, gripper_physical) -> np.ndarray:
         from so_arm101_v2.simulation.privileged import PrivilegedStagedController
@@ -167,6 +176,9 @@ def check_target(kin: Kinematics, physical, allow_low: bool) -> str | None:
     floor = LOW_TIP_Z_M if allow_low else MIN_TIP_Z_M
     if low < floor:
         return f"jaw would reach z={low * 1000:.1f} mm (< {floor * 1000:.1f} mm floor{'' if allow_low else '; pass --allow-low to go to the table'})"
+    rest = lowest_point_m(kin.mj, kin.model, kin.data, [b for b in MOVING_BODIES if b not in JAW_BODIES])   # pose set by lowest_jaw
+    if rest < MIN_TIP_Z_M:
+        return f"the forearm, wrist or camera mount would reach z={rest * 1000:.1f} mm (< {MIN_TIP_Z_M * 1000:.1f} mm floor)"
     return None
 
 
