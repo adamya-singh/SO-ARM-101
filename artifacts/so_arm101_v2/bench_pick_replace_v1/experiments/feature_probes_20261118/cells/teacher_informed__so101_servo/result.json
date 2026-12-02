@@ -150,7 +150,36 @@
       "closure_height_change_mm_median": 0.12070685625076294,
       "closure_lateral_change_mm_median": 0.8056577344517799,
       "verdict": "present"
+    },
+    "shift_and_swap": {
+      "probe": {
+        "name": "shift_and_swap",
+        "at_action": 100,
+        "magnitude_m": 0.02,
+        "cube_magnitude_m": 0.01,
+        "seed": 0
+      },
+      "scenarios": 100,
+      "fired": 100,
+      "control_pickups": 100,
+      "control_successes": 100,
+      "probe_pickups": 84,
+      "probe_successes": 72,
+      "pickup_retention": 0.84,
+      "reaction_act_median": 0.35690391063690186,
+      "probe_limit_frames": 0,
+      "control_limit_frames": 0,
+      "gain_reference": "swap_elbow",
+      "follow_gain_mean": 1.000388270059215,
+      "follow_gain_median": 1.0020839929807868,
+      "follow_gain_ci95": [
+        0.9745317379360519,
+        1.0221705951019417
+      ],
+      "follow_gain_where_control_picked": 1.000388270059215,
+      "residual_mm_median": 0.618391669813691,
+      "verdict": "present"
     }
   },
-  "seconds": 164.2
+  "seconds": 38.4
 }

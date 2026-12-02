@@ -35,84 +35,6 @@
         "residual_mm_median": 19.72240629819425,
         "verdict": "absent"
       },
-      "shift_cube": {
-        "probe": {
-          "name": "shift_cube",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 100,
-        "control_pickups": 87,
-        "control_successes": 87,
-        "probe_pickups": 52,
-        "probe_successes": 52,
-        "pickup_retention": 0.5977011494252874,
-        "reaction_act_median": 0.11720898747444153,
-        "probe_limit_frames": 0,
-        "control_limit_frames": 0,
-        "follow_gain_mean": 0.02388132817041925,
-        "follow_gain_median": 0.04078352981423713,
-        "follow_gain_ci95": [
-          -0.03773457530148381,
-          0.08076402479145704
-        ],
-        "follow_gain_where_control_picked": 0.0407943898964333,
-        "residual_mm_median": 9.72090400515304,
-        "verdict": "absent"
-      },
-      "drop_cube": {
-        "probe": {
-          "name": "drop_cube",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 94,
-        "control_pickups": 87,
-        "control_successes": 87,
-        "probe_pickups": 0,
-        "probe_successes": 0,
-        "pickup_retention": 0.0,
-        "reaction_act_median": 0.1956002414226532,
-        "probe_limit_frames": 116,
-        "control_limit_frames": 0,
-        "regrasps": 2,
-        "regrasp_rate": 0.02127659574468085,
-        "verdict": "absent"
-      },
-      "move_square": {
-        "probe": {
-          "name": "move_square",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 94,
-        "control_pickups": 87,
-        "control_successes": 87,
-        "probe_pickups": 87,
-        "probe_successes": 83,
-        "pickup_retention": 1.0,
-        "reaction_act_median": 0.1323392391204834,
-        "probe_limit_frames": 0,
-        "control_limit_frames": 0,
-        "compared": 87,
-        "follow_gain_mean": 0.7054310556581229,
-        "follow_gain_median": 0.745371663026764,
-        "follow_gain_ci95": [
-          0.6609446872862185,
-          0.7529979924887498
-        ],
-        "on_moved_square": 83,
-        "verdict": "present"
-      },
       "swap_elbow": {
         "probe": {
           "name": "swap_elbow",
@@ -367,84 +289,6 @@
         "residual_mm_median": 18.755669277191448,
         "verdict": "absent"
       },
-      "shift_cube": {
-        "probe": {
-          "name": "shift_cube",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 100,
-        "control_pickups": 87,
-        "control_successes": 87,
-        "probe_pickups": 53,
-        "probe_successes": 53,
-        "pickup_retention": 0.6091954022988506,
-        "reaction_act_median": 0.24698901176452637,
-        "probe_limit_frames": 0,
-        "control_limit_frames": 0,
-        "follow_gain_mean": 0.09256406826291572,
-        "follow_gain_median": 0.07311936775645546,
-        "follow_gain_ci95": [
-          0.017636991545906113,
-          0.16525656042820347
-        ],
-        "follow_gain_where_control_picked": 0.10073661991965986,
-        "residual_mm_median": 9.432021628958541,
-        "verdict": "absent"
-      },
-      "drop_cube": {
-        "probe": {
-          "name": "drop_cube",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 94,
-        "control_pickups": 87,
-        "control_successes": 87,
-        "probe_pickups": 0,
-        "probe_successes": 0,
-        "pickup_retention": 0.0,
-        "reaction_act_median": 0.26168155670166016,
-        "probe_limit_frames": 32,
-        "control_limit_frames": 0,
-        "regrasps": 5,
-        "regrasp_rate": 0.05319148936170213,
-        "verdict": "partial"
-      },
-      "move_square": {
-        "probe": {
-          "name": "move_square",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 94,
-        "control_pickups": 87,
-        "control_successes": 87,
-        "probe_pickups": 87,
-        "probe_successes": 82,
-        "pickup_retention": 1.0,
-        "reaction_act_median": 0.23957788944244385,
-        "probe_limit_frames": 0,
-        "control_limit_frames": 0,
-        "compared": 87,
-        "follow_gain_mean": 0.7412571189017565,
-        "follow_gain_median": 0.7696305202963789,
-        "follow_gain_ci95": [
-          0.697685538585103,
-          0.784336956560045
-        ],
-        "on_moved_square": 83,
-        "verdict": "present"
-      },
       "swap_elbow": {
         "probe": {
           "name": "swap_elbow",
@@ -695,84 +539,6 @@
         "follow_gain_where_control_picked": 0.019355417713156676,
         "residual_mm_median": 19.925991608486488,
         "verdict": "absent"
-      },
-      "shift_cube": {
-        "probe": {
-          "name": "shift_cube",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 100,
-        "control_pickups": 81,
-        "control_successes": 81,
-        "probe_pickups": 45,
-        "probe_successes": 45,
-        "pickup_retention": 0.5555555555555556,
-        "reaction_act_median": 0.10660892724990845,
-        "probe_limit_frames": 0,
-        "control_limit_frames": 11,
-        "follow_gain_mean": 0.041131651055603166,
-        "follow_gain_median": 0.024472037091074553,
-        "follow_gain_ci95": [
-          -0.013258628490857745,
-          0.09336969484741305
-        ],
-        "follow_gain_where_control_picked": 0.040198576179062674,
-        "residual_mm_median": 9.795458022794568,
-        "verdict": "absent"
-      },
-      "drop_cube": {
-        "probe": {
-          "name": "drop_cube",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 85,
-        "control_pickups": 81,
-        "control_successes": 81,
-        "probe_pickups": 0,
-        "probe_successes": 0,
-        "pickup_retention": 0.0,
-        "reaction_act_median": 0.8624918460845947,
-        "probe_limit_frames": 30,
-        "control_limit_frames": 11,
-        "regrasps": 1,
-        "regrasp_rate": 0.011764705882352941,
-        "verdict": "absent"
-      },
-      "move_square": {
-        "probe": {
-          "name": "move_square",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 85,
-        "control_pickups": 81,
-        "control_successes": 81,
-        "probe_pickups": 81,
-        "probe_successes": 59,
-        "pickup_retention": 1.0,
-        "reaction_act_median": 0.11438226699829102,
-        "probe_limit_frames": 11,
-        "control_limit_frames": 11,
-        "compared": 81,
-        "follow_gain_mean": 0.5155296468545361,
-        "follow_gain_median": 0.5632044886066883,
-        "follow_gain_ci95": [
-          0.4654911880486113,
-          0.5644675337035774
-        ],
-        "on_moved_square": 59,
-        "verdict": "present"
       },
       "swap_elbow": {
         "probe": {
@@ -1028,84 +794,6 @@
         "residual_mm_median": 19.807582014039244,
         "verdict": "absent"
       },
-      "shift_cube": {
-        "probe": {
-          "name": "shift_cube",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 100,
-        "control_pickups": 67,
-        "control_successes": 66,
-        "probe_pickups": 57,
-        "probe_successes": 57,
-        "pickup_retention": 0.8507462686567164,
-        "reaction_act_median": 0.09419012069702148,
-        "probe_limit_frames": 7,
-        "control_limit_frames": 7,
-        "follow_gain_mean": 0.009555559895923963,
-        "follow_gain_median": 0.0275745958367165,
-        "follow_gain_ci95": [
-          -0.04133996370051754,
-          0.05568671463373041
-        ],
-        "follow_gain_where_control_picked": 0.04477905783434525,
-        "residual_mm_median": 9.759115035889183,
-        "verdict": "absent"
-      },
-      "drop_cube": {
-        "probe": {
-          "name": "drop_cube",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 73,
-        "control_pickups": 67,
-        "control_successes": 66,
-        "probe_pickups": 0,
-        "probe_successes": 0,
-        "pickup_retention": 0.0,
-        "reaction_act_median": 0.8621217012405396,
-        "probe_limit_frames": 17,
-        "control_limit_frames": 7,
-        "regrasps": 0,
-        "regrasp_rate": 0.0,
-        "verdict": "absent"
-      },
-      "move_square": {
-        "probe": {
-          "name": "move_square",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 73,
-        "control_pickups": 67,
-        "control_successes": 66,
-        "probe_pickups": 67,
-        "probe_successes": 48,
-        "pickup_retention": 1.0,
-        "reaction_act_median": 0.10411524772644043,
-        "probe_limit_frames": 7,
-        "control_limit_frames": 7,
-        "compared": 67,
-        "follow_gain_mean": 0.5294301582837146,
-        "follow_gain_median": 0.4810947601325764,
-        "follow_gain_ci95": [
-          0.47148977004146275,
-          0.5867642596178801
-        ],
-        "on_moved_square": 49,
-        "verdict": "present"
-      },
       "swap_elbow": {
         "probe": {
           "name": "swap_elbow",
@@ -1359,84 +1047,6 @@
         "follow_gain_where_control_picked": 0.03697285322004823,
         "residual_mm_median": 19.87309863551903,
         "verdict": "absent"
-      },
-      "shift_cube": {
-        "probe": {
-          "name": "shift_cube",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 100,
-        "control_pickups": 79,
-        "control_successes": 79,
-        "probe_pickups": 45,
-        "probe_successes": 45,
-        "pickup_retention": 0.569620253164557,
-        "reaction_act_median": 0.08604812622070312,
-        "probe_limit_frames": 60,
-        "control_limit_frames": 0,
-        "follow_gain_mean": 0.010717453773086446,
-        "follow_gain_median": 0.02261320640377914,
-        "follow_gain_ci95": [
-          -0.05258909349574425,
-          0.07009970385388005
-        ],
-        "follow_gain_where_control_picked": 0.011583595738302895,
-        "residual_mm_median": 9.865301168242521,
-        "verdict": "absent"
-      },
-      "drop_cube": {
-        "probe": {
-          "name": "drop_cube",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 83,
-        "control_pickups": 79,
-        "control_successes": 79,
-        "probe_pickups": 0,
-        "probe_successes": 0,
-        "pickup_retention": 0.0,
-        "reaction_act_median": 0.862106204032898,
-        "probe_limit_frames": 20,
-        "control_limit_frames": 0,
-        "regrasps": 0,
-        "regrasp_rate": 0.0,
-        "verdict": "absent"
-      },
-      "move_square": {
-        "probe": {
-          "name": "move_square",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 83,
-        "control_pickups": 79,
-        "control_successes": 79,
-        "probe_pickups": 79,
-        "probe_successes": 57,
-        "pickup_retention": 1.0,
-        "reaction_act_median": 0.10674428939819336,
-        "probe_limit_frames": 0,
-        "control_limit_frames": 0,
-        "compared": 79,
-        "follow_gain_mean": 0.4969000023966009,
-        "follow_gain_median": 0.5254119459910181,
-        "follow_gain_ci95": [
-          0.4462920255518885,
-          0.5488870930059478
-        ],
-        "on_moved_square": 57,
-        "verdict": "partial"
       },
       "swap_elbow": {
         "probe": {
@@ -3020,84 +2630,6 @@
         "residual_mm_median": 8.121052966363777,
         "verdict": "present"
       },
-      "shift_cube": {
-        "probe": {
-          "name": "shift_cube",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 100,
-        "control_pickups": 77,
-        "control_successes": 76,
-        "probe_pickups": 65,
-        "probe_successes": 64,
-        "pickup_retention": 0.8441558441558441,
-        "reaction_act_median": 0.15160799026489258,
-        "probe_limit_frames": 0,
-        "control_limit_frames": 0,
-        "follow_gain_mean": 0.9134158697026825,
-        "follow_gain_median": 0.9339288734702962,
-        "follow_gain_ci95": [
-          0.8413772656023096,
-          0.9856063054462287
-        ],
-        "follow_gain_where_control_picked": 0.9378003622554656,
-        "residual_mm_median": 3.5646107018946753,
-        "verdict": "present"
-      },
-      "drop_cube": {
-        "probe": {
-          "name": "drop_cube",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 87,
-        "control_pickups": 77,
-        "control_successes": 76,
-        "probe_pickups": 0,
-        "probe_successes": 0,
-        "pickup_retention": 0.0,
-        "reaction_act_median": 0.1974661946296692,
-        "probe_limit_frames": 128,
-        "control_limit_frames": 0,
-        "regrasps": 6,
-        "regrasp_rate": 0.06896551724137931,
-        "verdict": "partial"
-      },
-      "move_square": {
-        "probe": {
-          "name": "move_square",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 86,
-        "control_pickups": 77,
-        "control_successes": 76,
-        "probe_pickups": 76,
-        "probe_successes": 62,
-        "pickup_retention": 0.987012987012987,
-        "reaction_act_median": 0.12655162811279297,
-        "probe_limit_frames": 0,
-        "control_limit_frames": 0,
-        "compared": 77,
-        "follow_gain_mean": 0.6804258633021801,
-        "follow_gain_median": 0.7390549988322803,
-        "follow_gain_ci95": [
-          0.6307166371172206,
-          0.7300653155637402
-        ],
-        "on_moved_square": 63,
-        "verdict": "present"
-      },
       "swap_elbow": {
         "probe": {
           "name": "swap_elbow",
@@ -3184,84 +2716,6 @@
         ],
         "follow_gain_where_control_picked": 0.927592431996372,
         "residual_mm_median": 2.4037389773886826,
-        "verdict": "present"
-      },
-      "shift_cube": {
-        "probe": {
-          "name": "shift_cube",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 100,
-        "control_pickups": 7,
-        "control_successes": 7,
-        "probe_pickups": 7,
-        "probe_successes": 6,
-        "pickup_retention": 1.0,
-        "reaction_act_median": 0.15304291248321533,
-        "probe_limit_frames": 0,
-        "control_limit_frames": 0,
-        "follow_gain_mean": 0.9731147132855048,
-        "follow_gain_median": 0.9762428550622466,
-        "follow_gain_ci95": [
-          0.9339954744705581,
-          1.0102037486473945
-        ],
-        "follow_gain_where_control_picked": 0.8138763071951965,
-        "residual_mm_median": 1.4931706377388994,
-        "verdict": "present"
-      },
-      "drop_cube": {
-        "probe": {
-          "name": "drop_cube",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 7,
-        "control_pickups": 7,
-        "control_successes": 7,
-        "probe_pickups": 0,
-        "probe_successes": 0,
-        "pickup_retention": 0.0,
-        "reaction_act_median": 0.20339876413345337,
-        "probe_limit_frames": 9,
-        "control_limit_frames": 0,
-        "regrasps": 0,
-        "regrasp_rate": 0.0,
-        "verdict": "absent"
-      },
-      "move_square": {
-        "probe": {
-          "name": "move_square",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 7,
-        "control_pickups": 7,
-        "control_successes": 7,
-        "probe_pickups": 7,
-        "probe_successes": 7,
-        "pickup_retention": 1.0,
-        "reaction_act_median": 0.2753314971923828,
-        "probe_limit_frames": 0,
-        "control_limit_frames": 0,
-        "compared": 7,
-        "follow_gain_mean": 0.854988496058702,
-        "follow_gain_median": 0.8580659224627493,
-        "follow_gain_ci95": [
-          0.7386566820911282,
-          0.9689841169439168
-        ],
-        "on_moved_square": 7,
         "verdict": "present"
       },
       "swap_elbow": {
@@ -3352,84 +2806,6 @@
         "residual_mm_median": 10.183651613997847,
         "verdict": "present"
       },
-      "shift_cube": {
-        "probe": {
-          "name": "shift_cube",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 100,
-        "control_pickups": 83,
-        "control_successes": 83,
-        "probe_pickups": 62,
-        "probe_successes": 60,
-        "pickup_retention": 0.7469879518072289,
-        "reaction_act_median": 0.13515251874923706,
-        "probe_limit_frames": 51,
-        "control_limit_frames": 51,
-        "follow_gain_mean": 0.6995995115481386,
-        "follow_gain_median": 0.7219829989247897,
-        "follow_gain_ci95": [
-          0.5993904766709078,
-          0.7997261875229992
-        ],
-        "follow_gain_where_control_picked": 0.6529090060407108,
-        "residual_mm_median": 5.556324963517772,
-        "verdict": "present"
-      },
-      "drop_cube": {
-        "probe": {
-          "name": "drop_cube",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 91,
-        "control_pickups": 83,
-        "control_successes": 83,
-        "probe_pickups": 0,
-        "probe_successes": 0,
-        "pickup_retention": 0.0,
-        "reaction_act_median": 0.8595027923583984,
-        "probe_limit_frames": 59,
-        "control_limit_frames": 51,
-        "regrasps": 12,
-        "regrasp_rate": 0.13186813186813187,
-        "verdict": "partial"
-      },
-      "move_square": {
-        "probe": {
-          "name": "move_square",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 91,
-        "control_pickups": 83,
-        "control_successes": 83,
-        "probe_pickups": 84,
-        "probe_successes": 60,
-        "pickup_retention": 1.0120481927710843,
-        "reaction_act_median": 0.1037607192993164,
-        "probe_limit_frames": 51,
-        "control_limit_frames": 51,
-        "compared": 83,
-        "follow_gain_mean": 0.5051414902611195,
-        "follow_gain_median": 0.5279802708036982,
-        "follow_gain_ci95": [
-          0.4550833835962842,
-          0.5542077318194785
-        ],
-        "on_moved_square": 59,
-        "verdict": "present"
-      },
       "swap_elbow": {
         "probe": {
           "name": "swap_elbow",
@@ -3516,84 +2892,6 @@
         ],
         "follow_gain_where_control_picked": 0.5252591798289425,
         "residual_mm_median": 11.80976799905051,
-        "verdict": "present"
-      },
-      "shift_cube": {
-        "probe": {
-          "name": "shift_cube",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 100,
-        "control_pickups": 81,
-        "control_successes": 81,
-        "probe_pickups": 66,
-        "probe_successes": 65,
-        "pickup_retention": 0.8148148148148148,
-        "reaction_act_median": 0.12097811698913574,
-        "probe_limit_frames": 0,
-        "control_limit_frames": 0,
-        "follow_gain_mean": 0.6361094919660116,
-        "follow_gain_median": 0.666055793888946,
-        "follow_gain_ci95": [
-          0.5465141053565318,
-          0.7219133614689138
-        ],
-        "follow_gain_where_control_picked": 0.6649508582878023,
-        "residual_mm_median": 5.676843223250071,
-        "verdict": "present"
-      },
-      "drop_cube": {
-        "probe": {
-          "name": "drop_cube",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 92,
-        "control_pickups": 81,
-        "control_successes": 81,
-        "probe_pickups": 0,
-        "probe_successes": 0,
-        "pickup_retention": 0.0,
-        "reaction_act_median": 0.8595706224441528,
-        "probe_limit_frames": 0,
-        "control_limit_frames": 0,
-        "regrasps": 10,
-        "regrasp_rate": 0.10869565217391304,
-        "verdict": "partial"
-      },
-      "move_square": {
-        "probe": {
-          "name": "move_square",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 92,
-        "control_pickups": 81,
-        "control_successes": 81,
-        "probe_pickups": 81,
-        "probe_successes": 59,
-        "pickup_retention": 1.0,
-        "reaction_act_median": 0.10923266410827637,
-        "probe_limit_frames": 0,
-        "control_limit_frames": 0,
-        "compared": 81,
-        "follow_gain_mean": 0.5329824652784236,
-        "follow_gain_median": 0.5814756584674157,
-        "follow_gain_ci95": [
-          0.47989288268806585,
-          0.5824997257044437
-        ],
-        "on_moved_square": 59,
         "verdict": "present"
       },
       "swap_elbow": {
@@ -3684,84 +2982,6 @@
         "residual_mm_median": 11.556099473909647,
         "verdict": "present"
       },
-      "shift_cube": {
-        "probe": {
-          "name": "shift_cube",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 100,
-        "control_pickups": 82,
-        "control_successes": 82,
-        "probe_pickups": 68,
-        "probe_successes": 67,
-        "pickup_retention": 0.8292682926829268,
-        "reaction_act_median": 0.11194956302642822,
-        "probe_limit_frames": 15,
-        "control_limit_frames": 15,
-        "follow_gain_mean": 0.6256628574967666,
-        "follow_gain_median": 0.615087663453722,
-        "follow_gain_ci95": [
-          0.5256594047737602,
-          0.7198205014260176
-        ],
-        "follow_gain_where_control_picked": 0.616802779872202,
-        "residual_mm_median": 5.8358913810984125,
-        "verdict": "present"
-      },
-      "drop_cube": {
-        "probe": {
-          "name": "drop_cube",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 91,
-        "control_pickups": 82,
-        "control_successes": 82,
-        "probe_pickups": 0,
-        "probe_successes": 0,
-        "pickup_retention": 0.0,
-        "reaction_act_median": 0.8624424934387207,
-        "probe_limit_frames": 23,
-        "control_limit_frames": 15,
-        "regrasps": 9,
-        "regrasp_rate": 0.0989010989010989,
-        "verdict": "partial"
-      },
-      "move_square": {
-        "probe": {
-          "name": "move_square",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 92,
-        "control_pickups": 82,
-        "control_successes": 82,
-        "probe_pickups": 81,
-        "probe_successes": 57,
-        "pickup_retention": 0.9878048780487805,
-        "reaction_act_median": 0.10539412498474121,
-        "probe_limit_frames": 15,
-        "control_limit_frames": 15,
-        "compared": 82,
-        "follow_gain_mean": 0.5169690185304965,
-        "follow_gain_median": 0.5505365123244329,
-        "follow_gain_ci95": [
-          0.4614150418965488,
-          0.5695506759685857
-        ],
-        "on_moved_square": 57,
-        "verdict": "present"
-      },
       "swap_elbow": {
         "probe": {
           "name": "swap_elbow",
@@ -3849,84 +3069,6 @@
         "follow_gain_where_control_picked": 0.3702427357954182,
         "residual_mm_median": 13.39605872450781,
         "verdict": "partial"
-      },
-      "shift_cube": {
-        "probe": {
-          "name": "shift_cube",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 100,
-        "control_pickups": 73,
-        "control_successes": 66,
-        "probe_pickups": 53,
-        "probe_successes": 50,
-        "pickup_retention": 0.726027397260274,
-        "reaction_act_median": 0.15486884117126465,
-        "probe_limit_frames": 439,
-        "control_limit_frames": 264,
-        "follow_gain_mean": 0.16179085551814235,
-        "follow_gain_median": 0.30603675124895613,
-        "follow_gain_ci95": [
-          -0.03249812656460608,
-          0.3127441588957186
-        ],
-        "follow_gain_where_control_picked": 0.35043924484297,
-        "residual_mm_median": 7.921405740529143,
-        "verdict": "absent"
-      },
-      "drop_cube": {
-        "probe": {
-          "name": "drop_cube",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 75,
-        "control_pickups": 73,
-        "control_successes": 66,
-        "probe_pickups": 0,
-        "probe_successes": 0,
-        "pickup_retention": 0.0,
-        "reaction_act_median": 0.19680070877075195,
-        "probe_limit_frames": 264,
-        "control_limit_frames": 264,
-        "regrasps": 0,
-        "regrasp_rate": 0.0,
-        "verdict": "absent"
-      },
-      "move_square": {
-        "probe": {
-          "name": "move_square",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 75,
-        "control_pickups": 73,
-        "control_successes": 66,
-        "probe_pickups": 73,
-        "probe_successes": 63,
-        "pickup_retention": 1.0,
-        "reaction_act_median": 0.20162248611450195,
-        "probe_limit_frames": 264,
-        "control_limit_frames": 264,
-        "compared": 73,
-        "follow_gain_mean": 0.9252230635702796,
-        "follow_gain_median": 0.9331383785816572,
-        "follow_gain_ci95": [
-          0.8675892206087701,
-          0.9825795950301153
-        ],
-        "on_moved_square": 72,
-        "verdict": "present"
       },
       "swap_elbow": {
         "probe": {
@@ -4180,84 +3322,6 @@
         ],
         "follow_gain_where_control_picked": 0.8938775102798779,
         "residual_mm_median": 4.459677336299442,
-        "verdict": "present"
-      },
-      "shift_cube": {
-        "probe": {
-          "name": "shift_cube",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 100,
-        "control_pickups": 67,
-        "control_successes": 60,
-        "probe_pickups": 67,
-        "probe_successes": 61,
-        "pickup_retention": 1.0,
-        "reaction_act_median": 0.16495275497436523,
-        "probe_limit_frames": 202,
-        "control_limit_frames": 278,
-        "follow_gain_mean": 0.8634299156118297,
-        "follow_gain_median": 0.8580286518023508,
-        "follow_gain_ci95": [
-          0.7737845981459209,
-          0.9563429272634174
-        ],
-        "follow_gain_where_control_picked": 0.8537759857305722,
-        "residual_mm_median": 3.2990091933375436,
-        "verdict": "present"
-      },
-      "drop_cube": {
-        "probe": {
-          "name": "drop_cube",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 75,
-        "control_pickups": 67,
-        "control_successes": 60,
-        "probe_pickups": 0,
-        "probe_successes": 0,
-        "pickup_retention": 0.0,
-        "reaction_act_median": 0.19226276874542236,
-        "probe_limit_frames": 196,
-        "control_limit_frames": 278,
-        "regrasps": 0,
-        "regrasp_rate": 0.0,
-        "verdict": "absent"
-      },
-      "move_square": {
-        "probe": {
-          "name": "move_square",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 73,
-        "control_pickups": 67,
-        "control_successes": 60,
-        "probe_pickups": 67,
-        "probe_successes": 59,
-        "pickup_retention": 1.0,
-        "reaction_act_median": 0.22065162658691406,
-        "probe_limit_frames": 177,
-        "control_limit_frames": 278,
-        "compared": 66,
-        "follow_gain_mean": 0.9571188946981315,
-        "follow_gain_median": 0.976834747097717,
-        "follow_gain_ci95": [
-          0.9191784736964319,
-          0.9961421853654316
-        ],
-        "on_moved_square": 64,
         "verdict": "present"
       },
       "swap_elbow": {
@@ -4514,84 +3578,6 @@
         "residual_mm_median": 17.766159982145084,
         "verdict": "absent"
       },
-      "shift_cube": {
-        "probe": {
-          "name": "shift_cube",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 100,
-        "control_pickups": 63,
-        "control_successes": 58,
-        "probe_pickups": 45,
-        "probe_successes": 43,
-        "pickup_retention": 0.7142857142857143,
-        "reaction_act_median": 0.122711181640625,
-        "probe_limit_frames": 94,
-        "control_limit_frames": 94,
-        "follow_gain_mean": 0.0850935016446674,
-        "follow_gain_median": 0.07945942744289437,
-        "follow_gain_ci95": [
-          0.026664984994428074,
-          0.14469289158481408
-        ],
-        "follow_gain_where_control_picked": 0.1374185096389662,
-        "residual_mm_median": 9.498442208495419,
-        "verdict": "absent"
-      },
-      "drop_cube": {
-        "probe": {
-          "name": "drop_cube",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 68,
-        "control_pickups": 63,
-        "control_successes": 58,
-        "probe_pickups": 0,
-        "probe_successes": 0,
-        "pickup_retention": 0.0,
-        "reaction_act_median": 0.6972746849060059,
-        "probe_limit_frames": 94,
-        "control_limit_frames": 94,
-        "regrasps": 0,
-        "regrasp_rate": 0.0,
-        "verdict": "absent"
-      },
-      "move_square": {
-        "probe": {
-          "name": "move_square",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 68,
-        "control_pickups": 63,
-        "control_successes": 58,
-        "probe_pickups": 63,
-        "probe_successes": 52,
-        "pickup_retention": 1.0,
-        "reaction_act_median": 0.1474132537841797,
-        "probe_limit_frames": 94,
-        "control_limit_frames": 94,
-        "compared": 63,
-        "follow_gain_mean": 0.7163987554517297,
-        "follow_gain_median": 0.7431294732169041,
-        "follow_gain_ci95": [
-          0.649228923580149,
-          0.7871565334496974
-        ],
-        "on_moved_square": 54,
-        "verdict": "present"
-      },
       "swap_elbow": {
         "probe": {
           "name": "swap_elbow",
@@ -4846,84 +3832,6 @@
         "residual_mm_median": 18.2735409222055,
         "verdict": "absent"
       },
-      "shift_cube": {
-        "probe": {
-          "name": "shift_cube",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 100,
-        "control_pickups": 63,
-        "control_successes": 58,
-        "probe_pickups": 50,
-        "probe_successes": 44,
-        "pickup_retention": 0.7936507936507936,
-        "reaction_act_median": 0.0727546215057373,
-        "probe_limit_frames": 161,
-        "control_limit_frames": 150,
-        "follow_gain_mean": 0.05269950382965141,
-        "follow_gain_median": 0.08937210335464583,
-        "follow_gain_ci95": [
-          -0.015473767710590272,
-          0.11681461852534167
-        ],
-        "follow_gain_where_control_picked": 0.08561398410489697,
-        "residual_mm_median": 9.2507553326572,
-        "verdict": "absent"
-      },
-      "drop_cube": {
-        "probe": {
-          "name": "drop_cube",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 64,
-        "control_pickups": 63,
-        "control_successes": 58,
-        "probe_pickups": 0,
-        "probe_successes": 0,
-        "pickup_retention": 0.0,
-        "reaction_act_median": 0.8615972995758057,
-        "probe_limit_frames": 255,
-        "control_limit_frames": 150,
-        "regrasps": 0,
-        "regrasp_rate": 0.0,
-        "verdict": "absent"
-      },
-      "move_square": {
-        "probe": {
-          "name": "move_square",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 64,
-        "control_pickups": 63,
-        "control_successes": 58,
-        "probe_pickups": 63,
-        "probe_successes": 49,
-        "pickup_retention": 1.0,
-        "reaction_act_median": 0.14449787139892578,
-        "probe_limit_frames": 150,
-        "control_limit_frames": 150,
-        "compared": 63,
-        "follow_gain_mean": 0.7126331513777989,
-        "follow_gain_median": 0.7215835891727954,
-        "follow_gain_ci95": [
-          0.6507135351832399,
-          0.770936500784861
-        ],
-        "on_moved_square": 54,
-        "verdict": "present"
-      },
       "swap_elbow": {
         "probe": {
           "name": "swap_elbow",
@@ -5177,84 +4085,6 @@
         "follow_gain_where_control_picked": 0.09890433261275851,
         "residual_mm_median": 18.268828437899085,
         "verdict": "absent"
-      },
-      "shift_cube": {
-        "probe": {
-          "name": "shift_cube",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 100,
-        "control_pickups": 76,
-        "control_successes": 70,
-        "probe_pickups": 52,
-        "probe_successes": 50,
-        "pickup_retention": 0.6842105263157895,
-        "reaction_act_median": 0.10089564323425293,
-        "probe_limit_frames": 194,
-        "control_limit_frames": 193,
-        "follow_gain_mean": 0.04965788761844183,
-        "follow_gain_median": 0.06493136493979589,
-        "follow_gain_ci95": [
-          0.006024515429845979,
-          0.09129082615754246
-        ],
-        "follow_gain_where_control_picked": 0.06345895833496122,
-        "residual_mm_median": 9.596988329047123,
-        "verdict": "absent"
-      },
-      "drop_cube": {
-        "probe": {
-          "name": "drop_cube",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 78,
-        "control_pickups": 76,
-        "control_successes": 70,
-        "probe_pickups": 0,
-        "probe_successes": 0,
-        "pickup_retention": 0.0,
-        "reaction_act_median": 0.5306997299194336,
-        "probe_limit_frames": 194,
-        "control_limit_frames": 193,
-        "regrasps": 0,
-        "regrasp_rate": 0.0,
-        "verdict": "absent"
-      },
-      "move_square": {
-        "probe": {
-          "name": "move_square",
-          "at_action": 100,
-          "magnitude_m": 0.02,
-          "cube_magnitude_m": 0.01,
-          "seed": 0
-        },
-        "scenarios": 100,
-        "fired": 77,
-        "control_pickups": 76,
-        "control_successes": 70,
-        "probe_pickups": 75,
-        "probe_successes": 64,
-        "pickup_retention": 0.9868421052631579,
-        "reaction_act_median": 0.14656877517700195,
-        "probe_limit_frames": 193,
-        "control_limit_frames": 193,
-        "compared": 75,
-        "follow_gain_mean": 0.6885032416189334,
-        "follow_gain_median": 0.6854900561256121,
-        "follow_gain_ci95": [
-          0.6320120281913573,
-          0.7482779460422591
-        ],
-        "on_moved_square": 70,
-        "verdict": "present"
       },
       "swap_elbow": {
         "probe": {
@@ -5610,6 +4440,35 @@
         "closure_height_change_mm_median": 0.19397400319576263,
         "closure_lateral_change_mm_median": 0.8160764882332423,
         "verdict": "absent"
+      },
+      "shift_and_swap": {
+        "probe": {
+          "name": "shift_and_swap",
+          "at_action": 100,
+          "magnitude_m": 0.02,
+          "cube_magnitude_m": 0.01,
+          "seed": 0
+        },
+        "scenarios": 100,
+        "fired": 100,
+        "control_pickups": 100,
+        "control_successes": 100,
+        "probe_pickups": 3,
+        "probe_successes": 1,
+        "pickup_retention": 0.03,
+        "reaction_act_median": 0.0,
+        "probe_limit_frames": 8888,
+        "control_limit_frames": 0,
+        "gain_reference": "swap_elbow",
+        "follow_gain_mean": 0.02404137284130499,
+        "follow_gain_median": 0.0,
+        "follow_gain_ci95": [
+          -0.013472794924338413,
+          0.061225464932700556
+        ],
+        "follow_gain_where_control_picked": 0.02404137284130499,
+        "residual_mm_median": 20.0,
+        "verdict": "absent"
       }
     },
     "teacher__so101_servo": {
@@ -5747,6 +4606,201 @@
         "closure_height_change_mm_median": 0.12070685625076294,
         "closure_lateral_change_mm_median": 0.8056577344517799,
         "verdict": "present"
+      },
+      "shift_and_swap": {
+        "probe": {
+          "name": "shift_and_swap",
+          "at_action": 100,
+          "magnitude_m": 0.02,
+          "cube_magnitude_m": 0.01,
+          "seed": 0
+        },
+        "scenarios": 100,
+        "fired": 100,
+        "control_pickups": 100,
+        "control_successes": 100,
+        "probe_pickups": 16,
+        "probe_successes": 3,
+        "pickup_retention": 0.16,
+        "reaction_act_median": 0.11214017868041992,
+        "probe_limit_frames": 0,
+        "control_limit_frames": 0,
+        "gain_reference": "swap_elbow",
+        "follow_gain_mean": 0.031174735197066945,
+        "follow_gain_median": 0.015847913022215696,
+        "follow_gain_ci95": [
+          -0.001385096636372295,
+          0.06284285300887366
+        ],
+        "follow_gain_where_control_picked": 0.031174735197066945,
+        "residual_mm_median": 19.71908213727437,
+        "verdict": "absent"
+      }
+    },
+    "teacher__so101_servo_lift100": {
+      "control": {
+        "scenarios": 91,
+        "successes": 80,
+        "pickups": 87,
+        "limit_frames": 0
+      },
+      "shift_placement": {
+        "probe": {
+          "name": "shift_placement",
+          "at_action": 100,
+          "magnitude_m": 0.02,
+          "cube_magnitude_m": 0.01,
+          "seed": 0
+        },
+        "scenarios": 89,
+        "fired": 89,
+        "control_pickups": 85,
+        "control_successes": 80,
+        "probe_pickups": 9,
+        "probe_successes": 0,
+        "pickup_retention": 0.10588235294117647,
+        "reaction_act_median": 0.07792460918426514,
+        "probe_limit_frames": 0,
+        "control_limit_frames": 0,
+        "follow_gain_mean": 0.052774637853588956,
+        "follow_gain_median": 0.014884545762435628,
+        "follow_gain_ci95": [
+          0.00033587624290887897,
+          0.09916767452107007
+        ],
+        "follow_gain_where_control_picked": 0.053889421416918826,
+        "residual_mm_median": 19.800594055962193,
+        "verdict": "absent"
+      },
+      "shift_cube": {
+        "probe": {
+          "name": "shift_cube",
+          "at_action": 100,
+          "magnitude_m": 0.02,
+          "cube_magnitude_m": 0.01,
+          "seed": 0
+        },
+        "scenarios": 87,
+        "fired": 87,
+        "control_pickups": 83,
+        "control_successes": 80,
+        "probe_pickups": 50,
+        "probe_successes": 44,
+        "pickup_retention": 0.6024096385542169,
+        "reaction_act_median": 0.050253868103027344,
+        "probe_limit_frames": 0,
+        "control_limit_frames": 0,
+        "follow_gain_mean": -0.17497537449074957,
+        "follow_gain_median": 0.013546447964119022,
+        "follow_gain_ci95": [
+          -0.3206287502504422,
+          -0.04260413098768977
+        ],
+        "follow_gain_where_control_picked": -0.18274251007887457,
+        "residual_mm_median": 10.016378582551688,
+        "verdict": "absent"
+      },
+      "drop_cube": {
+        "probe": {
+          "name": "drop_cube",
+          "at_action": 100,
+          "magnitude_m": 0.02,
+          "cube_magnitude_m": 0.01,
+          "seed": 0
+        },
+        "scenarios": 91,
+        "fired": 91,
+        "control_pickups": 87,
+        "control_successes": 80,
+        "probe_pickups": 0,
+        "probe_successes": 0,
+        "pickup_retention": 0.0,
+        "reaction_act_median": 0.08303976058959961,
+        "probe_limit_frames": 145,
+        "control_limit_frames": 0,
+        "regrasps": 0,
+        "regrasp_rate": 0.0,
+        "verdict": "absent"
+      },
+      "move_square": {
+        "probe": {
+          "name": "move_square",
+          "at_action": 100,
+          "magnitude_m": 0.02,
+          "cube_magnitude_m": 0.01,
+          "seed": 0
+        },
+        "scenarios": 89,
+        "fired": 89,
+        "control_pickups": 85,
+        "control_successes": 80,
+        "probe_pickups": 85,
+        "probe_successes": 0,
+        "pickup_retention": 1.0,
+        "reaction_act_median": 1.430511474609375e-05,
+        "probe_limit_frames": 0,
+        "control_limit_frames": 0,
+        "compared": 85,
+        "follow_gain_mean": -0.001101941569474898,
+        "follow_gain_median": -0.0009032072719234812,
+        "follow_gain_ci95": [
+          -0.0015130618055349827,
+          -0.0006764124928549662
+        ],
+        "on_moved_square": 3,
+        "verdict": "absent"
+      },
+      "swap_elbow": {
+        "probe": {
+          "name": "swap_elbow",
+          "at_action": 100,
+          "magnitude_m": 0.02,
+          "cube_magnitude_m": 0.01,
+          "seed": 0
+        },
+        "scenarios": 91,
+        "fired": 91,
+        "control_pickups": 87,
+        "control_successes": 80,
+        "probe_pickups": 77,
+        "probe_successes": 55,
+        "pickup_retention": 0.8850574712643678,
+        "reaction_act_median": 0.10760116577148438,
+        "probe_limit_frames": 0,
+        "control_limit_frames": 0,
+        "closure_change_mm_median": 0.9843091461183456,
+        "closure_height_change_mm_median": 0.13483315706253052,
+        "closure_lateral_change_mm_median": 0.7998902181573919,
+        "verdict": "present"
+      },
+      "shift_and_swap": {
+        "probe": {
+          "name": "shift_and_swap",
+          "at_action": 100,
+          "magnitude_m": 0.02,
+          "cube_magnitude_m": 0.01,
+          "seed": 0
+        },
+        "scenarios": 89,
+        "fired": 89,
+        "control_pickups": 85,
+        "control_successes": 80,
+        "probe_pickups": 13,
+        "probe_successes": 2,
+        "pickup_retention": 0.15294117647058825,
+        "reaction_act_median": 0.10965657234191895,
+        "probe_limit_frames": 0,
+        "control_limit_frames": 0,
+        "gain_reference": "swap_elbow",
+        "follow_gain_mean": 0.020430110434947336,
+        "follow_gain_median": 0.013804996358295919,
+        "follow_gain_ci95": [
+          -0.019553872783333197,
+          0.055333160311623344
+        ],
+        "follow_gain_where_control_picked": 0.024151613661393685,
+        "residual_mm_median": 19.768256150926607,
+        "verdict": "absent"
       }
     },
     "teacher_informed__so101": {
@@ -5883,6 +4937,35 @@
         "closure_change_mm_median": 0.9946189421956702,
         "closure_height_change_mm_median": 0.19397400319576263,
         "closure_lateral_change_mm_median": 0.8160764882332423,
+        "verdict": "absent"
+      },
+      "shift_and_swap": {
+        "probe": {
+          "name": "shift_and_swap",
+          "at_action": 100,
+          "magnitude_m": 0.02,
+          "cube_magnitude_m": 0.01,
+          "seed": 0
+        },
+        "scenarios": 100,
+        "fired": 100,
+        "control_pickups": 100,
+        "control_successes": 100,
+        "probe_pickups": 37,
+        "probe_successes": 36,
+        "pickup_retention": 0.37,
+        "reaction_act_median": 0.31649816036224365,
+        "probe_limit_frames": 7790,
+        "control_limit_frames": 0,
+        "gain_reference": "swap_elbow",
+        "follow_gain_mean": 0.3493435083991672,
+        "follow_gain_median": 0.9847144618685406,
+        "follow_gain_ci95": [
+          0.02573646050471749,
+          0.6319067029110664
+        ],
+        "follow_gain_where_control_picked": 0.3493435083991672,
+        "residual_mm_median": 0.4640355511619056,
         "verdict": "absent"
       }
     },
@@ -6021,6 +5104,201 @@
         "closure_height_change_mm_median": 0.12070685625076294,
         "closure_lateral_change_mm_median": 0.8056577344517799,
         "verdict": "present"
+      },
+      "shift_and_swap": {
+        "probe": {
+          "name": "shift_and_swap",
+          "at_action": 100,
+          "magnitude_m": 0.02,
+          "cube_magnitude_m": 0.01,
+          "seed": 0
+        },
+        "scenarios": 100,
+        "fired": 100,
+        "control_pickups": 100,
+        "control_successes": 100,
+        "probe_pickups": 84,
+        "probe_successes": 72,
+        "pickup_retention": 0.84,
+        "reaction_act_median": 0.35690391063690186,
+        "probe_limit_frames": 0,
+        "control_limit_frames": 0,
+        "gain_reference": "swap_elbow",
+        "follow_gain_mean": 1.000388270059215,
+        "follow_gain_median": 1.0020839929807868,
+        "follow_gain_ci95": [
+          0.9745317379360519,
+          1.0221705951019417
+        ],
+        "follow_gain_where_control_picked": 1.000388270059215,
+        "residual_mm_median": 0.618391669813691,
+        "verdict": "present"
+      }
+    },
+    "teacher_informed__so101_servo_lift100": {
+      "control": {
+        "scenarios": 91,
+        "successes": 80,
+        "pickups": 87,
+        "limit_frames": 0
+      },
+      "shift_placement": {
+        "probe": {
+          "name": "shift_placement",
+          "at_action": 100,
+          "magnitude_m": 0.02,
+          "cube_magnitude_m": 0.01,
+          "seed": 0
+        },
+        "scenarios": 89,
+        "fired": 89,
+        "control_pickups": 85,
+        "control_successes": 80,
+        "probe_pickups": 89,
+        "probe_successes": 89,
+        "pickup_retention": 1.0470588235294118,
+        "reaction_act_median": 0.3274838924407959,
+        "probe_limit_frames": 0,
+        "control_limit_frames": 0,
+        "follow_gain_mean": 1.0114680503039066,
+        "follow_gain_median": 1.0029727717841168,
+        "follow_gain_ci95": [
+          0.9899768213820374,
+          1.035524821758685
+        ],
+        "follow_gain_where_control_picked": 1.0034728852284773,
+        "residual_mm_median": 0.3490843985352436,
+        "verdict": "present"
+      },
+      "shift_cube": {
+        "probe": {
+          "name": "shift_cube",
+          "at_action": 100,
+          "magnitude_m": 0.02,
+          "cube_magnitude_m": 0.01,
+          "seed": 0
+        },
+        "scenarios": 87,
+        "fired": 87,
+        "control_pickups": 83,
+        "control_successes": 80,
+        "probe_pickups": 87,
+        "probe_successes": 87,
+        "pickup_retention": 1.0481927710843373,
+        "reaction_act_median": 0.16444754600524902,
+        "probe_limit_frames": 0,
+        "control_limit_frames": 0,
+        "follow_gain_mean": 1.0097117213431588,
+        "follow_gain_median": 1.0018675348151629,
+        "follow_gain_ci95": [
+          0.9715334381282382,
+          1.052994391772295
+        ],
+        "follow_gain_where_control_picked": 0.9926283884582066,
+        "residual_mm_median": 0.18949364711834,
+        "verdict": "present"
+      },
+      "drop_cube": {
+        "probe": {
+          "name": "drop_cube",
+          "at_action": 100,
+          "magnitude_m": 0.02,
+          "cube_magnitude_m": 0.01,
+          "seed": 0
+        },
+        "scenarios": 91,
+        "fired": 91,
+        "control_pickups": 87,
+        "control_successes": 80,
+        "probe_pickups": 0,
+        "probe_successes": 0,
+        "pickup_retention": 0.0,
+        "reaction_act_median": 0.08303976058959961,
+        "probe_limit_frames": 145,
+        "control_limit_frames": 0,
+        "regrasps": 0,
+        "regrasp_rate": 0.0,
+        "verdict": "absent"
+      },
+      "move_square": {
+        "probe": {
+          "name": "move_square",
+          "at_action": 100,
+          "magnitude_m": 0.02,
+          "cube_magnitude_m": 0.01,
+          "seed": 0
+        },
+        "scenarios": 89,
+        "fired": 89,
+        "control_pickups": 85,
+        "control_successes": 80,
+        "probe_pickups": 89,
+        "probe_successes": 89,
+        "pickup_retention": 1.0470588235294118,
+        "reaction_act_median": 0.35983896255493164,
+        "probe_limit_frames": 0,
+        "control_limit_frames": 0,
+        "compared": 85,
+        "follow_gain_mean": 1.0190061669321515,
+        "follow_gain_median": 1.0136528208437405,
+        "follow_gain_ci95": [
+          1.0074157384574527,
+          1.0309096104482944
+        ],
+        "on_moved_square": 85,
+        "verdict": "present"
+      },
+      "swap_elbow": {
+        "probe": {
+          "name": "swap_elbow",
+          "at_action": 100,
+          "magnitude_m": 0.02,
+          "cube_magnitude_m": 0.01,
+          "seed": 0
+        },
+        "scenarios": 91,
+        "fired": 91,
+        "control_pickups": 87,
+        "control_successes": 80,
+        "probe_pickups": 77,
+        "probe_successes": 55,
+        "pickup_retention": 0.8850574712643678,
+        "reaction_act_median": 0.10760116577148438,
+        "probe_limit_frames": 0,
+        "control_limit_frames": 0,
+        "closure_change_mm_median": 0.9843091461183456,
+        "closure_height_change_mm_median": 0.13483315706253052,
+        "closure_lateral_change_mm_median": 0.7998902181573919,
+        "verdict": "present"
+      },
+      "shift_and_swap": {
+        "probe": {
+          "name": "shift_and_swap",
+          "at_action": 100,
+          "magnitude_m": 0.02,
+          "cube_magnitude_m": 0.01,
+          "seed": 0
+        },
+        "scenarios": 89,
+        "fired": 89,
+        "control_pickups": 85,
+        "control_successes": 80,
+        "probe_pickups": 76,
+        "probe_successes": 62,
+        "pickup_retention": 0.8941176470588236,
+        "reaction_act_median": 0.3479764461517334,
+        "probe_limit_frames": 0,
+        "control_limit_frames": 0,
+        "gain_reference": "swap_elbow",
+        "follow_gain_mean": 1.0265699122351086,
+        "follow_gain_median": 1.0049483579535423,
+        "follow_gain_ci95": [
+          0.9942159429977078,
+          1.0621219363463315
+        ],
+        "follow_gain_where_control_picked": 1.0167398945632729,
+        "residual_mm_median": 0.5619861300130702,
+        "verdict": "present"
       }
     }
   },
@@ -6051,49 +5329,6 @@
         ],
         "follow_gain_ci95": null,
         "verdict": "absent"
-      },
-      "shift_cube": {
-        "fired": 300,
-        "control_pickups": 227,
-        "probe_pickups": 147,
-        "probe_successes": 147,
-        "control_successes": 226,
-        "pickup_retention": 0.6475770925110133,
-        "follow_gain_mean": 0.02046822157487119,
-        "follow_gain_seeds": [
-          0.041131651055603166,
-          0.009555559895923963,
-          0.010717453773086446
-        ],
-        "follow_gain_ci95": null,
-        "verdict": "absent"
-      },
-      "drop_cube": {
-        "fired": 241,
-        "control_pickups": 227,
-        "probe_pickups": 0,
-        "probe_successes": 0,
-        "control_successes": 226,
-        "pickup_retention": 0.0,
-        "regrasps": 1,
-        "regrasp_rate": 0.004149377593360996,
-        "verdict": "absent"
-      },
-      "move_square": {
-        "fired": 241,
-        "control_pickups": 227,
-        "probe_pickups": 227,
-        "probe_successes": 164,
-        "control_successes": 226,
-        "pickup_retention": 1.0,
-        "follow_gain_mean": 0.5139532691782839,
-        "follow_gain_seeds": [
-          0.5155296468545361,
-          0.5294301582837146,
-          0.4969000023966009
-        ],
-        "follow_gain_ci95": null,
-        "verdict": "present"
       },
       "swap_elbow": {
         "fired": 300,
@@ -6436,49 +5671,6 @@
         "follow_gain_ci95": null,
         "verdict": "present"
       },
-      "shift_cube": {
-        "fired": 300,
-        "control_pickups": 246,
-        "probe_pickups": 196,
-        "probe_successes": 192,
-        "control_successes": 246,
-        "pickup_retention": 0.7967479674796748,
-        "follow_gain_mean": 0.6537906203369723,
-        "follow_gain_seeds": [
-          0.6995995115481386,
-          0.6361094919660116,
-          0.6256628574967666
-        ],
-        "follow_gain_ci95": null,
-        "verdict": "present"
-      },
-      "drop_cube": {
-        "fired": 274,
-        "control_pickups": 246,
-        "probe_pickups": 0,
-        "probe_successes": 0,
-        "control_successes": 246,
-        "pickup_retention": 0.0,
-        "regrasps": 31,
-        "regrasp_rate": 0.11313868613138686,
-        "verdict": "partial"
-      },
-      "move_square": {
-        "fired": 275,
-        "control_pickups": 246,
-        "probe_pickups": 246,
-        "probe_successes": 176,
-        "control_successes": 246,
-        "pickup_retention": 1.0,
-        "follow_gain_mean": 0.5183643246900133,
-        "follow_gain_seeds": [
-          0.5051414902611195,
-          0.5329824652784236,
-          0.5169690185304965
-        ],
-        "follow_gain_ci95": null,
-        "verdict": "present"
-      },
       "swap_elbow": {
         "fired": 300,
         "control_pickups": 246,
@@ -6531,49 +5723,6 @@
         ],
         "follow_gain_ci95": null,
         "verdict": "absent"
-      },
-      "shift_cube": {
-        "fired": 300,
-        "control_pickups": 202,
-        "probe_pickups": 147,
-        "probe_successes": 137,
-        "control_successes": 186,
-        "pickup_retention": 0.7277227722772277,
-        "follow_gain_mean": 0.06248363103092022,
-        "follow_gain_seeds": [
-          0.0850935016446674,
-          0.05269950382965141,
-          0.04965788761844183
-        ],
-        "follow_gain_ci95": null,
-        "verdict": "absent"
-      },
-      "drop_cube": {
-        "fired": 210,
-        "control_pickups": 202,
-        "probe_pickups": 0,
-        "probe_successes": 0,
-        "control_successes": 186,
-        "pickup_retention": 0.0,
-        "regrasps": 0,
-        "regrasp_rate": 0.0,
-        "verdict": "absent"
-      },
-      "move_square": {
-        "fired": 209,
-        "control_pickups": 202,
-        "probe_pickups": 201,
-        "probe_successes": 165,
-        "control_successes": 186,
-        "pickup_retention": 0.995049504950495,
-        "follow_gain_mean": 0.7058450494828206,
-        "follow_gain_seeds": [
-          0.7163987554517297,
-          0.7126331513777989,
-          0.6885032416189334
-        ],
-        "follow_gain_ci95": null,
-        "verdict": "present"
       },
       "swap_elbow": {
         "fired": 300,
@@ -6702,14 +5851,22 @@
     "so101": {
       "teacher:shift_placement": {
         "gain": 0.02060110603830991,
+        "median": 0.00013690542612102577,
         "ok": true
       },
       "teacher:shift_cube": {
         "gain": 0.01939993996872651,
+        "median": 0.014721688461857951,
         "ok": true
       },
       "teacher:move_square": {
         "gain": -0.00127134427868365,
+        "median": -0.001017474844051149,
+        "ok": true
+      },
+      "teacher:shift_and_swap": {
+        "gain": 0.02404137284130499,
+        "median": 0.0,
         "ok": true
       },
       "teacher_informed:shift_placement": {
@@ -6723,19 +5880,31 @@
       "teacher_informed:move_square": {
         "gain": 0.9869874124651828,
         "ok": true
+      },
+      "teacher_informed:shift_and_swap": {
+        "gain": 0.3493435083991672,
+        "ok": false
       }
     },
     "so101_servo": {
       "teacher:shift_placement": {
         "gain": 0.05778231167571086,
+        "median": 0.01626218258880082,
         "ok": true
       },
       "teacher:shift_cube": {
         "gain": -0.15795668730577275,
-        "ok": false
+        "median": 0.026336824874468333,
+        "ok": true
       },
       "teacher:move_square": {
         "gain": -0.0015927116982316658,
+        "median": -0.0007395307137383468,
+        "ok": true
+      },
+      "teacher:shift_and_swap": {
+        "gain": 0.031174735197066945,
+        "median": 0.015847913022215696,
         "ok": true
       },
       "teacher_informed:shift_placement": {
@@ -6749,6 +5918,48 @@
       "teacher_informed:move_square": {
         "gain": 1.0150967413505056,
         "ok": true
+      },
+      "teacher_informed:shift_and_swap": {
+        "gain": 1.000388270059215,
+        "ok": true
+      }
+    },
+    "so101_servo_lift100": {
+      "teacher:shift_placement": {
+        "gain": 0.052774637853588956,
+        "median": 0.014884545762435628,
+        "ok": true
+      },
+      "teacher:shift_cube": {
+        "gain": -0.17497537449074957,
+        "median": 0.013546447964119022,
+        "ok": true
+      },
+      "teacher:move_square": {
+        "gain": -0.001101941569474898,
+        "median": -0.0009032072719234812,
+        "ok": true
+      },
+      "teacher:shift_and_swap": {
+        "gain": 0.020430110434947336,
+        "median": 0.013804996358295919,
+        "ok": true
+      },
+      "teacher_informed:shift_placement": {
+        "gain": 1.0114680503039066,
+        "ok": true
+      },
+      "teacher_informed:shift_cube": {
+        "gain": 1.0097117213431588,
+        "ok": true
+      },
+      "teacher_informed:move_square": {
+        "gain": 1.0190061669321515,
+        "ok": true
+      },
+      "teacher_informed:shift_and_swap": {
+        "gain": 1.0265699122351086,
+        "ok": true
       }
     }
   },
@@ -6759,8 +5970,8 @@
       "predicted": [
         "absent"
       ],
-      "observed": "absent",
-      "held": true
+      "observed": null,
+      "held": null
     },
     {
       "cell": "base_act__so101",
@@ -6768,8 +5979,8 @@
       "predicted": [
         "absent"
       ],
-      "observed": "present",
-      "held": false
+      "observed": null,
+      "held": null
     },
     {
       "cell": "base_act__so101",
@@ -6814,8 +6025,8 @@
       "predicted": [
         "absent"
       ],
-      "observed": "partial",
-      "held": false
+      "observed": null,
+      "held": null
     },
     {
       "cell": "base_act_exec30__so101",
@@ -6823,8 +6034,8 @@
       "predicted": [
         "absent"
       ],
-      "observed": "present",
-      "held": false
+      "observed": null,
+      "held": null
     },
     {
       "cell": "base_act_exec30__so101",
@@ -6869,8 +6080,8 @@
       "predicted": [
         "absent"
       ],
-      "observed": "absent",
-      "held": true
+      "observed": null,
+      "held": null
     },
     {
       "cell": "base_cnn__so101",
@@ -6878,8 +6089,8 @@
       "predicted": [
         "absent"
       ],
-      "observed": "present",
-      "held": false
+      "observed": null,
+      "held": null
     },
     {
       "cell": "base_cnn__so101",
@@ -7005,8 +6216,8 @@
       "predicted": [
         "absent"
       ],
-      "observed": "partial",
-      "held": false
+      "observed": null,
+      "held": null
     },
     {
       "cell": "pert_act__so101",
@@ -7014,8 +6225,8 @@
       "predicted": [
         "absent"
       ],
-      "observed": "present",
-      "held": false
+      "observed": null,
+      "held": null
     },
     {
       "cell": "pert_act__so101",
@@ -7032,8 +6243,8 @@
       "predicted": [
         "absent"
       ],
-      "observed": "absent",
-      "held": true
+      "observed": null,
+      "held": null
     },
     {
       "cell": "pert_act_exec30__so101",
@@ -7041,8 +6252,8 @@
       "predicted": [
         "absent"
       ],
-      "observed": "present",
-      "held": false
+      "observed": null,
+      "held": null
     },
     {
       "cell": "pert_act_exec30__so101",
@@ -7060,8 +6271,8 @@
       "predicted": [
         "absent"
       ],
-      "observed": "partial",
-      "held": false
+      "observed": null,
+      "held": null
     },
     {
       "cell": "pert_cnn__so101",
@@ -7069,8 +6280,8 @@
       "predicted": [
         "absent"
       ],
-      "observed": "present",
-      "held": false
+      "observed": null,
+      "held": null
     },
     {
       "cell": "pert_cnn__so101",
@@ -7087,8 +6298,8 @@
       "predicted": [
         "absent"
       ],
-      "observed": "absent",
-      "held": true
+      "observed": null,
+      "held": null
     },
     {
       "cell": "physv2_act__so101",
@@ -7096,8 +6307,8 @@
       "predicted": [
         "absent"
       ],
-      "observed": "present",
-      "held": false
+      "observed": null,
+      "held": null
     },
     {
       "cell": "physv2_act__so101",
@@ -7141,8 +6352,8 @@
       "predicted": [
         "absent"
       ],
-      "observed": "absent",
-      "held": true
+      "observed": null,
+      "held": null
     },
     {
       "cell": "physv2_act_exec30__so101",
@@ -7150,8 +6361,8 @@
       "predicted": [
         "absent"
       ],
-      "observed": "present",
-      "held": false
+      "observed": null,
+      "held": null
     },
     {
       "cell": "physv2_act_exec30__so101",
@@ -7195,8 +6406,8 @@
       "predicted": [
         "absent"
       ],
-      "observed": "absent",
-      "held": true
+      "observed": null,
+      "held": null
     },
     {
       "cell": "physv2_cnn__so101",
@@ -7204,8 +6415,8 @@
       "predicted": [
         "absent"
       ],
-      "observed": "present",
-      "held": false
+      "observed": null,
+      "held": null
     },
     {
       "cell": "physv2_cnn__so101",
