@@ -99,6 +99,50 @@ class Server:
         J.log(dict(server=True, label=label, pitch_deg=self.pitch, result=result))
         return result
 
+    def move_physical(self, physical, label: str) -> dict:
+        """Gated ramp of all six joints to servo readings; the pitch joints stay jog-able afterwards."""
+        s = self.snapshot()
+        if s["hottest"] >= J.MAX_TEMP_C:
+            raise J.Refused(f"a servo is at {s['hottest']} C (limit {J.MAX_TEMP_C})")
+        target = np.asarray(physical, dtype=np.float64)
+        if target.shape != (6,) or not np.all(np.isfinite(target)) or np.any(np.abs(target) > 100):
+            raise J.Refused("six servo readings between -100 and 100 are needed")
+        goal_qpos = J.qpos_from_physical(target)
+        clearance = J.path_clearance(J.qpos_from_physical(s["physical"]), goal_qpos)
+        if not clearance["ok"]:
+            raise J.Refused(f"the path comes within {clearance['lowest_m'] * 1000:.0f} mm of the table")
+        if not s["torque"]:
+            from so_arm101_v2.physical.lerobot_backend import check_servo_voltage
+            check_servo_voltage(self.robot)
+            J.seed_goals(self.robot, s["physical"])
+            self.robot.bus.enable_torque()
+        result = J.ramp(self.robot, target, self.calibration)
+        self.fixed = target.copy()
+        self.pitch, self.label = [float(v) for v in np.degrees(goal_qpos[1:4])], label
+        J.STATE.write_text(json.dumps(dict(fixed_physical=[float(v) for v in self.fixed], goal_pitch_deg=self.pitch, label=label, at=time.time())) + "\n")
+        J.log(dict(server=True, label=label, target_physical=[float(v) for v in target], result=result))
+        return dict(pose="physical", measured_physical=result["measured_physical"], **self.brief(self.snapshot()))
+
+    def frame(self, label: str) -> dict:
+        import cv2
+        from so_arm101_v2.physical.camera import FrameGrabber
+        grabber = FrameGrabber(device=0, warmup=30)
+        try:
+            time.sleep(0.5)
+            _, stamp, bgr = grabber.latest()
+            bgr = bgr.copy()
+            s = self.snapshot()
+        finally:
+            grabber.close()
+        folder = LC.OUT / "frames"
+        folder.mkdir(parents=True, exist_ok=True)
+        name = f"{label}_{time.strftime('%Y%m%dT%H%M%S')}"
+        cv2.imwrite(str(folder / f"{name}.png"), bgr)
+        (folder / f"{name}.json").write_text(json.dumps(dict(label=label, frame=f"{name}.png", frame_unix=stamp, size=list(bgr.shape[:2][::-1]),
+                                                             physical_normalized=[float(v) for v in s["physical"]], torque=s["torque"],
+                                                             temperature_c=s["temps"]), indent=1) + "\n")
+        return dict(frame=f"frames/{name}.png", physical=[round(float(v), 2) for v in s["physical"]])
+
     def seek(self, joint: str, target_tilt: float, tol: float = 0.35, max_jogs: int = 14) -> dict:
         if self.pitch is None:
             raise J.Refused("no goal yet: goto a step first")
@@ -173,6 +217,10 @@ class Server:
             return self.seek(args[0], now + float(args[1]), 0.3, 8)
         if cmd == "read":
             return self.read(args[0], args[1], " ".join(args[2:]))
+        if cmd == "gotophys":                             # all six joints to given servo readings (pan included)
+            return self.move_physical([float(v) for v in args[:6]], "physical")
+        if cmd == "frame":                                # one wrist-camera frame with the joint reading at that instant
+            return self.frame(args[0])
         if cmd in ("rest", "quit"):
             return self.rest()
         raise J.Refused(f"unknown command {cmd}")

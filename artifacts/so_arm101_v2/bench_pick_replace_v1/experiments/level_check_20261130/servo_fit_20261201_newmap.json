@@ -1,0 +1,116 @@
+{
+  "tool": "fit_servo_model",
+  "model": "/tmp/claude-1000/-home-win10ubuntu-projects-SO-ARM-101/842bbbdb-2a4a-4ae0-ad24-59ac195b5fa5/scratchpad/scene_so101_m1201/scene_bench_pick_replace_v1.xml",
+  "scene_dependencies_sha256": "41dc7a026ba3f3581a45ffc83771a89729a765f470486c77c7389f5f3d87e0dc",
+  "fit_runs": [
+    "artifacts/so_arm101_v2/bench_pick_replace_v1/physical/servo_probe_20261201/run_1"
+  ],
+  "joints": [
+    "elbow_flex",
+    "shoulder_lift",
+    "wrist_flex",
+    "shoulder_pan",
+    "wrist_roll"
+  ],
+  "sweeps": 3,
+  "objective": {
+    "moving_weight": 0.25,
+    "rest_speed_units": 0.2
+  },
+  "fitted_rms_units_unweighted": {
+    "shoulder_pan": 0.12,
+    "shoulder_lift": 0.293,
+    "elbow_flex": 0.688,
+    "wrist_flex": 0.168,
+    "wrist_roll": 0.065,
+    "gripper": 0.128
+  },
+  "certified": {
+    "kp": [
+      50.0,
+      50.0,
+      50.0,
+      50.0,
+      50.0,
+      50.0
+    ],
+    "kv": [
+      4.801783492311639,
+      4.8230660428750545,
+      4.660670084960263,
+      4.494368396793079,
+      4.473043054278071,
+      4.47249672381429
+    ],
+    "frictionloss": [
+      0.1,
+      0.1,
+      0.1,
+      0.1,
+      0.1,
+      0.1
+    ],
+    "rms_units": {
+      "shoulder_pan": 0.152,
+      "shoulder_lift": 0.315,
+      "elbow_flex": 2.704,
+      "wrist_flex": 0.202,
+      "wrist_roll": 0.106,
+      "gripper": 0.115
+    }
+  },
+  "fitted": {
+    "kp": [
+      23.333,
+      25.926,
+      10.0,
+      30.864,
+      28.0,
+      50.0
+    ],
+    "kv": [
+      2.1,
+      2.52,
+      0.5401,
+      2.7778,
+      2.52,
+      4.4725
+    ],
+    "frictionloss": [
+      0.2,
+      0.2315,
+      0.6,
+      0.25,
+      0.3333,
+      0.1
+    ],
+    "rms_units": {
+      "shoulder_pan": 0.097,
+      "shoulder_lift": 0.27,
+      "elbow_flex": 0.505,
+      "wrist_flex": 0.148,
+      "wrist_roll": 0.06,
+      "gripper": 0.115
+    }
+  },
+  "checks": {
+    "run_3": {
+      "certified": {
+        "shoulder_pan": 0.364,
+        "shoulder_lift": 0.304,
+        "elbow_flex": 2.855,
+        "wrist_flex": 0.205,
+        "wrist_roll": 0.121,
+        "gripper": 0.094
+      },
+      "fitted": {
+        "shoulder_pan": 0.308,
+        "shoulder_lift": 0.265,
+        "elbow_flex": 0.699,
+        "wrist_flex": 0.163,
+        "wrist_roll": 0.044,
+        "gripper": 0.094
+      }
+    }
+  }
+}
