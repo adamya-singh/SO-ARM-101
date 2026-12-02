@@ -212,3 +212,73 @@ def test_a_recorded_reading_can_be_recomputed_under_the_corrected_map():
     assert LC.under_map(reading, LC.JOINT_MAP, mj, m, d) is reading                # the record itself is never rewritten
     true = LC.under_map(reading, LC.TRUE_MAP, mj, m, d)
     assert true["believed_tilt_deg"] == pytest.approx(0.0, abs=0.02) and true["recomputed_from"] == LC.JOINT_MAP
+
+
+class _FakeBus:
+    """A bus whose servos reach every goal at once; records what was written."""
+
+    def __init__(self, physical):
+        self.pose = {name: float(v) for name, v in zip(S.JOINT_NAMES, physical)}
+        self.torque, self.writes, self.is_connected = 0, [], True
+
+    def sync_read(self, register, normalize=True):
+        if register == "Present_Position":
+            return dict(self.pose)
+        return {name: dict(Present_Load=120, Present_Temperature=31)[register] for name in S.JOINT_NAMES}
+
+    def read(self, register, name, normalize=True):
+        assert register == "Torque_Enable"
+        return self.torque
+
+    def sync_write(self, register, values):
+        assert register == "Goal_Position"
+        self.writes.append(dict(values))
+        if self.torque:
+            self.pose.update(values)
+
+    def enable_torque(self):
+        self.torque = 1
+
+    def disable_torque(self):
+        self.torque = 0
+
+
+class _FakeRobot:
+    def __init__(self, physical):
+        self.bus = _FakeBus(physical)
+
+    def send_action(self, action):
+        assert self.bus.torque == 1
+        self.bus.sync_write("Goal_Position", {key[:-4]: value for key, value in action.items()})
+        return action
+
+
+def test_the_server_moves_parks_and_refuses_in_true_geometry_with_a_fake_arm(monkeypatch):
+    import so_arm101_v2.physical.lerobot_backend as backend
+    robot = _FakeRobot(J.REST_START_PHYSICAL)
+    monkeypatch.setattr(J, "connect", lambda port: robot)
+    monkeypatch.setattr(J.time, "sleep", lambda seconds: None)
+    monkeypatch.setattr(backend, "check_servo_voltage", lambda r: dict(ok=True))
+    server = S.Server("/dev/null")
+    assert not server.handle("status")["torque"]
+    # To the corrected scene's survey pose: accepted, and the answer is in true angles with a level-looking wrist chain.
+    answer = server.handle("goto survey_m1201")
+    assert answer["torque"] and [answer["lift"], answer["elbow"], answer["wrist"]] == pytest.approx(J.POSES["survey_m1201"], abs=0.05)
+    assert answer["old_map_tilt_upper"] - answer["tilt_upper"] == pytest.approx(9.67, abs=0.03)
+    assert json.loads(J.STATE.read_text())["joint_map"] == J.TRUE_MAP
+    # Servo readings that would put the gripper below the table are refused before anything is sent.
+    sent = len(robot.bus.writes)
+    with pytest.raises(J.Refused, match="mm of the table"):
+        server.handle("gotophys 0.49 18.1 67.3 -0.2 -0.63 12.73")
+    # A reading outside the corrected map's joint range is refused by the gate (wrist flex beyond 94.3 units).
+    with pytest.raises(J.Refused, match="gate refused"):
+        server.handle("gotophys 0.49 -77.43 47.46 99.0 -0.63 12.73")
+    assert robot.bus.pose["wrist_flex"] < 94.4
+    # A nudge is a small true-angle jog of one joint.
+    before = server.handle("status")["tilt_wrist"]
+    assert server.handle("nudge wrist_flex 2")["tilt"] == pytest.approx(before + 2.0, abs=0.35)
+    # Parking: down to the rest readings, then torque off.
+    parked = server.handle("rest")
+    assert parked["parked"] and not parked["torque"] and robot.bus.torque == 0
+    assert [robot.bus.pose[n] for n in ("shoulder_lift", "elbow_flex", "wrist_flex")] == pytest.approx(J.REST_PHYSICAL, abs=0.05)
+    assert sent < len(robot.bus.writes)
