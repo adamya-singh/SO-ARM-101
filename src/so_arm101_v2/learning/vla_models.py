@@ -25,6 +25,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+import threading
 from typing import Any
 
 import numpy as np
@@ -42,11 +43,30 @@ def _torch():
     return torch
 
 
+_FRAME_STAGING = threading.local()
+
+
 def frames_to_tensor(frames_uint8: np.ndarray, device: Any, *, shift: int = 0, generator: Any = None) -> Any:
-    """(B, 256, 256, 3) uint8 -> (B, 3, 256, 256) float in [0, 1], random shift at 256 px (the CNN recipe)."""
+    """(B, 256, 256, 3) uint8 -> (B, 3, 256, 256) float in [0, 1], random shift at 256 px (the CNN recipe).
+
+    On CUDA, copies through a single reused pinned staging buffer (mirroring ``learning/vision.py``) with
+    ``non_blocking=False`` so WSL2/WDDM never stages 192 MB/s of fresh pageable host memory and the async
+    CUDA queue stays bounded to one step without serialising every kernel (2026-12-01).
+    """
     torch = _torch()
     from so_arm101_v2.learning.vision import random_shift_images
-    images = torch.from_numpy(np.ascontiguousarray(frames_uint8)).to(device, non_blocking=True).permute(0, 3, 1, 2).float().div_(255.0)
+    dev = torch.device(device)
+    source = torch.from_numpy(np.ascontiguousarray(frames_uint8))
+    if dev.type == "cuda":
+        buf = getattr(_FRAME_STAGING, "buf", None)
+        if buf is None or tuple(buf.shape) != tuple(source.shape) or buf.dtype != source.dtype:
+            buf = torch.empty(source.shape, dtype=source.dtype, pin_memory=True)
+            _FRAME_STAGING.buf = buf
+        buf.copy_(source)
+        on_device = buf.to(dev, non_blocking=False)
+    else:
+        on_device = source.to(dev)
+    images = on_device.permute(0, 3, 1, 2).float().div_(255.0)
     if shift > 0:
         images = random_shift_images(images, shift, generator)
     return images
@@ -512,6 +532,8 @@ class ACTModel(ResidualModel):
         if compile:
             import torch._inductor.config as inductor_config
             inductor_config.fallback_random = True      # dropout and the latent noise keep the eager random stream
+            # Cap persistent compile workers (default = CPU count = 16 forked processes) to cut idle memory/swap footprint.
+            inductor_config.compile_threads = min(int(getattr(inductor_config, "compile_threads", 4)), 4)
             self._net = torch.compile(self.policy.model, mode=compile_mode)
 
     def _batch(self, frames: np.ndarray, state: np.ndarray, *, shift: int = 0, generator: Any = None) -> dict[str, Any]:

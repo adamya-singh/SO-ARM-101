@@ -504,13 +504,18 @@ def main(argv=None) -> int:
                     # thread: the 600 MB write took 7 s of every 2,500 steps with the GPU idle. Same file contents.
                     if saver is not None:
                         saver.join()
+                        saver = None
+                    torch.cuda.synchronize()
                     payload = dict(step=done, master=[m.detach().cpu() for m in weights.master], optimizer=_to_cpu(optimizer.state_dict()))
                     saver = threading.Thread(target=_write_scratch, args=(payload, scratch))
                     saver.start()
                     del payload
             if saver is not None:
                 saver.join()
+                saver = None
             batches.pool.shutdown(wait=False, cancel_futures=True)
+            for source in (*sources, heldout):
+                source.close()
             del optimizer, weights
             torch.cuda.empty_cache()
             model.save(final_path, dict(identity=identity, info=info))

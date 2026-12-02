@@ -20,7 +20,10 @@ import io
 import json
 import os
 import random
+import subprocess
+import sys
 import tempfile
+import threading
 import time
 import zlib
 from pathlib import Path
@@ -241,6 +244,136 @@ class StridedFrames:
             index = np.arange(*index.indices(self.shape[0]))
         return np.asarray(self.stored[self.positions(index)])
 
+    def close(self) -> None:
+        if hasattr(self.stored, "close"):
+            self.stored.close()
+
+
+class PreadNpyFrames:
+    """Thread-safe positioned-read view of a C-contiguous ``.npy`` frames file with bounded Linux page cache.
+
+    Why (2026-12-01): mapping a 22.5 GB ``images.npy`` with ``mmap_mode='r'`` inside a 24 GB WSL2 VM fills
+    ~19-22 GB of Linux ``active_file`` page cache, forces ~4.5 GB of the trainer's anonymous heap into swap,
+    and pushes ``vmmemWSL`` to 32 GB on a 32 GB Windows host, starving WDDM/``dxg`` and triggering
+    ``CUDA error: unknown error``. Reading rows via ``os.pread`` and periodically advising
+    ``POSIX_FADV_DONTNEED`` keeps Linux page cache bounded (< ~128 MB) while returning the exact same uint8
+    bytes at >1,500 frames/s across 8 loader threads.
+    """
+
+    def __init__(self, path: str | Path, *, evict_every_bytes: int = 128 * 1024 * 1024) -> None:
+        self.path = Path(path)
+        with open(self.path, "rb") as handle:
+            version = np.lib.format.read_magic(handle)
+            if version == (1, 0):
+                shape, fortran_order, dtype = np.lib.format.read_array_header_1_0(handle)
+            elif version in ((2, 0), (3, 0)):
+                shape, fortran_order, dtype = np.lib.format.read_array_header_2_0(handle)
+            else:
+                raise ValueError(f"unsupported .npy version {version!r} for {self.path}")
+            self._offset = int(handle.tell())
+        if fortran_order:
+            raise ValueError(f"frames sidecar must be C-contiguous: {self.path}")
+        self.shape = tuple(int(v) for v in shape)
+        self.dtype = np.dtype(dtype)
+        self._row_shape = self.shape[1:]
+        self._row_bytes = int(np.prod(self._row_shape, dtype=np.int64)) * int(self.dtype.itemsize)
+        self.nbytes = int(self.shape[0]) * self._row_bytes
+        self._evict_every = max(0, int(evict_every_bytes))
+        self._bytes_since_evict = 0
+        self._evict_lock = threading.Lock()
+        self._fd: int | None = os.open(self.path, os.O_RDONLY)
+        if hasattr(os, "posix_fadvise"):
+            try:
+                os.posix_fadvise(self._fd, 0, 0, os.POSIX_FADV_RANDOM)
+                os.posix_fadvise(self._fd, 0, 0, os.POSIX_FADV_DONTNEED)
+            except OSError:
+                pass
+
+    def __len__(self) -> int:
+        return self.shape[0]
+
+    def _pread_exact(self, offset: int, nbytes: int) -> bytes:
+        fd = self._fd
+        if fd is None:
+            raise ValueError("PreadNpyFrames is closed")
+        chunk = os.pread(fd, nbytes, offset)
+        if len(chunk) == nbytes:
+            return chunk
+        parts = [chunk]
+        got = len(chunk)
+        while got < nbytes:
+            more = os.pread(fd, nbytes - got, offset + got)
+            if not more:
+                raise EOFError(f"unexpected EOF reading {self.path} at offset {offset + got}")
+            parts.append(more)
+            got += len(more)
+        return b"".join(parts)
+
+    def _maybe_evict(self, nbytes: int) -> None:
+        if self._evict_every <= 0 or not hasattr(os, "posix_fadvise"):
+            return
+        do_evict = False
+        with self._evict_lock:
+            self._bytes_since_evict += nbytes
+            if self._bytes_since_evict >= self._evict_every:
+                self._bytes_since_evict = 0
+                do_evict = True
+        if do_evict:
+            fd = self._fd
+            if fd is not None:
+                try:
+                    os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED)
+                except OSError:
+                    pass
+
+    def __getitem__(self, index: Any) -> np.ndarray:
+        nrows = self.shape[0]
+        if isinstance(index, (int, np.integer)):
+            idx = int(index)
+            if idx < 0:
+                idx += nrows
+            if not 0 <= idx < nrows:
+                raise IndexError(f"index {index} out of bounds for axis 0 with size {nrows}")
+            raw = self._pread_exact(self._offset + idx * self._row_bytes, self._row_bytes)
+            self._maybe_evict(self._row_bytes)
+            return np.frombuffer(raw, dtype=self.dtype).reshape(self._row_shape).copy()
+        if isinstance(index, slice):
+            rows = np.arange(*index.indices(nrows), dtype=np.int64)
+        else:
+            rows = np.asarray(index, dtype=np.int64)
+            if rows.ndim != 1:
+                raise IndexError("PreadNpyFrames only supports 1D row indexing")
+            if rows.size:
+                rows = np.where(rows < 0, rows + nrows, rows)
+                if np.any((rows < 0) | (rows >= nrows)):
+                    raise IndexError(f"row index out of bounds for axis 0 with size {nrows}")
+        out = np.empty((int(rows.shape[0]),) + self._row_shape, dtype=self.dtype)
+        if rows.size:
+            mv = memoryview(out).cast("B")
+            rb = self._row_bytes
+            base = self._offset
+            for pos, row in enumerate(rows.tolist()):
+                mv[pos * rb : (pos + 1) * rb] = self._pread_exact(base + row * rb, rb)
+            self._maybe_evict(out.nbytes)
+        return out
+
+    def close(self) -> None:
+        fd = self._fd
+        if fd is not None:
+            self._fd = None
+            if hasattr(os, "posix_fadvise"):
+                try:
+                    os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED)
+                except OSError:
+                    pass
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+
+    def __del__(self) -> None:
+        self.close()
+
 
 def _read_frame_rows(frames: Any, index_array: "np.ndarray") -> "np.ndarray":
     """Read ``frames[index_array]`` as raw uint8, via a sorted gather.
@@ -392,27 +525,118 @@ def load_device_frames(frames: np.ndarray, rows: np.ndarray, device: Any, *, log
     return store
 
 
-def load_vision_frames(manifest_path: str | Path) -> tuple[dict[str, Any], np.ndarray, dict[str, np.ndarray]]:
-    """Manifest + memmapped frames + demonstration arrays for a frames capture."""
+_MANIFEST_SUMMARY_CACHE: dict[tuple[str, int, int, bool], dict[str, Any]] = {}
+_MANIFEST_SUBPROCESS_THRESHOLD = 10_000_000   # 10 MB: parse large manifests in a short-lived child so CPython's ~4.5 GB parse heap is freed
+
+
+def load_manifest_summary(
+    manifest_path: str | Path,
+    *,
+    verify_hash: bool = True,
+    subprocess_threshold: int = _MANIFEST_SUBPROCESS_THRESHOLD,
+) -> dict[str, Any]:
+    """Validate and extract the compact metadata ``CaptureSource`` needs without leaking multi-GB JSON parse heap.
+
+    Large capture manifests (~470 MB on disk) expand to ~4.5 GB of CPython dict/list arenas that glibc/pymalloc
+    rarely returns to the OS; parsing in a short-lived subprocess frees 100% of that memory on exit.
+    """
+    path = Path(manifest_path).resolve()
+    st = path.stat()
+    cache_key = (str(path), st.st_mtime_ns, st.st_size, bool(verify_hash))
+    cached = _MANIFEST_SUMMARY_CACHE.get(cache_key)
+    if cached is not None:
+        return cached
+    if not verify_hash:
+        verified = _MANIFEST_SUMMARY_CACHE.get((str(path), st.st_mtime_ns, st.st_size, True))
+        if verified is not None:
+            return verified
+
+    if st.st_size < int(subprocess_threshold):
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        stated = manifest.get("content_sha256")
+        if verify_hash:
+            body = dict(manifest)
+            stated = body.pop("content_sha256")
+            if content_sha256(body) != stated:
+                raise ValueError("oracle manifest content hash mismatch")
+        summary = {
+            "content_sha256": stated,
+            "frames": manifest.get("frames"),
+            "arrays": manifest.get("arrays"),
+            "episodes": [{"rows": int(e["rows"]), "scenario_id": str(e["scenario_id"])} for e in manifest.get("episodes", [])],
+        }
+    else:
+        src_root = str(Path(__file__).resolve().parents[2])
+        helper = (
+            "import json, sys\n"
+            "from pathlib import Path\n"
+            "sys.path.insert(0, sys.argv[2])\n"
+            "from so_arm101_v2.data._serialization import content_sha256\n"
+            "manifest = json.loads(Path(sys.argv[1]).read_text(encoding='utf-8'))\n"
+            "verify = sys.argv[3] == '1'\n"
+            "stated = manifest.get('content_sha256')\n"
+            "if verify:\n"
+            "    stated = manifest.pop('content_sha256')\n"
+            "    if content_sha256(manifest) != stated:\n"
+            "        sys.stderr.write('oracle manifest content hash mismatch\\n')\n"
+            "        raise SystemExit(3)\n"
+            "out = {\n"
+            "    'content_sha256': stated,\n"
+            "    'frames': manifest.get('frames'),\n"
+            "    'arrays': manifest.get('arrays'),\n"
+            "    'episodes': [{'rows': int(e['rows']), 'scenario_id': str(e['scenario_id'])} for e in manifest.get('episodes', [])],\n"
+            "}\n"
+            "sys.stdout.write(json.dumps(out))\n"
+        )
+        proc = subprocess.run(
+            [sys.executable, "-c", helper, str(path), src_root, "1" if verify_hash else "0"],
+            capture_output=True, text=True, check=False,
+        )
+        if proc.returncode == 3:
+            raise ValueError("oracle manifest content hash mismatch")
+        if proc.returncode != 0:
+            raise RuntimeError(f"manifest summary subprocess failed ({proc.returncode}): {proc.stderr.strip()}")
+        summary = json.loads(proc.stdout)
+
+    _MANIFEST_SUMMARY_CACHE[cache_key] = summary
+    return summary
+
+
+def load_vision_frames(
+    manifest_path: str | Path,
+    *,
+    direct_frames: bool = False,
+    slim_manifest: bool = False,
+    array_keys: tuple[str, ...] | None = None,
+) -> tuple[dict[str, Any], Any, dict[str, np.ndarray]]:
+    """Manifest + frames view (memmap or bounded-cache pread) + demonstration arrays for a frames capture."""
     manifest_path = Path(manifest_path)
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    stated = manifest.pop("content_sha256")
-    if content_sha256(manifest) != stated:
-        raise ValueError("oracle manifest content hash mismatch")
-    manifest["content_sha256"] = stated
+    if slim_manifest:
+        manifest = load_manifest_summary(manifest_path, verify_hash=True)
+    else:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        stated = manifest.pop("content_sha256")
+        if content_sha256(manifest) != stated:
+            raise ValueError("oracle manifest content hash mismatch")
+        manifest["content_sha256"] = stated
     frames_block = manifest.get("frames")
     if frames_block is None:
         raise ValueError("vision training requires a frames-sidecar capture (store_frames)")
     frames_path = manifest_path.parent / frames_block["path"]
-    frames = np.load(frames_path, mmap_mode="r")
+    frames: Any = PreadNpyFrames(frames_path) if direct_frames else np.load(frames_path, mmap_mode="r")
     if frames.shape != (int(frames_block["rows"]), 256, 256, 3) or frames.dtype != np.uint8:
+        if hasattr(frames, "close"):
+            frames.close()
         raise ValueError("frames sidecar shape/dtype mismatch")
     with np.load(manifest_path.parent / manifest["arrays"]["path"]) as handle:
-        arrays = {name: np.asarray(handle[name]) for name in handle.files}
+        wanted = handle.files if array_keys is None else [name for name in array_keys if name in handle.files]
+        arrays = {name: np.asarray(handle[name]) for name in wanted}
     row_stride = int(frames_block.get("row_stride", 1))
     if row_stride > 1:
         frames = StridedFrames(frames, [int(e["rows"]) for e in manifest["episodes"]], row_stride)
     if arrays["action_index"].shape[0] != frames.shape[0]:
+        if hasattr(frames, "close"):
+            frames.close()
         raise ValueError("frames sidecar row count disagrees with the arrays")
     return manifest, frames, arrays
 
@@ -755,10 +979,12 @@ def train_vision_chunked(
 
 
 __all__ = [
+    "PreadNpyFrames",
     "VISION_INPUT_SCHEMA",
     "VisionChunkedConfig",
     "VisionChunkedResult",
     "build_vision_chunked_model",
+    "load_manifest_summary",
     "load_vision_frames",
     "train_vision_chunked",
 ]

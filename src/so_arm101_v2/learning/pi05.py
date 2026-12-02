@@ -224,7 +224,12 @@ def trainable_name(name: str, scope: str) -> bool:
 
 def stored_frame_row_stride(manifest_path: str | Path) -> int:
     """The spacing, in actions, of the frames a capture stored (``frames.row_stride`` of its manifest; 1 = every frame)."""
-    frames = json.loads(Path(manifest_path).read_text(encoding="utf-8")).get("frames") or {}
+    path = Path(manifest_path)
+    if path.stat().st_size >= 10_000_000:
+        from so_arm101_v2.learning.vision import load_manifest_summary
+        frames = load_manifest_summary(path, verify_hash=True).get("frames") or {}
+    else:
+        frames = json.loads(path.read_text(encoding="utf-8")).get("frames") or {}
     return int(frames.get("row_stride", 1))
 
 
@@ -275,7 +280,12 @@ class CaptureSource:
              cut_action: int | None = None) -> "CaptureSource":
         from so_arm101_v2.learning.vision import load_vision_frames
 
-        manifest, frames, arrays = load_vision_frames(manifest_path)
+        manifest, frames, arrays = load_vision_frames(
+            manifest_path,
+            direct_frames=True,
+            slim_manifest=True,
+            array_keys=("action_index", "current_act", "executed_act", "label_act", "progress", "teacher_perturbed"),
+        )
         lengths = [int(e["rows"]) for e in manifest["episodes"]]
         scenario_ids = [str(e["scenario_id"]) for e in manifest["episodes"]]
         del manifest
@@ -334,6 +344,10 @@ class CaptureSource:
     def rows_at(self, action_index: int | Iterable[int]) -> np.ndarray:
         wanted = np.atleast_1d(np.asarray(list(action_index) if not isinstance(action_index, int) else [action_index]))
         return self.rows[np.isin(self.action_index[self.rows], wanted)]
+
+    def close(self) -> None:
+        if hasattr(self.frames, "close"):
+            self.frames.close()
 
 
 @dataclass
@@ -406,10 +420,8 @@ class PromptTokenizer:
 def prepare_images(frames_uint8: np.ndarray, device: Any, *, shift: int = 0, generator: Any = None) -> Any:
     """(B, 256, 256, 3) uint8 -> (B, 3, 224, 224) float in [0, 1]; random shift at 256 px first (the CNN recipe)."""
     torch = _torch()
-    from so_arm101_v2.learning.vision import random_shift_images
-    images = torch.from_numpy(np.ascontiguousarray(frames_uint8)).to(device, non_blocking=True).permute(0, 3, 1, 2).float().div_(255.0)
-    if shift > 0:
-        images = random_shift_images(images, shift, generator)
+    from so_arm101_v2.learning.vla_models import frames_to_tensor
+    images = frames_to_tensor(frames_uint8, device, shift=shift, generator=generator)
     return torch.nn.functional.interpolate(images, size=(224, 224), mode="bilinear", antialias=True, align_corners=False).clamp_(0.0, 1.0)
 
 

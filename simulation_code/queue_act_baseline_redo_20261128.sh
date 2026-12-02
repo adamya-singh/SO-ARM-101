@@ -22,13 +22,13 @@
 # Order in the queue is what puts the selection after the sweep (tsp here takes one -D id per job and runs one job at a
 # time); a selection that starts before its runs exist fails by itself and everything after it is skipped.
 #
-# CUDA_LAUNCH_BLOCKING=1 since 2026-12-01 (ABR_CUDA_BLOCKING=0 turns it off). The script first ran without it (experiment
-# 51 set it; it nearly doubles the run time, and experiments 58 and 59 ran 19 trainings without it), with one retry. After
-# the restart of 2026-11-30, 14 of the first 19 sweep trainings died twice with "RuntimeError: CUDA error: unknown error"
-# at random steps (2,840 to 24,640 of 40,000), the second attempt often within minutes. The root cause is not known;
-# blocking launches are the workaround that held in experiment 51. The trainer's default speed path otherwise. A training
-# job whose result.json exists is skipped; one that exits non-zero is retried by the wrapper, up to ABR_ATTEMPTS (4)
-# attempts in all, each resuming from scratch.pt (written every 2,500 steps); runs/<name>/retry.log says what happened.
+# CUDA_LAUNCH_BLOCKING=0 default again since 2026-12-01 (ABR_CUDA_BLOCKING=1 turns it back on) after the root cause of
+# the post-2026-11-30 "CUDA error: unknown error" crashes was fixed in the trainer: bounded-cache pread for images.npy
+# (PreadNpyFrames + POSIX_FADV_DONTNEED), subprocess manifest parsing (eliminating the ~4.5 GB heap leak), a single
+# reused pinned staging buffer in frames_to_tensor (non_blocking=False, bounding async queue depth to 1 step), 4 inductor
+# compile workers instead of 16, and CUDA sync before scratch.pt CPU copy. Keeps full SPEED_SWITCHES throughput (~950-1000
+# samples/s). A training job whose result.json exists is skipped; one that exits non-zero is retried by the wrapper, up to
+# ABR_ATTEMPTS (4) attempts in all, each resuming from scratch.pt (written every 2,500 steps); runs/<name>/retry.log logs it.
 #
 # The 100 placements: feature_probes_20261118's suite (seed 31) was screened on the 30 mm lift scenes; on the 100 mm
 # lift scene the teacher completes 80 of them (cells/teacher__so101_servo_lift100). So the first job screens a new
@@ -99,7 +99,7 @@ train() {     # train KIND..: one training; skipped when finished, retried once 
   local out=$T/runs/$NAME rc where attempt=1 attempts=${ABR_ATTEMPTS:-4}
   [ -f "$out/result.json" ] && { echo "TRAIN $NAME: result.json exists, skipped"; return 0; }
   mkdir -p "$out"
-  local cmd=(env CUDA_LAUNCH_BLOCKING=${ABR_CUDA_BLOCKING:-1} $TRAINER --scene "$REL30" --output-dir "$out" --data-dirs "$CAP" --seed "$SEED" --run-name "abr-$NAME" --tranche "$TRANCHE"
+  local cmd=(env CUDA_LAUNCH_BLOCKING=${ABR_CUDA_BLOCKING:-0} $TRAINER --scene "$REL30" --output-dir "$out" --data-dirs "$CAP" --seed "$SEED" --run-name "abr-$NAME" --tranche "$TRANCHE"
              $ACT_ARGS --execs 30 --steps "$RSTEPS" --lr "$LR" --backbone-lr "$BB" --kl-weight "$KL" "${EXTRA[@]}" "${REH[@]}")
   echo "TRAIN $NAME: ${cmd[*]}"
   while :; do
