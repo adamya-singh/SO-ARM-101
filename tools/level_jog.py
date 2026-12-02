@@ -53,6 +53,7 @@ MOVING_BODIES = ("lower_arm", "wrist", "gripper", "wrist_camera_mount", "moving_
 # under the load, and at a measured 45 on 2026-11-30 the shoulder servo cut out and the arm dropped.
 POSES = dict(u1=(90, -88, -70), u2=(90, -88, -70), u3=(90, -88, -70), f1=(-35, 35, 0), f2=(0, 0, 0), f3=(12, -28, 0),
              w1=(0, 0, 0), w2=(0, -25, 25), w3=(0, 25, -25), home=(0, 0, 0),
+             survey=(-64.4, 40.7, 84.4),     # the survey pose of the November live runs, for the ruler check of 2026-12-01
              rest=(-84, 83, 67))     # the folded gravity-rest pose, for parking before tools/torque_off.py
 JOG_JOINT = dict(u="shoulder_lift", f="elbow_flex", w="wrist_flex")
 
@@ -109,6 +110,10 @@ def gate(measured_act, target_physical, calibration):
     clipped = np.asarray(masks.act_clip_mask) | np.asarray(masks.physical_clip_mask) | np.asarray(masks.mujoco_clip_mask)
     measured = act_to_physical_normalized(np.asarray(measured_act, dtype=np.float32))
     untouched = np.abs(np.asarray(target_physical) - measured) <= 1.5
+    # Rising from below the shoulder floor (the rest pose can sit a few units under it; rule approved 2026-11-12 for the
+    # runner's approach): a command that does not go lower than the arm already is counts as untouched.
+    if measured[1] < SHOULDER_FLOOR and float(np.asarray(target_physical)[1]) >= measured[1] - 0.01:
+        untouched = untouched.copy(); untouched[1] = True
     if np.any(masks.relative_limit_mask) or np.any(clipped & ~untouched):
         raise Refused(f"gate refused the command: {decision.hold_reason}")
     return decision

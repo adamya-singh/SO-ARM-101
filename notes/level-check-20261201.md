@@ -56,7 +56,7 @@ Also on 2026-12-01: the reprinted shoulder part went onto the pan horn one screw
 servo's homing offset was moved a quarter turn (-1374 to 1698); deployment calibration is now
 `physical_inference_calibration_20261201.json`. Pan has not yet been verified against the camera.
 
-## Evidence that does not fit (2026-12-01, unresolved)
+## Evidence that did not seem to fit (2026-12-01)
 
 - **Rest pose.** With torque off the arm rests folded. Under the old map the simulator puts the lowest jaw point 8 to
   12 mm above the table there; under the corrected map 13 to 17 mm BELOW it, which cannot be.
@@ -68,8 +68,16 @@ servo's homing offset was moved a quarter turn (-1374 to 1698); deployment calib
   it; experiment 60 says vision absorbs a few degrees, not ten.
 
 So the corrected map is supported by the level readings and by the cube-position check, and contradicted in height
-by these three. Until a direct height measurement settles it (jaw-tip height above the table with a ruler at two or
-three held poses, compared with both maps), experiment 75 should not be sent.
+by these three. A direct height measurement was needed to settle it; it follows.
+
+### Resolved the same day: a ruler at the survey pose
+
+With the arm holding the November survey pose under torque (servo readings as in the live runs), the lowest point of
+the gripper was measured with a ruler from the bare table: about 75 mm. The old map predicts 103 mm, the corrected map
+76 mm. So the corrected map is right in height where the arm holds itself up. The rest pose is not a fair test: with
+torque off the arm lies on the table (the gripper on a mousepad, the base on the bare table), every gear sits on the
+other side of its play and the links flex the other way. The worse servo replays remain unexplained in detail; the
+servo model has to be re-fitted on fresh probe runs through the corrected scene before it is trusted again.
 
 ## Incidents
 
