@@ -4,7 +4,7 @@
 # Tiers: n50(seed9) -> n100(seed10) -> n200(seed11) -> vision-60k probe on n200 -> n400(seed12, bonus).
 # Ascending order so the curve fills smallest-first if the 15h window closes early.
 set -u
-ROOT=/home/win10ubuntu/dev/robotic-arm/SO-ARM-101
+ROOT=/home/win10ubuntu/projects/SO-ARM-101
 PY=/home/win10ubuntu/miniforge3/envs/lerobot/bin/python
 ENVV="env PYTHONNOUSERSITE=1 PYTHONUNBUFFERED=1 MUJOCO_GL=egl"
 MODEL=$ROOT/simulation_code/model/menagerie_so_arm100/scene_v2.xml

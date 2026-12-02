@@ -3,7 +3,7 @@
 # ~40 epochs), 3 seeds, wandb-tracked, evaluated on the frozen held-out
 # benchmark. See notes/vision-rung-notebook.md (data-scaling curve section).
 set -u
-ROOT=/home/win10ubuntu/dev/robotic-arm/SO-ARM-101
+ROOT=/home/win10ubuntu/projects/SO-ARM-101
 PY=/home/win10ubuntu/miniforge3/envs/lerobot/bin/python
 MODEL=$ROOT/simulation_code/model/menagerie_so_arm100/scene_v2.xml
 HELDOUT=$ROOT/artifacts/so_arm101_v2/suites/10e6a56077e91ce4/suite.json

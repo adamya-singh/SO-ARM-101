@@ -7,7 +7,7 @@ set -euo pipefail
 
 TSP="${TSP:-/home/win10ubuntu/.local/bin/tsp}"
 PY="/home/win10ubuntu/miniforge3/envs/lerobot/bin/python"
-PROJ="/home/win10ubuntu/dev/robotic-arm/SO-ARM-101"
+PROJ="/home/win10ubuntu/projects/SO-ARM-101"
 SCRATCH="${NRV2_SCRATCH:-/tmp/claude-1000/-home-win10ubuntu-dev-robotic-arm/9cb90642-a478-4b90-b812-018e2f957613/scratchpad/nrv2}"
 PROBE="$SCRATCH/nrv2_parity_probe.py"
 ORACLE_DIST="$PROJ/artifacts/so_arm101_v2/oracle_distillation"

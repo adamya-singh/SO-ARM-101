@@ -4,7 +4,7 @@
 # contention, not the code (2026-10-04: a pi0.5 probe beside a lag-stress run made no progress in 31 min).
 # Results land in .../retry_tranche_20261004/probes/<name>/{probe,noise_probe}.json; the budget is set from them.
 set -euo pipefail
-ROOT=/home/win10ubuntu/dev/robotic-arm/SO-ARM-101
+ROOT=/home/win10ubuntu/projects/SO-ARM-101
 PY=/home/win10ubuntu/miniforge3/envs/lerobot/bin/python
 PY05=/home/win10ubuntu/miniforge3/envs/lerobot-pi05/bin/python
 ENVV="env PYTHONNOUSERSITE=1 PYTHONUNBUFFERED=1 MUJOCO_GL=egl PYTHONPATH=$ROOT/src"

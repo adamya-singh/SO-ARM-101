@@ -3,7 +3,7 @@
 # (bitwise-identical training, parallel disk reads). Same driver args as
 # queue_vision_n400_20260807.sh — digests unchanged.
 set -u
-ROOT=/home/win10ubuntu/dev/robotic-arm/SO-ARM-101
+ROOT=/home/win10ubuntu/projects/SO-ARM-101
 PY=/home/win10ubuntu/miniforge3/envs/lerobot/bin/python
 MODEL=$ROOT/simulation_code/model/menagerie_so_arm100/scene_v2.xml
 HELDOUT=$ROOT/artifacts/so_arm101_v2/suites/10e6a56077e91ce4/suite.json

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # rnd4 chain: full-episode-screened suites -> preflights -> frame capture -> generalization loop
 set -u
-ROOT=/home/win10ubuntu/dev/robotic-arm/SO-ARM-101
+ROOT=/home/win10ubuntu/projects/SO-ARM-101
 PY=/home/win10ubuntu/miniforge3/envs/lerobot/bin/python
 ENVV="env PYTHONNOUSERSITE=1 PYTHONUNBUFFERED=1 MUJOCO_GL=egl"
 MODEL=$ROOT/simulation_code/model/menagerie_so_arm100/scene_v2.xml

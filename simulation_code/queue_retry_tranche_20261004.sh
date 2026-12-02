@@ -6,7 +6,7 @@
 # The equal RL episode budget and each run's settings come from budget.json, written from the probes.
 # Usage: queue_retry_tranche_20261004.sh [--dry-run]
 set -euo pipefail
-ROOT=/home/win10ubuntu/dev/robotic-arm/SO-ARM-101
+ROOT=/home/win10ubuntu/projects/SO-ARM-101
 PY=/home/win10ubuntu/miniforge3/envs/lerobot/bin/python
 PY05=/home/win10ubuntu/miniforge3/envs/lerobot-pi05/bin/python
 ENVV="env PYTHONNOUSERSITE=1 PYTHONUNBUFFERED=1 MUJOCO_GL=egl PYTHONPATH=$ROOT/src"

@@ -6,7 +6,7 @@
 # and refuses to continue past a failed gate, so one queue job is the unit of dependency. The job's tsp output file
 # is the launch log; progress.json in the experiment dir is what tools/bench_health_check.py reads.
 set -u
-ROOT=/home/win10ubuntu/dev/robotic-arm/SO-ARM-101
+ROOT=/home/win10ubuntu/projects/SO-ARM-101
 PY=/home/win10ubuntu/miniforge3/envs/lerobot/bin/python
 ENVV="env PYTHONNOUSERSITE=1 PYTHONUNBUFFERED=1 MUJOCO_GL=egl"
 MODEL=$ROOT/simulation_code/model/bench_pick_replace_v1/scene_bench_pick_replace_v1.xml

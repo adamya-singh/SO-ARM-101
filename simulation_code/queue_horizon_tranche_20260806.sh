@@ -5,7 +5,7 @@ set -euo pipefail
 
 TSP="${TSP:-/home/win10ubuntu/.local/bin/tsp}"
 PY="/home/win10ubuntu/miniforge3/envs/lerobot/bin/python"
-PROJ="/home/win10ubuntu/dev/robotic-arm/SO-ARM-101"
+PROJ="/home/win10ubuntu/projects/SO-ARM-101"
 ORACLE_DIST="$PROJ/artifacts/so_arm101_v2/oracle_distillation"
 DRY_RUN="${DRY_RUN:-0}"
 
