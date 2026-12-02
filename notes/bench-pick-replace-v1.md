@@ -1097,6 +1097,19 @@ were never read, and a 4800-placement capture would not have fit the disk.
   (74 GB). The swap of the ladder sidecar freed another 226 GB. Those exact
   frame digests can no longer be re-verified from pixels; the results they
   produced remain in the notes and in git.
+- **Disk cleanup 2026-11-27 (user-approved, 102 GB):** deleted the training
+  frames sidecars of six finished captures, with `FRAMES_DELETED.txt` beside
+  each manifest (manifests, demonstrations, suites, held-out captures, models
+  and results kept): `perturbed_so101_20261108/capture7200`,
+  `offset_prevcmd_20261118/capture_v3`, `physics_rand_20261105/capture7200`,
+  `perturbed_teacher_20261105/capture4800` and
+  `so101_benchmark_20261106/so101_menagerie/{cap4800,cap2400}`. Before
+  deleting: no queued job, tool default or recent note read them, and each
+  scene still hashed to its capture's `scene_dependencies_sha256`, so any of
+  them can be re-captured (1-3 h each). Kept on purpose:
+  `high_lift_20261112/capture7200` (training data of the live candidates),
+  `offset_prevcmd_20261118/capture_v2`, `placements4800_20260912`, the
+  ladder's stride-18 copy and the captures experiments 58 and 59 read.
 
 ## Augmentation runs and the held-out curve (2026-09-12)
 
