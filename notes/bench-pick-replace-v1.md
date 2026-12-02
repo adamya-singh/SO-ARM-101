@@ -5,6 +5,29 @@ experiment: physical setup, recorded hardware state, active scene and
 teacher, evidence inventory, gates, open work, and resume commands. It
 absorbed the 2026-09-06 assistant handoff note, which has been deleted.
 
+> **Read this first: the arm's geometry was corrected on 2026-12-01.** A bubble-level check (journal experiment 70,
+> `notes/level-check-20261201.md`) found the joint map that ties servo readings to the simulator's joint angles wrong
+> by +9.67 degrees at the shoulder lift, +8.35 at the elbow and -17.45 at the wrist flex. Under that map the simulator
+> put the real gripper 26 mm (start pose), 37 mm (survey pose) and 51 mm (at the reach) from where it was, mostly too
+> high. A ruler at the survey pose confirmed the correction.
+>
+> - **For real-arm work, since 2026-12-01:** the joint map `measured_20261201_so101` and the scene
+>   `simulation_code/model/bench_pick_replace_v1_so101_servo_lift100_rel30_m1201` (its wrist-camera pose is being
+>   re-fitted, journal experiment 75, `notes/corrected-map-retrain-20261201.md`; that changes the scene hash, not
+>   its kinematics).
+> - **Everything before it was made on the old geometry**: every scene named below, every capture, every policy,
+>   including the policies that ran live in September, October and November. None of them is a candidate for the
+>   real arm. They stay as they are so their results reproduce, and comparisons made inside the simulator are
+>   unaffected as comparisons. The runner refuses a checkpoint on a scene it was not trained on, so an old policy
+>   cannot be run on the corrected scene by accident.
+> - **Where this record says "current" about a joint map, a hand-eye fit, a rest pose in degrees or a jaw height
+>   computed from joint readings, read "as believed until 2026-12-01".** Dated corrections mark the sections where
+>   that matters most (joint map, joint-zero correction, active scene). Servo readings, the shoulder floor (-92
+>   calibrated units) and the lens model are not affected.
+> - **Tools that move the arm outside the runner** (`tools/level_jog.py`, `tools/level_server.py`,
+>   `tools/claude_arm.py`) use the corrected map since 2026-12-02; the runner's guards follow the scene's map
+>   (`notes/guard-limits-20261202.md`).
+
 ## Status (2026-09-18)
 
 **Update 2026-11-09: items 3 and 4 analysed** (`notes/vision-rung-notebook.md`, "Items 3 and 4 of the next round").
@@ -638,6 +661,13 @@ scene.** The active configuration is
 
 ## Joint map: physical servo units to MuJoCo (corrected 2026-09-07)
 
+> **Correction (2026-12-02).** The map this section and the next arrive at, `measured_20260908b` (and its SO-101
+> form `measured_20260908b_so101`), is no longer the map for the real arm. The bubble-level check of 2026-12-01 found
+> three of its zeros wrong: shoulder lift by +9.67 degrees, elbow by +8.35, wrist flex by -17.45 (true joint angle
+> minus what the map reports). The corrected map is `measured_20261201_so101`
+> (`physical_joint_map_20261201_so101.json`); scale, signs, pan and wrist roll are unchanged. Details and evidence:
+> `notes/level-check-20261201.md`. The text below is the record of how the September map was reached.
+
 The user compared the sim reset with the physical arm in the live viewer and
 found the wrist roll a quarter turn off. Two read-only encoder recordings
 then fixed the whole map (`tools/read_joint_reference.py`, torque off, arm
@@ -693,6 +723,15 @@ binds to the measured map through `BenchConfig.joint_map`, which is hashed
 into the scene dependencies and every capture identity.
 
 ## Camera calibration and joint-zero correction (2026-09-08)
+
+> **Correction (2026-12-02).** The joint zeros fitted in this section (lift -93.25, elbow +81, wrist flex +20, from
+> the pose of a flat checkerboard seen through the wrist camera) are wrong by about 10, 8 and 17 degrees. The three
+> errors nearly cancel at the wrist, so the camera pointed the right way and the board fit could not tell them from
+> the truth: the fit constrained where the camera looks, not where the elbow and the wrist are. The hand-eye result
+> below (78 px RMS, "table height" restored) is therefore not current: it was fitted together with those zeros. The
+> camera pose in the simulator has to be fitted again under `measured_20261201_so101`; that work is journal
+> experiment 75 (`notes/corrected-map-retrain-20261201.md`). The rest pose in degrees quoted below (lift -178.6,
+> elbow 173.5, wrist flex 61.6) is under the September map. The lens calibration is not affected.
 
 The mount is the official SO-ARM101 small camera mount, i.e. the very part
 the Menagerie model already places on the gripper, so the camera position was
@@ -1132,6 +1171,12 @@ held-out start-90 loss across seeds and rollouts pooled over seeds, never
 by one run's count of 30.
 
 ## Active scene and teacher
+
+> **Correction (2026-12-02).** For real-arm work the scene is
+> `simulation_code/model/bench_pick_replace_v1_so101_servo_lift100_rel30_m1201` (SO-101 model, measured servos,
+> 100 mm lift, slow release, joint map `measured_20261201_so101`; teacher certified 30 of 30 on it, 2026-12-01). The
+> scene described below is the September SO-100 scene on `measured_20260908b`; it and every later scene up to
+> 2026-11-30 stay in the repository unchanged so that old results reproduce.
 
 Active model: `simulation_code/model/bench_pick_replace_v1/scene_bench_pick_replace_v1.xml`,
 generated by `tools/prepare_bench_scene.py` from the active

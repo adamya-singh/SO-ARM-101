@@ -504,6 +504,14 @@ when the cube is back in range.
 
 ### First successful live episode on the physical arm (2026-09-10, `physical/episode_10_20260910`)
 
+> **Caution added 2026-12-02 (results below unchanged).** This policy was trained and run on the joint map in use
+> before the bubble-level check of 2026-12-01 (`notes/level-check-20261201.md`), which found that map wrong by +9.67
+> degrees at the shoulder lift, +8.35 at the elbow and -17.45 at the wrist flex. The simulator it learned in put the
+> real gripper 26 to 51 mm from where it was, mostly too high, and every jaw height or reach below that is computed
+> from joint readings ("FK") is in that old geometry. The counts of what the arm did are what happened; the policy is
+> not a candidate for the real arm any more. Real-arm work uses `measured_20261201_so101` and the scene
+> `bench_pick_replace_v1_so101_servo_lift100_rel30_m1201`.
+
 Attempts 5 to 8 were refused before the episode (towel bunched and cube off
 the area after episode 4; then the cube 46, 18 and 25 mm beyond the task pose
 as the user re-placed it; the runner now carries a cube-placement gate that
@@ -1242,6 +1250,14 @@ first policy here that descended on every pose, which makes that data more likel
 
 ### First live pi0.5 run (2026-10-04): the arm pressed on the table; servo lag, runner guards, lag compensation
 
+> **Caution added 2026-12-02 (results below unchanged).** This policy was trained and run on the joint map in use
+> before the bubble-level check of 2026-12-01 (`notes/level-check-20261201.md`), which found that map wrong by +9.67
+> degrees at the shoulder lift, +8.35 at the elbow and -17.45 at the wrist flex. The simulator it learned in put the
+> real gripper 26 to 51 mm from where it was, mostly too high, and every jaw height or reach below that is computed
+> from joint readings ("FK") is in that old geometry. The counts of what the arm did are what happened; the policy is
+> not a candidate for the real arm any more. Real-arm work uses `measured_20261201_so101` and the scene
+> `bench_pick_replace_v1_so101_servo_lift100_rel30_m1201`.
+
 Evidence: `physical/episode_14..20_20261004_pi05`, `experiments/lag_stress_20261004/` (summary.json,
 servo_lag_fit.json, guard_replay_*.json). Commits fe6628b (pi0.5 in the runner), a5141b1 (lag tooling),
 c382310 (guards) and the one carrying this entry.
@@ -1624,6 +1640,14 @@ next sim round: the v2-random cell against 25/30.
 
 ## Live physics v2 ACT, episodes 26-28: why the episode stops after the grasp (2026-11-12)
 
+> **Caution added 2026-12-02 (results below unchanged).** This policy was trained and run on the joint map in use
+> before the bubble-level check of 2026-12-01 (`notes/level-check-20261201.md`), which found that map wrong by +9.67
+> degrees at the shoulder lift, +8.35 at the elbow and -17.45 at the wrist flex. The simulator it learned in put the
+> real gripper 26 to 51 mm from where it was, mostly too high, and every jaw height or reach below that is computed
+> from joint readings ("FK") is in that old geometry. The counts of what the arm did are what happened; the policy is
+> not a candidate for the real arm any more. Real-arm work uses `measured_20261201_so101` and the scene
+> `bench_pick_replace_v1_so101_servo_lift100_rel30_m1201`.
+
 Result: three live episodes of `physics_v2_20261108/act_ft` at execute 30 reach and close on the cube; 27 and 28 abort
 after the grasp on consecutive `mujoco_clip:wrist_flex` holds. Decision that hinges on it: fix the gate, the kinematics
 or the policy. Baseline: the sim rehearsal through the same runner (0 holds) and episode 26 (0 holds).
@@ -1655,6 +1679,14 @@ Decision: (1) re-run the 2026-09-08 board-pose hand-eye check on the reassembled
 widen the wrist gate. Number to watch: wrist command at the grasp on a placement near y = 280 mm (sim: 51).
 
 ## High-lift ACT (teacher_lift_m 0.10): sim matrix, live runs 36-56, why half the grasps miss (2026-11-17)
+
+> **Caution added 2026-12-02 (results below unchanged).** This policy was trained and run on the joint map in use
+> before the bubble-level check of 2026-12-01 (`notes/level-check-20261201.md`), which found that map wrong by +9.67
+> degrees at the shoulder lift, +8.35 at the elbow and -17.45 at the wrist flex. The simulator it learned in put the
+> real gripper 26 to 51 mm from where it was, mostly too high, and every jaw height or reach below that is computed
+> from joint readings ("FK") is in that old geometry. The counts of what the arm did are what happened; the policy is
+> not a candidate for the real arm any more. Real-arm work uses `measured_20261201_so101` and the scene
+> `bench_pick_replace_v1_so101_servo_lift100_rel30_m1201`.
 
 Policy `experiments/high_lift_20261112/act_ft` (7200 placements, bench_physics_v2, 40k steps, held-out 2.9e-4). The
 fine-tune died twice with `CUDA error: unknown error` about 20 steps after the 2500-step eval and scratch save (steps

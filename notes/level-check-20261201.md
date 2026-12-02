@@ -79,6 +79,39 @@ torque off the arm lies on the table (the gripper on a mousepad, the base on the
 other side of its play and the links flex the other way. The worse servo replays remain unexplained in detail; the
 servo model has to be re-fitted on fresh probe runs through the corrected scene before it is trusted again.
 
+### Added 2026-12-02: where the table carries the arm, the corrected map reads far too low
+
+Found while moving the guards and the jog tools to the corrected map (`notes/guard-limits-20261202.md`). The lowest
+point of the links, computed from RECORDED servo readings through each map (same SO-101 model; table = 0):
+
+| Situation (true height) | Old map, mm | Corrected map, mm |
+|---|---|---|
+| Survey pose held in the air, ruler 2026-12-01 (about 75) | 103 | 76 |
+| Rest pose, torque off, arm lying on the table (about 0) | +8 to +12 | -13 to -17 |
+| 2026-10-04 incident, steps 310-325 and 436-445 where the arm pressed on the table (about 0; weak, the arm was coming apart) | -22 to +16 | -46 to -13 |
+| The 13 full high-lift live episodes of 2026-11-14, jaws at the cube, lowest moment (0 or a little above) | +15 to +20 | -25 to -37 |
+
+The last row is every full episode, carries and misses alike (the jaw-tip sites read 42 to 50 mm under the old map and
+-9 to +3 under the corrected one; the jaws' lowest point is 27 mm under those sites in the grasp orientation). The
+jaws cannot have been 25 mm under the table, so in the rest pose and in November's grasps the corrected map is wrong
+by 15 to 37 mm, always too low, and the old map is the closer one (the October row points the same way, loosely). In the one situation measured with the arm holding itself up, the
+corrected map is right to 1 mm.
+
+What I think this means, not verified: the level check levelled each link with the arm carrying its own weight, so
+its three corrections contain the droop of the soft shoulder and the play of the gears under that load, besides any
+true zero offset. When the table takes the weight, or the jaws rest on the towel, that droop is gone and the corrected
+map over-corrects. A second possibility is that the arm of November (the old shoulder part) had other zeros than the
+arm measured on 2026-12-01; the cube-position check above speaks against it for the folded poses.
+
+It also offers an answer to the third puzzle above: in November the policy drove the jaws down until the table (or
+the towel) stopped them, which gave it the height the geometry did not.
+
+What it does to the plans: a height computed through the corrected map is a lower bound once anything touches the
+table, so the guards err on the safe side. What it does not settle is where the jaws are at the reach, in the air,
+just above the table, which is what a policy trained on the corrected scene needs. To measure with the user present:
+the jaws over the square at the grasp reach, held in the air, with a ruler under the lowest jaw point at two or three
+heights (`tools/claude_arm.py goto 0 280 60`, `40`, `20`), then lowered until they touch, noting the servo readings.
+
 ## Incidents
 
 - 2026-11-30: shoulder servo overheated and softened the shoulder part (above). The jog tools now log temperature,
