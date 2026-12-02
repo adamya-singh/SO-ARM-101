@@ -17,6 +17,15 @@ Checks, in the order they run each step:
   rectangle plus a margin. Calibration (2026-10-04): the teacher's commands over 2400 placements keep the tip at
   35 mm or more and the midpoint in x -0.195..0.206, y 0.111..0.335 m; successful pi0.5 rollouts go down to
   30 mm; episode_10 (the live success) 36 mm; episode_20 commanded 4 mm.
+  Re-derived 2026-12-02 for the corrected joint map (``measured_20261201_so101``, scene ``..._rel30_m1201``;
+  ``tools/guard_limits_scan.py``, ``notes/guard-limits-20261202.md``): the teacher's commands over 2400 drawn
+  placements (1584 completed) keep the tip at 26.4 mm or more (1st percentile 28.2, median 34.6) and the midpoint in
+  x -0.212..0.218, y 0.102..0.360 m, against a box of x +-0.238, y 0.080..0.369. The limits stay as they are: the
+  heights and the box are computed through the scene's own joint map, so they follow the map; what changed is the
+  margin under the teacher (4.4 mm, from 13). Through the corrected map episode_20's commands reach -20 mm and trip
+  at step 141; the heights of every run before 2026-12-01 were computed through the old map and read 25 to 51 mm
+  too high. The tip SITES sit 27 mm above the jaws' lowest point in the grasp orientation, so 22 mm on the site is
+  the jaws commanded 5 mm into the table.
 - ``stall:<joint>``: an arm joint has stayed more than ``stall_error_units`` from its command for
   ``stall_steps`` steps without moving. It is the backstop for a blocked joint. The limit is 12 units: commands
   that compensate for the real servo (the measured-servo scene's teacher, and policies trained on it) rest up
@@ -213,7 +222,8 @@ class EpisodeGuards:
         return None
 
     def record(self) -> dict[str, Any]:
-        return dict(limits=asdict(self.limits), workspace_box_m=None if self.box is None else [round(v, 4) for v in self.box],
+        return dict(limits=asdict(self.limits), joint_map=self.joint_map.name,   # the geometry every height here is computed in
+                    workspace_box_m=None if self.box is None else [round(v, 4) for v in self.box],
                     survey_step=self.survey_step, survey_gate=self.survey_gate, stop_after_survey=self.stop_after_survey,
                     survey=self.survey, trip=self.trip,
                     min_commanded_tip_height_m=None if self.min_tip_height_m is None else round(self.min_tip_height_m, 4))
