@@ -1,0 +1,45 @@
+{
+  "per_link": {
+    "upper_arm": {
+      "n": 3,
+      "readings": [
+        9.668,
+        10.635,
+        8.701
+      ],
+      "mean": 9.668,
+      "spread": 1.9339999999999993
+    },
+    "lower_arm": {
+      "n": 2,
+      "readings": [
+        18.193,
+        17.842
+      ],
+      "mean": 18.0175,
+      "spread": 0.35100000000000264
+    },
+    "wrist": {
+      "n": 2,
+      "readings": [
+        0.879,
+        0.264
+      ],
+      "mean": 0.5715,
+      "spread": 0.615
+    }
+  },
+  "joint_zero_error_deg": {
+    "shoulder_lift": -9.668,
+    "elbow_flex": -8.349,
+    "wrist_flex": 17.446
+  },
+  "signs": {
+    "shoulder_lift": -1.0,
+    "elbow_flex": -1.0,
+    "wrist_flex": -1.0
+  },
+  "largest_abs_deg": 17.446,
+  "within_3_deg": false,
+  "rule": "all three within 3 degrees = inside the range experiment 51 randomized; larger = correct the joint map"
+}

@@ -1,0 +1,119 @@
+{
+ "question": "Are the real arm's joint-zero errors inside the 3 degrees we randomized in simulation?",
+ "measure": "A bubble level on a flat face of each link; when the bubble is centred the link is truly level, and the tilt the simulator believes it has is the zero error accumulated up to that link.",
+ "outcome": "No. Shoulder lift about 9.7 degrees, elbow about 8.3 degrees the same way, wrist flex about 17.4 degrees the other way. They nearly cancel at the wrist, so the camera points the right way while the elbow and wrist sit up to 51 mm from where the simulator puts them.",
+ "setup": "The arm held each pose under torque and was jogged until the bubble centred. Readings are from 2026-12-01, on the arm with a reprinted shoulder part; the readings of the day before are set aside because the shoulder servo had overheated and softened the old part. Pan and wrist roll cannot be checked with a level.",
+ "parts": [
+  {
+   "title": "The readings",
+   "why": "Each link's believed tilt when truly level is the sum of the zero errors before it.",
+   "did": "Upper arm three times, forearm at two upper-arm angles, wrist block at two forearm angles.",
+   "predictions": [],
+   "table": {
+    "head": [
+     "Link",
+     "Believed tilt when level, deg",
+     "Mean"
+    ],
+    "rows": [
+     {
+      "cells": [
+       "Upper arm",
+       "9.67, 10.64, 8.70",
+       "9.67"
+      ],
+      "mark": "ours"
+     },
+     {
+      "cells": [
+       "Forearm",
+       "18.19, 17.84",
+       "18.02"
+      ],
+      "mark": "ours"
+     },
+     {
+      "cells": [
+       "Wrist block",
+       "0.88, 0.26",
+       "0.57"
+      ],
+      "mark": "ours"
+     },
+     {
+      "cells": [
+       "Bound randomized in simulation",
+       "3",
+       "3"
+      ],
+      "mark": "baseline"
+     }
+    ]
+   },
+   "conclusion": "All three joints are far outside the bound: +9.67, +8.35 and -17.45 degrees."
+  },
+  {
+   "title": "An independent check on November's live frames",
+   "why": "The level check could be wrong about which face is square to which link; frames recorded before it cannot be.",
+   "did": "For 16 live episodes, the cube's position was estimated from the start-pose frame and from the survey-pose frame under each joint map.",
+   "predictions": [],
+   "table": {
+    "head": [
+     "Joint map",
+     "Median disagreement, mm"
+    ],
+    "rows": [
+     {
+      "cells": [
+       "measured_20260908b_so101 (old)",
+       "18.0"
+      ],
+      "mark": "baseline"
+     },
+     {
+      "cells": [
+       "measured_20261201_so101 (corrected)",
+       "3.6"
+      ],
+      "mark": "ours"
+     }
+    ]
+   },
+   "conclusion": "The corrected map removes the disagreement that the November analysis named as the number to watch (target below 5 mm)."
+  }
+ ],
+ "trust": [
+  {
+   "text": "Forearm and wrist-block readings agree within 0.6 degrees across different poses.",
+   "ok": true
+  },
+  {
+   "text": "Frames recorded in November, with no part in the level check, agree with the corrected map.",
+   "ok": true
+  },
+  {
+   "text": "The upper-arm readings spread over 1.9 degrees, so shoulder and elbow are each good to about 1 degree.",
+   "ok": false
+  },
+  {
+   "text": "Pan and wrist roll are not covered, and pan's offset was moved a quarter turn after the part swap without a camera check.",
+   "ok": false
+  }
+ ],
+ "meaning": "Every bench scene, capture and policy so far was built on a joint map that misplaces the real gripper by 26 to 51 mm. The corrected map is in the repository under a new name; switching to it means regenerating the scenes, re-certifying the teacher, re-recording captures and retraining. Offsets of 3 degrees in training are not the remedy for errors of 8 to 17 degrees.",
+ "lesson": "Measure the geometry directly before explaining misses with anything else, and never hold the arm in a loaded pose without watching servo temperature.",
+ "next": [
+  {
+   "title": "Switch the bench scenes to the corrected map and retrain",
+   "why": "The real-arm candidates were trained on the wrong geometry."
+  },
+  {
+   "title": "Verify pan against the camera",
+   "why": "Its offset was moved a quarter turn by assumption."
+  }
+ ],
+ "run": {
+  "state": "Finished",
+  "line": "Run Nov 30 and Dec 1 \u00b7 readings of Dec 1 count \u00b7 joint map corrected"
+ }
+}

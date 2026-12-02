@@ -1,0 +1,72 @@
+{
+  "experiment": "70",
+  "step": "f1",
+  "link": "lower_arm",
+  "note": "new shoulder part, motor-held, upper arm leaning back, user reports level",
+  "timestamp": "2026-12-01T16:09:00.814537+00:00",
+  "joint_map": "measured_20260908b_so101",
+  "joint_names": [
+    "shoulder_pan",
+    "shoulder_lift",
+    "elbow_flex",
+    "wrist_flex",
+    "wrist_roll",
+    "gripper"
+  ],
+  "physical_normalized": [
+    -99.4521,
+    -33.5409,
+    27.1171,
+    -17.6059,
+    -0.757,
+    8.4074
+  ],
+  "raw_ticks": [
+    1045.0,
+    1691.0,
+    2358.0,
+    1802.0,
+    2032.0,
+    2042.0
+  ],
+  "raw_tick_spread": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "moving": false,
+  "torque_enable": {
+    "shoulder_pan": 1,
+    "shoulder_lift": 1,
+    "elbow_flex": 1,
+    "wrist_flex": 1,
+    "wrist_roll": 1,
+    "gripper": 1
+  },
+  "mujoco_qpos_deg": [
+    -80.156,
+    -30.674,
+    12.48,
+    -0.088,
+    -92.221,
+    -0.752
+  ],
+  "temperature_c": {
+    "shoulder_pan": 31,
+    "shoulder_lift": 40,
+    "elbow_flex": 38,
+    "wrist_flex": 31,
+    "wrist_roll": 31,
+    "gripper": 32
+  },
+  "believed_pitch_deg": {
+    "upper_arm": 30.674,
+    "lower_arm": 18.193,
+    "wrist": 18.281
+  },
+  "believed_tilt_deg": 18.193,
+  "meaning": "the link was truly level (bubble centred); believed_tilt_deg is what the simulator thinks its tilt is"
+}

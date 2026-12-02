@@ -95,3 +95,24 @@ def test_photo_anchored_map_is_default_with_flat_bars_at_rest():
     assert np.allclose(rest[:5], [0.1, -178.6, 173.5, 61.6, -99.5], atol=0.15)  # upper arm flat backward, forearm flat forward, gripper down
     a = physical_normalized_to_act([0, -50, 0, 0, 0, 0]); b = physical_normalized_to_act([0, 50, 0, 0, 0, 0])
     assert anchored.act_to_mujoco(b)[1] - anchored.act_to_mujoco(a)[1] == pytest.approx(hand_held.act_to_mujoco(b)[1] - hand_held.act_to_mujoco(a)[1], rel=1e-6)
+
+
+def test_level_check_map_moves_three_zeros_and_levels_the_recorded_readings():
+    """Experiment 70 (2026-12-01): measured_20261201_so101 is 08b_so101 with lift, elbow and wrist-flex zeros moved."""
+    import subprocess, sys
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    assert subprocess.run([sys.executable, str(root / "tools/derive_joint_map_level_check.py"), "--check"], capture_output=True).returncode == 0
+    old, new = load_joint_map("measured_20260908b_so101"), load_joint_map("measured_20261201_so101")
+    act = physical_normalized_to_act([5.0, 20.0, -30.0, 10.0, 0.0, 10.0])
+    delta = np.degrees(new.act_to_mujoco(act).astype(np.float64) - old.act_to_mujoco(act).astype(np.float64))
+    np.testing.assert_allclose(delta, [0.0, 9.668, 8.3495, -17.446, 0.0, 0.0], atol=2e-3)
+    np.testing.assert_allclose(new.mujoco_to_act(new.act_to_mujoco(act)), act, atol=1e-5)
+    # Each recorded reading (servo units when the link was level) has a link tilt of about zero under the new map:
+    # tilt = -(sum of the pitch joints before the link), taken to the nearest quarter turn.
+    readings = {"upper_arm": ([-99.34, 78.83, -72.43, -87.59, -0.76, 8.41], 1), "lower_arm": ([-99.34, -33.54, 27.12, -17.61, -0.76, 8.41], 2),
+                "wrist": ([-99.34, 8.27, -12.43, -3.01, -0.76, 8.41], 3)}      # u1, f1, w1 of 2026-12-01
+    for link, (physical, joints) in readings.items():
+        q = np.degrees(new.act_to_mujoco(physical_normalized_to_act(physical)).astype(np.float64))
+        tilt = (-q[1:1 + joints].sum() + 45.0) % 90.0 - 45.0
+        assert abs(tilt) < 1.5, (link, tilt)

@@ -1,0 +1,531 @@
+{
+ "what": "cube position estimated from the start-pose frame vs the survey-pose frame of the same live episode (November high-lift runs), under each joint map; survey minus reset, mm",
+ "summary": {
+  "measured_20260908b_so101": {
+   "n": 16,
+   "median_diff_xy_mm": [
+    -3.0,
+    -17.2
+   ],
+   "median_abs_mm": 18.0
+  },
+  "measured_20261201_so101": {
+   "n": 16,
+   "median_diff_xy_mm": [
+    -2.7,
+    1.5
+   ],
+   "median_abs_mm": 3.6
+  }
+ },
+ "episodes": [
+  {
+   "episode": "episode_36_20261114_lift_act"
+  },
+  {
+   "episode": "episode_39_20261114_lift_act"
+  },
+  {
+   "episode": "episode_40_20261114_lift_act",
+   "measured_20260908b_so101": {
+    "reset": [
+     70.4,
+     275.9
+    ],
+    "survey": [
+     66.0,
+     257.3
+    ],
+    "diff": [
+     -4.4,
+     -18.6
+    ]
+   },
+   "measured_20261201_so101": {
+    "reset": [
+     60.6,
+     272.2
+    ],
+    "survey": [
+     57.7,
+     273.1
+    ],
+    "diff": [
+     -2.9,
+     0.9
+    ]
+   }
+  },
+  {
+   "episode": "episode_42_20261114_lift_act",
+   "measured_20260908b_so101": {
+    "reset": [
+     70.8,
+     288.4
+    ],
+    "survey": [
+     66.6,
+     270.8
+    ],
+    "diff": [
+     -4.2,
+     -17.6
+    ]
+   },
+   "measured_20261201_so101": {
+    "reset": [
+     61.1,
+     282.6
+    ],
+    "survey": [
+     57.9,
+     284.3
+    ],
+    "diff": [
+     -3.2,
+     1.7
+    ]
+   }
+  },
+  {
+   "episode": "episode_43_20261114_lift_act",
+   "measured_20260908b_so101": {
+    "reset": [
+     75.5,
+     272.6
+    ],
+    "survey": [
+     71.2,
+     249.9
+    ],
+    "diff": [
+     -4.3,
+     -22.7
+    ]
+   },
+   "measured_20261201_so101": {
+    "reset": [
+     65.2,
+     269.2
+    ],
+    "survey": [
+     62.4,
+     266.7
+    ],
+    "diff": [
+     -2.8,
+     -2.5
+    ]
+   }
+  },
+  {
+   "episode": "episode_44_20261114_lift_act",
+   "measured_20260908b_so101": {
+    "reset": [
+     90.5,
+     274.9
+    ],
+    "survey": [
+     85.0,
+     255.6
+    ],
+    "diff": [
+     -5.5,
+     -19.3
+    ]
+   },
+   "measured_20261201_so101": {
+    "reset": [
+     78.0,
+     271.4
+    ],
+    "survey": [
+     74.4,
+     272.0
+    ],
+    "diff": [
+     -3.6,
+     0.6
+    ]
+   }
+  },
+  {
+   "episode": "episode_45_20261114_lift_act",
+   "measured_20260908b_so101": {
+    "reset": [
+     87.1,
+     247.2
+    ],
+    "survey": [
+     81.2,
+     230.3
+    ],
+    "diff": [
+     -5.9,
+     -16.9
+    ]
+   },
+   "measured_20261201_so101": {
+    "reset": [
+     75.2,
+     247.8
+    ],
+    "survey": [
+     70.8,
+     249.4
+    ],
+    "diff": [
+     -4.4,
+     1.6
+    ]
+   }
+  },
+  {
+   "episode": "episode_46_20261114_lift_act"
+  },
+  {
+   "episode": "episode_47_20261114_lift_act"
+  },
+  {
+   "episode": "episode_48_20261114_lift_act",
+   "measured_20260908b_so101": {
+    "reset": [
+     73.7,
+     265.0
+    ],
+    "survey": [
+     69.4,
+     248.4
+    ],
+    "diff": [
+     -4.3,
+     -16.6
+    ]
+   },
+   "measured_20261201_so101": {
+    "reset": [
+     64.0,
+     262.9
+    ],
+    "survey": [
+     61.3,
+     265.3
+    ],
+    "diff": [
+     -2.7,
+     2.4
+    ]
+   }
+  },
+  {
+   "episode": "episode_49_20261114_lift_act",
+   "measured_20260908b_so101": {
+    "reset": [
+     -4.2,
+     277.5
+    ],
+    "survey": [
+     -4.7,
+     259.9
+    ],
+    "diff": [
+     -0.5,
+     -17.6
+    ]
+   },
+   "measured_20261201_so101": {
+    "reset": [
+     -2.6,
+     273.4
+    ],
+    "survey": [
+     -3.4,
+     274.9
+    ],
+    "diff": [
+     -0.8,
+     1.5
+    ]
+   }
+  },
+  {
+   "episode": "episode_50_20261114_lift_act",
+   "measured_20260908b_so101": {
+    "reset": [
+     12.5,
+     273.2
+    ],
+    "survey": [
+     11.0,
+     253.6
+    ],
+    "diff": [
+     -1.5,
+     -19.6
+    ]
+   },
+   "measured_20261201_so101": {
+    "reset": [
+     11.9,
+     269.6
+    ],
+    "survey": [
+     10.5,
+     268.5
+    ],
+    "diff": [
+     -1.4,
+     -1.1
+    ]
+   }
+  },
+  {
+   "episode": "episode_51_20261114_lift_act",
+   "measured_20260908b_so101": {
+    "reset": [
+     34.1,
+     289.0
+    ],
+    "survey": [
+     31.3,
+     270.2
+    ],
+    "diff": [
+     -2.8,
+     -18.8
+    ]
+   },
+   "measured_20261201_so101": {
+    "reset": [
+     30.1,
+     283.1
+    ],
+    "survey": [
+     27.9,
+     283.0
+    ],
+    "diff": [
+     -2.2,
+     -0.1
+    ]
+   }
+  },
+  {
+   "episode": "episode_52_20261114_lift_act",
+   "measured_20260908b_so101": {
+    "reset": [
+     9.1,
+     269.8
+    ],
+    "survey": [
+     6.0,
+     252.9
+    ],
+    "diff": [
+     -3.1,
+     -16.9
+    ]
+   },
+   "measured_20261201_so101": {
+    "reset": [
+     9.0,
+     266.8
+    ],
+    "survey": [
+     6.4,
+     269.0
+    ],
+    "diff": [
+     -2.6,
+     2.2
+    ]
+   }
+  },
+  {
+   "episode": "episode_53_20261114_lift_act",
+   "measured_20260908b_so101": {
+    "reset": [
+     50.9,
+     239.4
+    ],
+    "survey": [
+     57.9,
+     238.3
+    ],
+    "diff": [
+     7.0,
+     -1.1
+    ]
+   },
+   "measured_20261201_so101": {
+    "reset": [
+     44.8,
+     241.2
+    ],
+    "survey": [
+     51.5,
+     255.5
+    ],
+    "diff": [
+     6.7,
+     14.3
+    ]
+   }
+  },
+  {
+   "episode": "episode_54_20261114_lift_act",
+   "measured_20260908b_so101": {
+    "reset": [
+     18.6,
+     231.5
+    ],
+    "survey": [
+     34.7,
+     221.3
+    ],
+    "diff": [
+     16.1,
+     -10.2
+    ]
+   },
+   "measured_20261201_so101": {
+    "reset": [
+     16.9,
+     234.6
+    ],
+    "survey": [
+     30.5,
+     241.2
+    ],
+    "diff": [
+     13.6,
+     6.6
+    ]
+   }
+  },
+  {
+   "episode": "episode_55_20261114_lift_act",
+   "measured_20260908b_so101": {
+    "reset": [
+     31.4,
+     228.0
+    ],
+    "survey": [
+     26.9,
+     213.2
+    ],
+    "diff": [
+     -4.5,
+     -14.8
+    ]
+   },
+   "measured_20261201_so101": {
+    "reset": [
+     28.2,
+     232.0
+    ],
+    "survey": [
+     24.3,
+     233.5
+    ],
+    "diff": [
+     -3.9,
+     1.5
+    ]
+   }
+  },
+  {
+   "episode": "episode_56_20261114_lift_act",
+   "measured_20260908b_so101": {
+    "reset": [
+     36.9,
+     234.0
+    ],
+    "survey": [
+     34.9,
+     218.3
+    ],
+    "diff": [
+     -2.0,
+     -15.7
+    ]
+   },
+   "measured_20261201_so101": {
+    "reset": [
+     32.8,
+     237.0
+    ],
+    "survey": [
+     31.0,
+     237.9
+    ],
+    "diff": [
+     -1.8,
+     0.9
+    ]
+   }
+  },
+  {
+   "episode": "episode_57_20261118_lift_act",
+   "measured_20260908b_so101": {
+    "reset": [
+     55.4,
+     244.4
+    ],
+    "survey": [
+     53.7,
+     232.6
+    ],
+    "diff": [
+     -1.7,
+     -11.8
+    ]
+   },
+   "measured_20261201_so101": {
+    "reset": [
+     48.3,
+     244.9
+    ],
+    "survey": [
+     47.6,
+     251.5
+    ],
+    "diff": [
+     -0.7,
+     6.6
+    ]
+   }
+  },
+  {
+   "episode": "episode_58_20261118_lift_act",
+   "measured_20260908b_so101": {
+    "reset": [
+     -52.4,
+     255.2
+    ],
+    "survey": [
+     -52.8,
+     233.3
+    ],
+    "diff": [
+     -0.4,
+     -21.9
+    ]
+   },
+   "measured_20261201_so101": {
+    "reset": [
+     -43.1,
+     253.7
+    ],
+    "survey": [
+     -46.0,
+     255.1
+    ],
+    "diff": [
+     -2.9,
+     1.4
+    ]
+   }
+  }
+ ]
+}

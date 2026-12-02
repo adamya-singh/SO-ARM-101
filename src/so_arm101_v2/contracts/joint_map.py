@@ -34,7 +34,8 @@ from so_arm101_v2.data.resources import load_json_resource, read_resource_bytes
 from . import coordinates as C
 from .physical import act_to_physical_normalized, physical_normalized_to_act
 
-KNOWN_JOINT_MAPS = ("legacy_affine_v1", "measured_20260907", "measured_20260908", "measured_20260908b", "measured_20260908b_so101")
+KNOWN_JOINT_MAPS = ("legacy_affine_v1", "measured_20260907", "measured_20260908", "measured_20260908b", "measured_20260908b_so101",
+                    "measured_20261201_so101")   # 08b_so101 with three zeros moved by the bubble-level check (experiment 70)
 _TWO_PI = 2.0 * np.pi
 
 
