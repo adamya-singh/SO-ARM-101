@@ -234,7 +234,7 @@
     "source": "servo_fit_20261201_newmap.json sha256 3748ebbb2da4dd364acc092cd2a12407ff4aef0296f058fcc3209c03dc527479",
     "compensation": {
       "version": 1,
-      "direction_slew": 0.2,
+      "direction_slew": 0.1,
       "integral_gain": 0.03,
       "integral_cap_rad": 0.05,
       "integral_rest_rad_per_step": 0.002,
