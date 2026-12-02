@@ -31,6 +31,7 @@ GATE61=$E/act_baseline_redo_20261128/gate.json
 SUITE=$TREAL/suite/probe_suite.path
 CAP=$TREAL/capture
 LOG=$ROOT/artifacts/so_arm101_v2/bench_pick_replace_v1/QUEUE_LOG.txt
+[ -n "${QUEUE_ROOT_OVERRIDE:-}" ] && LOG=$QUEUE_ROOT_OVERRIDE/QUEUE_LOG.txt      # a rehearsal writes nothing outside its folder
 SELF=$ROOT/simulation_code/queue_corrected_map_retrain_20261201.sh
 NOTE=notes/corrected-map-retrain-20261201.md
 PREDICTIONS=notes/corrected-map-retrain-20261201-predictions.json
@@ -155,7 +156,7 @@ stages = [dict(name="Test placements (100, teacher-screened)", jobs=1, hours=$HO
           dict(name="Record 7,200 placements on the corrected scene", jobs=1, hours=$HOURS_CAPTURE),
           dict(name="Train three seeds", jobs=n, hours=round(n * $HOURS_TRAIN, 1)),
           dict(name="Score each on three test conditions", jobs=n, hours=round(n * $HOURS_CELLS, 1)),
-          dict(name="Report", jobs=1, hours=0.0), dict(name="Automatic analysis", jobs=1, hours=0.0)]
+          dict(name="Report", jobs=1, hours=0.0)]       # the analysis job comes after these and is not counted
 print("@@plan " + json.dumps(dict(jobs=sum(s["jobs"] for s in stages), gpu_hours=round(sum(s["hours"] for s in stages), 1), stages=stages,
       results="${TREAL#$ROOT/}", wandb_group="$TRANCHE", run_names=["act_s" + s for s in "${SEEDS[*]}".split()])))
 EOF

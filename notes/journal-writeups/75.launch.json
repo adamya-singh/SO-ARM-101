@@ -1,0 +1,90 @@
+{
+ "experiment": "75",
+ "project": "SO-ARM-101",
+ "machine": "win11",
+ "script": "simulation_code/queue_corrected_map_retrain_20261201.sh",
+ "args": [],
+ "results": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/corrected_map_retrain_20261201",
+ "wandb": {
+  "entity": "7adamyasingh-rutgers-university",
+  "project": "so-arm101-v2-scaling",
+  "group": "corrected-map-retrain-20261201"
+ },
+ "charts": [
+  {
+   "key": "heldout",
+   "title": "Held-out loss",
+   "caption": "Error on placements the policy never trained on, at the moment it starts to reach. Lower is better; it should fall and flatten near 3e-4. A late rise means the run is diverging.",
+   "metrics": [
+    "02_generalisation/heldout_start_90"
+   ],
+   "x": "03_training/step",
+   "runs": "",
+   "lineBy": "run",
+   "log": true,
+   "good": "down",
+   "marks": [
+    {
+     "y": 0.0003,
+     "label": "earlier ACT runs"
+    }
+   ]
+  },
+  {
+   "key": "loss",
+   "title": "Training loss",
+   "caption": "Error on the data it trains on. Should fall steadily. If it keeps falling while held-out loss rises, the policy is memorising.",
+   "metrics": [
+    "03_training/loss"
+   ],
+   "x": "03_training/step",
+   "runs": "",
+   "lineBy": "run",
+   "log": true,
+   "good": "down",
+   "marks": []
+  },
+  {
+   "key": "outcome",
+   "title": "Rollouts during training",
+   "caption": "Pick-ups completed in the simulator on a few unseen placements, checked every 2,500 steps. Noisy with so few tries; watch for it leaving zero.",
+   "metrics": [
+    "01_outcome/*"
+   ],
+   "x": "03_training/step",
+   "runs": "",
+   "lineBy": "run",
+   "log": false,
+   "good": "up",
+   "marks": []
+  },
+  {
+   "key": "grad",
+   "title": "Gradient size",
+   "caption": "How hard each step pushes the weights. Spikes or a climb usually come just before a run falls apart.",
+   "metrics": [
+    "03_training/grad_norm"
+   ],
+   "x": "03_training/step",
+   "runs": "",
+   "lineBy": "run",
+   "log": true,
+   "good": "",
+   "marks": []
+  },
+  {
+   "key": "speed",
+   "title": "Training speed",
+   "caption": "Steps per second. A drop means something else is using the GPU or the run is retrying.",
+   "metrics": [
+    "04_throughput/steps_per_s"
+   ],
+   "x": "03_training/step",
+   "runs": "",
+   "lineBy": "run",
+   "log": false,
+   "good": "up",
+   "marks": []
+  }
+ ]
+}
