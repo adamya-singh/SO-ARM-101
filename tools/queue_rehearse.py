@@ -13,7 +13,8 @@ Reads notes/journal-writeups/<NN>.launch.json and, with a FAKE task spooler (too
   3. the same with `--front`: afterwards the script's jobs, the analysis included, are first in the queue in the order
      they were queued, ahead of the other jobs (the scripts do it with `tsp -u` on each id, last to first);
   and neither run touched the real results folder or QUEUE_LOG.txt. With --gpu-rehearsal-passed, the marker file of the
-  GPU rehearsal (done through the real queue by a person) must exist too.
+  GPU rehearsal (done through the real queue by a person) must exist too; that check is the FIRST in the record and
+  says when the marker was written, so it is the first line under the journal's fold of checks.
 
 Writes <results>/launch_rehearsal.json {"ok", "at", "sha256": {"script", "launch"}, "checks": [{"text", "ok"}], "plan"},
 which tools/journal_launch.sh and tools/journal_writeup.py launch require. Exit 0 when every check passed.
@@ -27,6 +28,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from datetime import datetime
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -186,6 +188,17 @@ def main(argv: list[str]) -> int:
     r = Rehearsal()
     plan = None
     try:
+        # 0. the GPU rehearsal (a person ran it through the real queue): first, and saying when, because the journal shows
+        # only the count of these checks until they are unfolded
+        if args.gpu_rehearsal_passed:
+            marker = Path(args.gpu_rehearsal_passed)
+            marker = marker if marker.is_absolute() else ROOT / marker
+            if marker.is_file():
+                written = datetime.fromtimestamp(marker.stat().st_mtime).strftime("%Y-%m-%d %H:%M")
+                r.check(True, f"the GPU rehearsal PASSED: every stage ran on toy sizes in the real queue and wrote its marker "
+                              f"{args.gpu_rehearsal_passed} at {written}")
+            else:
+                r.check(False, f"the GPU rehearsal has NOT passed: its marker {args.gpu_rehearsal_passed} does not exist")
         # 1. the plan
         env = dict(base, FAKE_TSP_DIR=str(scratch / "tsp_dry"))
         rc, out, err = run_script(command + ["--dry-run", "--json"], env, ROOT)
@@ -214,10 +227,6 @@ def main(argv: list[str]) -> int:
         r.check(log_before == (jl.sha256(queue_log) if queue_log.exists() else None), f"the real {jl.QUEUE_LOG} was not touched")
         r.check(snapshot(results) == results_before, f"the real results folder {launch['results']} was not touched (QUEUE_ROOT_OVERRIDE"
                                                      f"{' and ' + root_env if root_env else ''} honoured)")
-        if args.gpu_rehearsal_passed:
-            marker = Path(args.gpu_rehearsal_passed)
-            marker = marker if marker.is_absolute() else ROOT / marker
-            r.check(marker.is_file(), f"the GPU rehearsal passed (its marker {args.gpu_rehearsal_passed} exists)")
         r.check(hashes == dict(script=jl.sha256(script), launch=jl.sha256(launch_path)), "the script and the launch file did not change during the rehearsal")
     finally:
         if args.keep:
