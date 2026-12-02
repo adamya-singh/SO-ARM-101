@@ -60,3 +60,27 @@ def test_phase_and_reference_logging_use_numbered_keys(tmp_path):
     assert all(tracking.KEY.match(k) for record in tracker.records for k in record)
     tracking.persist_run_id(tmp_path / "wandb.json", tracker)
     assert json.loads((tmp_path / "wandb.json").read_text())["project"] == tracking.PROJECT
+
+
+def test_every_logged_scalar_is_also_appended_to_metrics_jsonl(tmp_path):
+    tracker = recording(directory=tmp_path)
+    tracker.log({"03_training/step": 20, "03_training/loss": 0.5, "04_throughput/samples_per_s": 900, "05_phases/train": True})
+    tracker.log({"02_generalisation/heldout_start_90": float("nan"), "02_generalisation/median": 1e-3, "01_outcome/note": "text"})
+    tracker.log({"03_training/step": 40, "03_training/loss": 0.25})
+    lines = [json.loads(line) for line in (tmp_path / tracking.METRICS_FILE).read_text().splitlines()]
+    assert lines[0] == {"step": 20, "03_training/step": 20, "03_training/loss": 0.5, "04_throughput/samples_per_s": 900, "05_phases/train": 1}
+    assert lines[1] == {"step": 20, "02_generalisation/median": 1e-3}      # NaN and text are left out; the last step carries over
+    assert lines[2]["step"] == 40 and len(lines) == 3
+
+
+def test_metrics_jsonl_never_stops_the_run(tmp_path, capsys):
+    tracker = recording(directory=tmp_path / "missing" / "folder")      # cannot be written: the log still goes through
+    tracker.log({"03_training/step": 1, "03_training/loss": 0.1})
+    assert tracker.records[-1]["03_training/loss"] == 0.1 and "metrics.jsonl append failed" in capsys.readouterr().out
+    assert tracking.append_metrics(None, {"03_training/loss": 1.0}) is None
+    assert tracking.append_metrics(tmp_path, {"01_outcome/name": "x"}) is None and not (tmp_path / tracking.METRICS_FILE).exists()
+    assert tracking.append_metrics(tmp_path, {"03_training/loss": 2.0}, step=7) == 7
+    assert json.loads((tmp_path / tracking.METRICS_FILE).read_text()) == {"step": 7, "03_training/loss": 2.0}
+    assert not list(tmp_path.glob("*.tmp"))
+    tracker = recording()                                                  # no directory: nothing is written anywhere
+    tracker.log({"03_training/step": 1, "03_training/loss": 0.1})

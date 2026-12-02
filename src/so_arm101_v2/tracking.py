@@ -11,6 +11,7 @@ and a W&B failure never stops a run.
 from __future__ import annotations
 
 import json
+import math
 import re
 import time
 from pathlib import Path
@@ -48,6 +49,56 @@ def check_key(key: str) -> None:
         raise ValueError(f"W&B key {key!r} is not under a numbered section {SECTIONS} (notes/wandb-standard.md)")
 
 
+METRICS_FILE = "metrics.jsonl"
+STEP_KEYS = (STEP, EPISODES)
+
+
+def _scalar(value: Any) -> Any:
+    """A JSON-safe number for metrics.jsonl, or None when the value is not a finite scalar."""
+    if isinstance(value, bool):
+        return int(value)
+    if isinstance(value, (int, float)):
+        return value if math.isfinite(value) else None
+    try:   # numpy and torch scalars
+        item = value.item()
+    except Exception:
+        return None
+    return _scalar(item) if isinstance(item, (int, float, bool)) else None
+
+
+def append_metrics(directory: str | Path | None, payload: Mapping[str, Any], step: Any = None) -> int | None:
+    """Append one line ``{"step": N, "<key>": value, ...}`` to ``<directory>/metrics.jsonl``; never raises.
+
+    This is the run folder's own copy of every scalar logged to W&B, read by the journal's live charts
+    (tools/journal_metrics.py) whether W&B is online, offline or disabled. ``step`` defaults to the payload's
+    ``03_training/step`` (or ``03_training/episodes``); a line without any step is written with ``step: null``.
+    Returns the step written (None when nothing was written or there was no step).
+    """
+    if directory is None:
+        return None
+    try:
+        row = {}
+        for key, value in payload.items():
+            number = _scalar(value)
+            if number is not None:
+                row[str(key)] = number
+        if not row:
+            return None
+        if step is None:
+            step = next((row[k] for k in STEP_KEYS if k in row), None)
+        step = _scalar(step)
+        line = json.dumps({"step": step, **row}, separators=(",", ":"))
+        with open(Path(directory) / METRICS_FILE, "a") as handle:
+            handle.write(line + "\n")
+        return step
+    except Exception as exc:   # the local copy must never stop the run either
+        try:
+            print(f"metrics.jsonl append failed: {exc}", flush=True)
+        except Exception:
+            pass
+        return None
+
+
 def run_name(family: str, *parts: Any, scene_hash: str | None = None, seed: int | None = None, rehearsal: bool = False) -> str:
     """``<family>-<key hparams>-<scene8>[-seed N]``; rehearsals are ``<family>-rehearsal``."""
     if rehearsal:
@@ -63,8 +114,10 @@ def run_name(family: str, *parts: Any, scene_hash: str | None = None, seed: int 
 class Tracker:
     """A W&B run that follows the standard. ``wandb`` may be None (tests): every call is then recorded only."""
 
-    def __init__(self, run: Any, *, strict: bool, wandb_module: Any = None) -> None:
+    def __init__(self, run: Any, *, strict: bool, wandb_module: Any = None, directory: str | Path | None = None) -> None:
         self.run, self.strict, self.wandb = run, bool(strict), wandb_module
+        self.directory = None if directory is None else Path(directory)   # metrics.jsonl goes here (append_metrics)
+        self.last_step: Any = None
         self.logged: set[str] = set()
         self.summaries: dict[str, str] = {}
         self.records: list[dict[str, Any]] = []   # what was logged, for tests and offline checks
@@ -111,6 +164,11 @@ class Tracker:
         clean = {k: v for k, v in payload.items() if self._accept(k)}
         self.logged.update(clean)
         self.records.append({k: v for k, v in clean.items() if isinstance(v, (int, float, str, bool)) or v is None})
+        if self.directory is not None and clean:
+            step = next((clean[k] for k in STEP_KEYS if k in clean), self.last_step)
+            written = append_metrics(self.directory, clean, step)
+            if written is not None:
+                self.last_step = written
         if self.run is None or not clean:
             return
         try:
@@ -184,7 +242,8 @@ def init_run(*, family: str, name: str, config: Mapping[str, Any], tags: Iterabl
     """Start (or resume, ``run_id``) a run in ``PROJECT``, group ``family``; numbered sections plotted on ``default_axis``.
 
     Rehearsals run offline and are marked ``strict`` (an unnumbered key raises). ``enabled=False`` gives a
-    recording-only tracker (unit tests, tools run without network).
+    recording-only tracker (unit tests, tools run without network). With a ``directory`` (the run folder), every
+    scalar logged is also appended to ``<directory>/metrics.jsonl``, online, offline or disabled.
     """
     if job_type not in JOB_TYPES:
         raise ValueError(f"job_type must be one of {JOB_TYPES}")
@@ -198,7 +257,7 @@ def init_run(*, family: str, name: str, config: Mapping[str, Any], tags: Iterabl
         run = wandb.init(project=PROJECT, group=family, job_type=job_type, name=name, id=run_id, resume="allow",
                          mode=("offline" if rehearsal else "online"), config=dict(config), tags=sorted(set(tags) | {family}),
                          dir=None if directory is None else str(directory), settings=wandb.Settings(init_timeout=120))
-    tracker = Tracker(run, strict=rehearsal or not enabled, wandb_module=wandb)
+    tracker = Tracker(run, strict=rehearsal or not enabled, wandb_module=wandb, directory=directory)
     for axis in axes:
         check_key(axis)
         tracker.define(axis, step_metric=None)
@@ -223,5 +282,5 @@ def stored_run_id(path: str | Path) -> str | None:
     return json.loads(path.read_text()).get("id")
 
 
-__all__ = ["EPISODES", "JOB_TYPES", "PROJECT", "REFERENCES", "REFERENCE_LINES", "SECTIONS", "STEP", "Tracker",
-           "check_key", "init_run", "persist_run_id", "run_name", "stored_run_id"]
+__all__ = ["EPISODES", "JOB_TYPES", "METRICS_FILE", "PROJECT", "REFERENCES", "REFERENCE_LINES", "SECTIONS", "STEP", "Tracker",
+           "append_metrics", "check_key", "init_run", "persist_run_id", "run_name", "stored_run_id"]

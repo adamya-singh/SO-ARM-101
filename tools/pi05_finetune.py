@@ -214,7 +214,10 @@ def main(argv=None) -> int:
     for key in ("02_generalisation/heldout_start_90", "02_generalisation/median"):   # the per-pose median is logged as "median"
         tracker.define_metric(key, step_metric="03_training/step", summary="min")
 
+    from so_arm101_v2.tracking import append_metrics   # the run folder's metrics.jsonl, read by the journal's live charts
+
     def log(payload):
+        append_metrics(root, payload, payload.get("03_training/step", state.get("step")))   # never raises
         try:
             tracker.log(payload)
         except Exception as exc:   # tracking must never stop the run
