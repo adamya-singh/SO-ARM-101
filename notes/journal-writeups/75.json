@@ -1,0 +1,350 @@
+{
+ "question": "Does the ACT still learn the cube task when it is retrained on the corrected joint map?",
+ "run": {
+  "state": "Ready to queue",
+  "line": "Not sent yet · GPU rehearsal passed Dec 1 · 36 of 36 queue checks passed Dec 2 · 10 jobs, about 14 GPU hours",
+  "command": "bash simulation_code/queue_corrected_map_retrain_20261201.sh --dry-run",
+  "stages": [
+   {
+    "name": "Rehearsal on the GPU, toy sizes",
+    "note": "passed Dec 1: queue jobs 305 to 307 all exited 0 on scene f131eeb06a7b1667; 48 placements recorded, a 20-step ACT trained and scored in all three conditions, report written",
+    "state": "done"
+   },
+   {
+    "name": "Rehearsal against a fake queue",
+    "note": "passed Dec 2: 36 of 36 checks; plan is 10 jobs, about 14 GPU hours",
+    "state": "done"
+   },
+   {
+    "name": "Test placements (100, screened with the teacher)",
+    "note": "",
+    "state": "waiting"
+   },
+   {
+    "name": "Rehearsal on toy sizes (runs again when sent)",
+    "note": "",
+    "state": "waiting"
+   },
+   {
+    "name": "Record 7,200 placements on the corrected scene",
+    "note": "",
+    "state": "waiting"
+   },
+   {
+    "name": "Train three seeds",
+    "note": "",
+    "state": "waiting"
+   },
+   {
+    "name": "Score each on three test conditions",
+    "note": "",
+    "state": "waiting"
+   },
+   {
+    "name": "Report",
+    "note": "",
+    "state": "waiting"
+   },
+   {
+    "name": "Automatic analysis",
+    "note": "",
+    "state": "waiting"
+   }
+  ],
+  "files": [
+   {
+    "path": "notes/corrected-map-retrain-20261201.md",
+    "note": "the design, the rules, the cost, what is not redone, the rehearsal"
+   },
+   {
+    "path": "notes/corrected-map-retrain-20261201-predictions.json",
+    "note": "registered predictions and rules"
+   },
+   {
+    "path": "simulation_code/queue_corrected_map_retrain_20261201.sh",
+    "note": "the queue script the journal sends"
+   },
+   {
+    "path": "notes/journal-writeups/75.launch.json",
+    "note": "the launch file: script, results folder, live charts"
+   },
+   {
+    "path": "notes/level-check-20261201.md",
+    "note": "experiment 70: how the joint map was found wrong and corrected"
+   },
+   {
+    "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/corrected_map_retrain_20261201",
+    "note": "results folder (report.json when it has run)"
+   }
+  ]
+ },
+ "post": {
+  "title": "75. Does the ACT still learn the cube task when it is retrained on the corrected joint map?",
+  "tldr": "Not run yet. It is rehearsed and ready to send to the GPU queue: the rehearsal passed on Dec 1 on the corrected scene. It will tell us whether the corrected simulator still gives a policy as good as before, which is the policy the real arm gets next.",
+  "sections": [
+   {
+    "name": "Problem",
+    "gist": "The table that ties servo readings to the simulator's joint angles was wrong by 8 to 17 degrees on three joints. Every policy so far was trained on that wrong geometry.",
+    "story": [
+     {
+      "kind": "text",
+      "text": "The joint map is the table that turns a servo reading into a joint angle in the simulator. Experiment 70 held a bubble level on each link and found three joints off. The errors nearly cancel at the wrist, so the camera pointed the right way, but the real gripper sat centimetres from where the simulator put it. That includes the ACT that ran live in November, whose misses were high and short."
+     },
+     {
+      "kind": "text",
+      "text": "*How we know:* the level readings of experiment 70, and a ruler at the survey pose that agreed with the corrected map. With the corrected map, the cube's position read from November's live frames agrees much better between two viewing poses."
+     }
+    ],
+    "detail": [
+     {
+      "kind": "table",
+      "head": [
+       "Joint",
+       "Error in the old map"
+      ],
+      "rows": [
+       [
+        "shoulder lift",
+        "+9.67 degrees"
+       ],
+       [
+        "elbow",
+        "+8.35 degrees"
+       ],
+       [
+        "wrist flex",
+        "-17.45 degrees"
+       ],
+       [
+        "gripper position",
+        "26 to 51 mm from the simulator's"
+       ],
+       [
+        "cube disagreement, November frames",
+        "18.0 mm before, 3.6 mm with the corrected map"
+       ],
+       [
+        "November live runs",
+        "7 carries in 17"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "Experiment",
+    "gist": "Same task, same recipe, new scene: record fresh demonstrations on the corrected scene, train the ACT on three seeds, score each on 100 unseen placements in three conditions.",
+    "story": [
+     {
+      "kind": "text",
+      "text": "I rebuild the scene with the corrected joint map and the servo model re-fitted through it. The scripted teacher records new demonstrations there. I train the ACT (the small transformer policy that predicts a chunk of joint commands from the camera image) on three seeds, at the settings experiment 61's gate has chosen when each training starts. Each policy then runs 100 cube placements it never saw, in three conditions: the measured servos, real-like servos, and randomized physics."
+     },
+     {
+      "kind": "text",
+      "text": "*What we hope to learn:* that nothing broke. The simulator's task is the same, only its tie to the real arm changed, so the score should not move. If it holds, the best seed is the candidate for the next live trial."
+     }
+    ],
+    "detail": [
+     {
+      "kind": "table",
+      "head": [
+       "",
+       ""
+      ],
+      "rows": [
+       [
+        "Scene",
+        "bench_pick_replace_v1_so101_servo_lift100_rel30_m1201 (hash f131eeb06a7b1667): slow release, 100 mm lift"
+       ],
+       [
+        "Joint map",
+        "measured_20261201_so101"
+       ],
+       [
+        "Servo model",
+        "re-fitted 2026-12-01: fit on probe run 1, checked on run 3"
+       ],
+       [
+        "Data",
+        "7,200 placements, a frame every 30 actions, randomized physics v2"
+       ],
+       [
+        "Training",
+        "ACT, seeds 202, 101, 303; experiment 61's chosen settings"
+       ],
+       [
+        "If 61's gate is not written",
+        "lr 1e-4, backbone 1e-5, KL weight 10, 40,000 steps"
+       ],
+       [
+        "Scoring",
+        "100 unseen placements (seed 41) x 3 conditions, replanning every 30 actions"
+       ],
+       [
+        "Cost",
+        "10 jobs, about 14 GPU hours"
+       ]
+      ]
+     },
+     {
+      "kind": "text",
+      "text": "The survey pose keeps its designed view: the real arm is driven to different readings than before, and the camera ends where the design intended."
+     }
+    ]
+   },
+   {
+    "name": "Predictions",
+    "gist": "4 predictions were written down before any run. None is read yet.",
+    "story": [
+     {
+      "kind": "predictions",
+      "items": [
+       {
+        "text": "The pooled success rate over three seeds and three conditions is within two standard errors of experiment 61's base arm on the old scene.",
+        "result": "open"
+       },
+       {
+        "text": "The scripted teacher completes at least 95 of the 100 test placements on the corrected scene.",
+        "result": "open"
+       },
+       {
+        "text": "The three seeds differ by at least 25 successes of 300 between the best and the worst.",
+        "result": "open"
+       },
+       {
+        "text": "No seed diverges: no final held-out start-90 loss is more than ten times its minimum.",
+        "result": "open"
+       }
+      ]
+     }
+    ],
+    "detail": [
+     {
+      "kind": "text",
+      "text": "Registered 2026-12-01 in `notes/corrected-map-retrain-20261201-predictions.json`."
+     }
+    ]
+   },
+   {
+    "name": "Acceptance rule",
+    "gist": "The best seed goes to a live trial if the pooled score is no worse than experiment 61's base arm on the old scene, give or take two standard errors.",
+    "story": [
+     {
+      "kind": "text",
+      "text": "**Candidate.** The seed with the most successes pooled over the three conditions; ties go to pickups."
+     },
+     {
+      "kind": "text",
+      "text": "**Accepted.** Accepted for a live trial if the pooled success rate is within two standard errors of experiment 61's base arm on the old scene, or above it. The retrain is not meant to score higher in simulation. A clearly lower score would mean the new scene broke something."
+     }
+    ],
+    "detail": []
+   },
+   {
+    "name": "Can I trust it?",
+    "gist": "The servo model and pan are settled on the corrected scene and the rehearsal passed. The wrist camera's pose in the simulator was not re-fitted, and it is simulation only.",
+    "story": [
+     {
+      "kind": "checks",
+      "items": [
+       {
+        "text": "The scripted teacher passes its certification on the corrected scene: 30 of 30.",
+        "ok": true
+       },
+       {
+        "text": "The servo model was re-fitted through the corrected scene on 2026-12-01: fitted on probe run 1, checked on probe run 3, every joint within 0.7 units.",
+        "ok": true
+       },
+       {
+        "text": "Pan was checked against the camera on 2026-12-01 with the cube on its mark and is fine to about a degree.",
+        "ok": true
+       },
+       {
+        "text": "Three seeds, 100 unseen placements, three test conditions, and the rules and predictions were written before any run.",
+        "ok": true
+       },
+       {
+        "text": "Nothing was cut to fit the GPU: this is the full design.",
+        "ok": true
+       },
+       {
+        "text": "The whole pipeline was rehearsed on toy sizes on this exact scene, on the GPU and against a fake queue. Both passed.",
+        "ok": true
+       },
+       {
+        "text": "The wrist camera's pose in the simulator was NOT re-fitted. It was fitted in September with the old joint zeros, and the fitting tool does not work on this arm's scenes. November's frames agree with it to 3.6 mm as it is.",
+        "ok": false
+       },
+       {
+        "text": "The guard heights on the real arm (lowest jaw-tip height, workspace box) were set under the old map.",
+        "ok": false
+       },
+       {
+        "text": "Simulation only. The live trial is a separate step with its own checks.",
+        "ok": false
+       },
+       {
+        "text": "The comparison is against experiment 61's base arm on the old scene, a different scene.",
+        "ok": false
+       },
+       {
+        "text": "The pan figure comes from the session that ran the check. No output file of it is kept in the repo.",
+        "ok": false
+       }
+      ]
+     }
+    ],
+    "detail": []
+   },
+   {
+    "name": "How it ran",
+    "gist": "Not sent yet. The GPU rehearsal passed on Dec 1 and the fake-queue rehearsal passed on Dec 2, so it is ready: the button above sends all 10 jobs.",
+    "story": [
+     {
+      "kind": "listing",
+      "text": "stage                                             result\nRehearsal on the GPU, toy sizes                   ok\nRehearsal against a fake queue                    ok\nTest placements (100, screened with the teacher)  waiting\nRehearsal on toy sizes (runs again when sent)     waiting\nRecord 7,200 placements on the corrected scene    waiting\nTrain three seeds                                 waiting\nScore each on three test conditions               waiting\nReport                                            waiting\nAutomatic analysis                                waiting"
+     },
+     {
+      "kind": "text",
+      "text": "The GPU rehearsal ran every stage on toy sizes through the real queue. The toy policy scored 0 of 3 in every condition, which is what a 20-step policy should do: the rehearsal checks that each stage runs and writes its files, not that the policy is good. An earlier rehearsal is void because the scene changed after it."
+     }
+    ],
+    "detail": [
+     {
+      "kind": "command",
+      "text": "bash simulation_code/queue_corrected_map_retrain_20261201.sh --dry-run"
+     },
+     {
+      "kind": "files",
+      "files": [
+       {
+        "path": "notes/corrected-map-retrain-20261201.md",
+        "note": "the design, the rules, the cost, what is not redone, the rehearsal"
+       },
+       {
+        "path": "notes/corrected-map-retrain-20261201-predictions.json",
+        "note": "registered predictions and rules"
+       },
+       {
+        "path": "simulation_code/queue_corrected_map_retrain_20261201.sh",
+        "note": "the queue script the journal sends"
+       },
+       {
+        "path": "notes/journal-writeups/75.launch.json",
+        "note": "the launch file: script, results folder, live charts"
+       },
+       {
+        "path": "notes/level-check-20261201.md",
+        "note": "experiment 70: how the joint map was found wrong and corrected"
+       },
+       {
+        "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/corrected_map_retrain_20261201",
+        "note": "results folder (report.json when it has run)"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}
