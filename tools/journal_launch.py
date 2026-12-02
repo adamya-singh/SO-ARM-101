@@ -16,7 +16,7 @@ unmodified, and <results>/launch_rehearsal.json (tools/queue_rehearse.sh) passed
 It holds a lock on <results>/.launch.lock for the whole send; when <results>/launch_receipt.json exists it prints that
 receipt with "already": true and runs nothing (this check comes first, so a send repeated after a dropped connection
 always gets its receipt). Otherwise it runs `bash <script> <args...> [--front]` ONCE, in a process of its own session
-that does not depend on the SSH connection: it waits up to JOURNAL_LAUNCH_WAIT seconds (150) for it, and if the wait is
+that does not depend on the SSH connection: it waits up to JOURNAL_LAUNCH_WAIT seconds (100: the journal gives the call 120) for it, and if the wait is
 cut short (timeout, dropped connection) the queueing still completes and writes the receipt, which `check` then prints.
 
 The script must print QUEUED_JOBS=<first>-<last> and ANALYSIS_JOB=<id> (and may print QUEUED_COUNT=<n> and JOB=<id> per
@@ -47,7 +47,7 @@ NN = re.compile(r"^[0-9]{2,3}$")
 UUID = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 POSITIONS = ("end", "next")
 RESERVED_ARGS = {"--front", "--dry-run", "--json"}
-WAIT = float(os.environ.get("JOURNAL_LAUNCH_WAIT", "150"))
+WAIT = float(os.environ.get("JOURNAL_LAUNCH_WAIT", "100"))
 SCRIPT_TIMEOUT = float(os.environ.get("JOURNAL_LAUNCH_SCRIPT_TIMEOUT", "900"))
 OUT = None   # the real stdout; fd 1 is pointed at stderr so nothing else can reach it
 
