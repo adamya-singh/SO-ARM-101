@@ -107,3 +107,33 @@ part of the work, for every agent:
 - The journal's address is `JOURNAL_URL` (default: the laptop's tailnet address). If it does not
   answer, keep the JSON file, say so, and upload when it is back; do not skip the file.
 
+### Prepared, not queued (2026-12-01)
+
+An experiment can be made **ready** instead of queued: the user then sends it to the GPU queue from the journal (at
+the end of the queue, or next) and watches its runs there. To make one ready:
+
+1. Write `notes/journal-writeups/<NN>.launch.json`: `experiment`, `project`, `machine`, `script` (the queue script),
+   `args`, `results` (the results folder), `wandb` {entity, project, group}, `charts` (at most 6 live charts: key,
+   title, caption of at most 200 characters, metrics (one `*` allowed), x, runs, lineBy `run`|`metric`, log,
+   good `down`|`up`|"", marks [{y, label}]), and optionally `rootEnv` (the script's own results-folder variable).
+2. Rehearse it: `tools/queue_rehearse.sh <NN>` runs the script's dry run and then the script itself against a fake
+   task spooler and a scratch folder, and writes `<results>/launch_rehearsal.json`. The GPU rehearsal stays a job in
+   the real queue that a person runs; `--gpu-rehearsal-passed <marker>` adds the check that its marker exists.
+3. Commit the launch file and the script (the PC refuses anything uncommitted or changed since the rehearsal), then
+   `python tools/journal_writeup.py launch <NN>` gives the journal the plan; the record's status is `ready`.
+
+What a queue script sent this way must provide (`simulation_code/queue_launch_selftest.sh` is the smallest example):
+`--dry-run --json` prints one line `@@plan {"jobs", "gpu_hours", "stages": [{"name", "jobs", "hours"}], "results",
+"wandb_group", "run_names"}` and queues nothing (`jobs` counts the jobs before the analysis job, and the stages add up
+to it); a real call prints `QUEUED_JOBS=<first>-<last>` and `ANALYSIS_JOB=<id>` (optionally `QUEUED_COUNT=<n>` and
+`JOB=<id>` per job as it goes); `--front` queues the same jobs and then runs `tsp -u` on each of its own ids, last to
+first, so they run next in their order; `QUEUE_ROOT_OVERRIDE` (or the `rootEnv` variable) moves the results folder
+and everything else the script writes, its QUEUE_LOG line included; jobs call `tsp` by name, every `-D` names a job
+the script queued, no `-d`; runs live under `<results>/runs/<name>/` with `progress.json`; the analysis job (label
+`analysis`) is queued last, without `-D`.
+
+Sending is the user's decision. An agent may send a ready experiment only when the user asks for it in words: GET
+`/api/experiments/launch?id=<NN>` for its `planSha`, then POST `/api/experiments/launch` with `{id, action: "send",
+planSha, position: "end"|"next"}`. The journal runs `tools/journal_launch.sh send <NN> <launchId> <position>` over SSH,
+which queues once and keeps a receipt (`<results>/launch_receipt.json`); the live charts come from
+`tools/journal_metrics.py <NN>` (read-only, through `tools/pc_read.sh`), which reads each run's `metrics.jsonl`.

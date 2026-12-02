@@ -13,11 +13,17 @@ The fields and their limits are in notes/journal-writeups/README.md.
   python tools/journal_writeup.py add FILE.json    create a record; every field of RECORD_FIELDS is required
   python tools/journal_writeup.py pictures         list the card pictures in use, with an experiment that has each
   python tools/journal_writeup.py update NN FILE.json   patch a record's fields (status, answer, numbers, ...)
+  python tools/journal_writeup.py launch NN        check NN.launch.json and its rehearsal, then give the journal the plan
+                                                   to send it (the experiment shows as ready; nothing is queued)
+  python tools/journal_writeup.py launch-status NN print what the journal has about sending NN
 
 The journal's address comes from JOURNAL_URL (default: the laptop's tailnet address).
 """
+import hashlib
 import json
 import os
+import shlex
+import subprocess
 import sys
 import urllib.error
 import urllib.request
@@ -336,7 +342,7 @@ RECORD_FIELDS = {
     "question": "what the experiment asks",
     "direction": "the lane it belongs to (`record` shows the ones in use)",
     "when": "the date, YYYY-MM-DD",
-    "status": "running, or planned when it is written down but not started",
+    "status": "running; ready when it is prepared and rehearsed but not queued (`launch`); planned when it is written down but not started",
     "details": "the setup in a few sentences",
     "buildsOn": "ids of the experiments it grew out of, as strings, the main one first",
     "picture": "the 3D scene on the front of its card (`pictures` lists them)",
@@ -346,6 +352,142 @@ RECORD_FIELDS = {
 def pictures():
     """The card pictures in use: name -> the latest experiment that has it."""
     return {e["picture"]: e for e in call("GET", "/api/experiments")["data"]["experiments"] if e.get("picture")}
+
+
+# A prepared experiment (AGENTS.md, "Prepared, not queued"): notes/journal-writeups/<NN>.launch.json names the queue
+# script and the live charts; tools/queue_rehearse.sh writes <results>/launch_rehearsal.json; `launch NN` sends the
+# journal a LaunchPlan, and the journal later runs tools/journal_launch.sh over SSH when the user presses send.
+ROOT = Path(os.environ.get("JOURNAL_LAUNCH_ROOT") or Path(__file__).resolve().parent.parent)
+LAUNCH_FIELDS = ("experiment", "project", "machine", "script", "args", "results", "wandb", "charts", "rootEnv")
+CHART_FIELDS = ("key", "title", "caption", "metrics", "x", "runs", "lineBy", "log", "good", "marks")
+SECTIONS = ("01_outcome/", "02_generalisation/", "03_training/", "04_throughput/", "05_phases/")
+
+
+def launch_problems(nn, launch):
+    """What is wrong with a launch file (an empty list when it is fine)."""
+    out = []
+    if not isinstance(launch, dict):
+        return ["the launch file must be a JSON object"]
+    out += [f"unknown field '{k}'" for k in sorted(set(launch) - set(LAUNCH_FIELDS))]
+    if str(launch.get("experiment")) != str(nn):
+        out.append(f"experiment is {launch.get('experiment')!r}, the file is for {nn}")
+    for key in ("project", "machine", "script", "results"):
+        if not isinstance(launch.get(key), str) or not launch[key].strip():
+            out.append(f"{key}: must be non-empty text")
+    for key in ("script", "results"):
+        value = launch.get(key)
+        if isinstance(value, str) and (value.startswith("/") or ".." in Path(value).parts):
+            out.append(f"{key}: must be a path inside the repository")
+    if isinstance(launch.get("script"), str) and not launch["script"].endswith(".sh"):
+        out.append("script: must be a bash queue script (.sh)")
+    args = launch.get("args", [])
+    if not isinstance(args, list) or not all(isinstance(a, str) for a in args):
+        out.append("args: must be a list of strings")
+    elif {"--front", "--dry-run", "--json"} & set(args):
+        out.append("args: --front, --dry-run and --json are added by the tools, not listed")
+    if "rootEnv" in launch and not (isinstance(launch["rootEnv"], str) and launch["rootEnv"].replace("_", "").isalnum()):
+        out.append("rootEnv: must be the name of an environment variable")
+    wandb = launch.get("wandb")
+    if not isinstance(wandb, dict) or set(wandb) != {"entity", "project", "group"} or not all(isinstance(v, str) and v for v in wandb.values()):
+        out.append("wandb: must be {entity, project, group}, all non-empty text")
+    charts = launch.get("charts", [])
+    if not isinstance(charts, list):
+        return out + ["charts: must be a list"]
+    if len(charts) > 6:
+        out.append(f"charts: {len(charts)} charts, the limit is 6")
+    keys = set()
+    for i, c in enumerate(charts):
+        at = f"charts[{i}]"
+        if not isinstance(c, dict):
+            out.append(f"{at}: must be an object")
+            continue
+        out += [f"{at}: unknown field '{k}'" for k in sorted(set(c) - set(CHART_FIELDS))]
+        out += [f"{at}: missing field '{k}'" for k in CHART_FIELDS if k not in c]
+        if not isinstance(c.get("key"), str) or not c["key"] or c["key"] in keys:
+            out.append(f"{at}.key: must be non-empty and unique")
+        keys.add(c.get("key"))
+        for key, most in (("title", 80), ("caption", 200)):
+            if not isinstance(c.get(key), str) or len(c[key].strip()) > most or (key == "title" and not c[key].strip()):
+                out.append(f"{at}.{key}: must be text of at most {most} characters{' and not empty' if key == 'title' else ''}")
+        metrics = c.get("metrics")
+        if not isinstance(metrics, list) or not metrics or len(metrics) > 12:
+            out.append(f"{at}.metrics: must list 1 to 12 metric names")
+        else:
+            for m in metrics:
+                if not isinstance(m, str) or not m.startswith(SECTIONS) or m.count("*") > 1:
+                    out.append(f"{at}.metrics: {m!r} must be a numbered W&B key with at most one '*'")
+        if not isinstance(c.get("x"), str) or not c["x"]:
+            out.append(f"{at}.x: must be the name of the x axis metric")
+        if not isinstance(c.get("runs"), str):
+            out.append(f"{at}.runs: must be text (empty for every run)")
+        if c.get("lineBy") not in ("run", "metric"):
+            out.append(f"{at}.lineBy: must be 'run' or 'metric'")
+        if not isinstance(c.get("log"), bool):
+            out.append(f"{at}.log: must be true or false")
+        if c.get("good") not in ("down", "up", ""):
+            out.append(f"{at}.good: must be 'down', 'up' or ''")
+        marks = c.get("marks")
+        if not isinstance(marks, list) or len(marks) > 4:
+            out.append(f"{at}.marks: must be a list of at most 4 levels")
+        else:
+            for j, m in enumerate(marks):
+                ok = isinstance(m, dict) and set(m) == {"y", "label"} and isinstance(m["y"], (int, float)) and not isinstance(m["y"], bool) \
+                    and isinstance(m["label"], str) and len(m["label"]) <= 60 and (not c.get("log") or m["y"] > 0)
+                if not ok:
+                    out.append(f"{at}.marks[{j}]: must be {{y: number (above zero on a log chart), label: text of at most 60 characters}}")
+    return out
+
+
+def committed(rel):
+    tracked = subprocess.run(["git", "-C", str(ROOT), "ls-files", "--error-unmatch", "--", rel], capture_output=True).returncode == 0
+    return tracked and subprocess.run(["git", "-C", str(ROOT), "diff", "--quiet", "HEAD", "--", rel], capture_output=True).returncode == 0
+
+
+def launch_plan(nn):
+    """The LaunchPlan the journal shows and later sends, from a valid launch file and a passed rehearsal of exactly it.
+
+    rehearsal.sha256 is the sha256 of the queue script's bytes followed by the launch file's bytes (one hash, so it
+    changes when either file changes); the rehearsal record keeps the two separate hashes that tools/journal_launch.sh checks.
+    """
+    rel = f"notes/journal-writeups/{nn}.launch.json"
+    path = ROOT / rel
+    if not path.exists():
+        raise SystemExit(f"No launch file {rel}")
+    try:
+        launch = json.loads(path.read_text())
+    except json.JSONDecodeError as error:
+        raise SystemExit(f"{rel}: not valid JSON ({error})")
+    found = launch_problems(nn, launch)
+    if found:
+        raise SystemExit(f"{rel} has problems; nothing was sent:\n" + "\n".join(f"  {p}" for p in found))
+    script = ROOT / launch["script"]
+    if not script.is_file():
+        raise SystemExit(f"The queue script {launch['script']} does not exist.")
+    for name in (rel, launch["script"]):
+        if not committed(name):
+            raise SystemExit(f"{name} is not committed, or it has changes that are not committed; the PC would refuse to send it. Commit it and rehearse again.")
+    record_path = ROOT / launch["results"] / "launch_rehearsal.json"
+    if not record_path.exists():
+        raise SystemExit(f"Not rehearsed: run tools/queue_rehearse.sh {nn} first.")
+    rehearsal = json.loads(record_path.read_text())
+    if rehearsal.get("ok") is not True:
+        raise SystemExit(f"The last rehearsal did not pass ({launch['results']}/launch_rehearsal.json); fix the script and rehearse again.")
+    script_bytes, launch_bytes = script.read_bytes(), path.read_bytes()
+    if (rehearsal.get("sha256") or {}) != {"script": hashlib.sha256(script_bytes).hexdigest(), "launch": hashlib.sha256(launch_bytes).hexdigest()}:
+        raise SystemExit("Rehearse again: the script or the launch file changed since the rehearsal.")
+    plan = rehearsal.get("plan") or {}
+    args = launch.get("args", [])
+    return {
+        "project": launch["project"], "machine": launch["machine"], "script": launch["script"], "args": args,
+        "command": shlex.join(["bash", launch["script"], *args]),
+        "jobs": plan["jobs"], "gpuHours": plan["gpu_hours"],
+        "stages": [{"name": s["name"], "jobs": s["jobs"], "hours": s["hours"]} for s in plan["stages"]],
+        "results": launch["results"],
+        "rehearsal": {"at": rehearsal["at"], "ok": True, "sha256": hashlib.sha256(script_bytes + launch_bytes).hexdigest(),
+                      "checks": [{"text": c["text"], "ok": bool(c["ok"])} for c in rehearsal.get("checks", [])]},
+        "wandb": dict(launch["wandb"]),
+        "charts": [{k: c[k] for k in CHART_FIELDS} for c in launch.get("charts", [])],
+    }
 
 
 def main(argv):
@@ -387,6 +529,16 @@ def main(argv):
             print(f"Note: no other experiment uses the picture '{record['picture']}'; if the card shows the wrong scene, run `pictures`.")
         created = call("POST", "/api/experiments", {"op": "create", "experiment": record})["experiment"]
         print(f"Created experiment {created['id']}: {created['question']}")
+    elif command == "launch":
+        if len(args) != 1 or not args[0].isdigit():
+            raise SystemExit("Usage: journal_writeup.py launch NN")
+        plan = launch_plan(args[0])
+        answer = call("PUT", "/api/experiments/launch", {"id": args[0], "plan": plan})
+        print(json.dumps(answer, indent=2, ensure_ascii=False))
+    elif command == "launch-status":
+        if len(args) != 1 or not args[0].isdigit():
+            raise SystemExit("Usage: journal_writeup.py launch-status NN")
+        print(json.dumps(call("GET", f"/api/experiments/launch?id={args[0]}"), indent=2, ensure_ascii=False))
     elif command == "update":
         call("POST", "/api/experiments", {"op": "update", "id": args[0], "patch": json.loads(Path(args[1]).read_text())})
         print(f"{args[0]}: record updated")
