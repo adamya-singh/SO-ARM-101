@@ -8,9 +8,9 @@
  },
  "charts": [
   {
-   "key": "heldout",
+   "key": "heldout_start_90",
    "title": "Held-out start-90 loss",
-   "caption": "Error on 10 unseen placements at chunk start 90 across both no_vae arms and three seeds. Lower is better; watch for curves matching the ~3.5e-4 baseline without turning upward.",
+   "caption": "Error on 10 unseen placements at chunk start 90 across all runs. Down is good. Both no_vae arms match the baseline (~3.4e-4) without turning upward, while lr=3e-4 plateaus slightly higher in the second half.",
    "metrics": [
     "02_generalisation/heldout_start_90"
    ],
@@ -22,33 +22,52 @@
    "marks": [
     {
      "y": 0.00036,
-     "label": "CNN-4800 / baseline ACT reference"
+     "label": "CNN-4800 / baseline reference (3.6e-4)"
     }
    ]
   },
   {
-   "key": "speed",
-   "title": "Training throughput (samples/s)",
-   "caption": "Measured training speed in samples per second on the RTX 3090. Prediction 2 expects at least 1.30x over the ~950 samples/s VAE baseline (above 1,235 samples/s).",
+   "key": "ratio_start_90",
+   "title": "Generalisation ratio (held-out / train)",
+   "caption": "Ratio of held-out error to training error at chunk start 90. Values near 1.0 show healthy generalisation without memorisation. Both no_vae arms stay near 0.7 to 1.2 throughout training.",
    "metrics": [
-    "04_throughput/samples_per_s"
+    "02_generalisation/ratio_start_90"
    ],
    "x": "03_training/step",
    "runs": "",
    "lineBy": "run",
    "log": false,
-   "good": "up",
+   "good": "",
    "marks": [
     {
-     "y": 950,
-     "label": "52M VAE baseline (~950 samples/s)"
+     "y": 1.0,
+     "label": "1.0 (held-out = train)"
     }
    ]
   },
   {
-   "key": "loss",
+   "key": "per_pose_median",
+   "title": "10-pose median held-out loss",
+   "caption": "Median error across the 10 unseen test placements. Down is good. Uninfluenced by the single outlier placement 0, all runs reach ~1.8e-4 to 2.5e-4, well below the 2.5e-4 success threshold.",
+   "metrics": [
+    "02_generalisation/median"
+   ],
+   "x": "03_training/step",
+   "runs": "",
+   "lineBy": "run",
+   "log": true,
+   "good": "down",
+   "marks": [
+    {
+     "y": 0.00025,
+     "label": "pose threshold (2.5e-4)"
+    }
+   ]
+  },
+  {
+   "key": "training_loss",
    "title": "Training loss",
-   "caption": "L1 chunk loss on the training set (no KL term). Should fall steadily; a jump signals instability.",
+   "caption": "L1 action chunk loss on training demonstrations (without KL term). Down is good. Drops smoothly from ~0.19 to ~0.016 across all runs without jumps or instabilities.",
    "metrics": [
     "03_training/loss"
    ],
@@ -60,9 +79,9 @@
    "marks": []
   },
   {
-   "key": "grad",
+   "key": "grad_norm",
    "title": "Gradient norm",
-   "caption": "Global gradient norm before clipping. Watch no_vae_lr3e-4 for spikes or runaway climbs.",
+   "caption": "Global gradient norm before clipping at 10.0. Down or stable is good. Drops from ~10.5 to ~0.8; no spikes or runaway climbs occur under either learning rate.",
    "metrics": [
     "03_training/grad_norm"
    ],
@@ -70,8 +89,51 @@
    "runs": "",
    "lineBy": "run",
    "log": true,
-   "good": "",
-   "marks": []
+   "good": "down",
+   "marks": [
+    {
+     "y": 10.0,
+     "label": "clip threshold (10.0)"
+    }
+   ]
+  },
+  {
+   "key": "throughput",
+   "title": "Training throughput (samples/s)",
+   "caption": "Measured training speed in samples per second. Up is good. no_vae achieves ~1,002 samples/s and no_vae_lr3e-4 achieves ~954 samples/s, running well above the post-fix 52M baseline (~739 samples/s).",
+   "metrics": [
+    "04_throughput/samples_per_s"
+   ],
+   "x": "03_training/step",
+   "runs": "",
+   "lineBy": "run",
+   "log": false,
+   "good": "up",
+   "marks": [
+    {
+     "y": 738.5,
+     "label": "post-fix baseline (738.5)"
+    }
+   ]
+  },
+  {
+   "key": "gpu_vram",
+   "title": "Peak GPU memory (GB)",
+   "caption": "Allocated GPU memory in gigabytes. Down is good. Removing the VAE encoder drops peak memory from 5.12-5.22 GB on the baseline to 3.49 GB on all no_vae runs, a 32 percent saving.",
+   "metrics": [
+    "04_throughput/gpu_peak_gb"
+   ],
+   "x": "03_training/step",
+   "runs": "",
+   "lineBy": "run",
+   "log": false,
+   "good": "down",
+   "marks": [
+    {
+     "y": 5.12,
+     "label": "52M VAE baseline (5.12 GB)"
+    }
+   ]
   }
  ]
 }

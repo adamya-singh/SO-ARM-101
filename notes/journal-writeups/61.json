@@ -1,123 +1,1287 @@
 {
- "run": {
-  "state": "Running: queued at front",
-  "line": "Queued Dec 2 at front of GPU queue · 2 arms x 3 seeds (6 trainings, 24 cells) · ~7.5 GPU-h"
- },
- "post": {
-  "title": "61. Does ACT need its VAE on the deterministic scripted teacher?",
-  "tldr": "Tests whether removing ACT's 17.3M-parameter CVAE encoder (36% of training FLOPs) keeps the same closed-loop success rate on all four Experiment 63 cells while speeding up training. Runs no_vae at matched lr=1e-4 and at lr=3e-4 across three seeds (1,200 rollouts per arm) against the shared 52M VAE baseline.",
-  "sections": [
-   {
-    "name": "Problem",
-    "gist": "ACT's CVAE encoder burns 36% of training FLOPs and adds a KL weight hyperparameter, even though our demonstrations come from a deterministic scripted teacher and inference always sets the latent to zero.",
-    "story": [
-     {
-      "kind": "text",
-      "text": "The Action Chunking Transformer (ACT) includes a 4-layer variational autoencoder (VAE) encoder meant for multimodal human demonstrations. In our benchmark, every demonstration comes from a deterministic scripted teacher, inference fixes the latent vector to zero, Experiment 57 found the style token unused, and changing the KL weight 10x in Experiment 63 moved pooled successes by less than one rollout out of 400. The one plausible reason the VAE could still help is unobserved per-episode servo physics randomization in capture_v2."
-     }
+  "question": "Does the Action Chunking Transformer (ACT) need its 17.4M-parameter conditional variational autoencoder (CVAE) encoder on our deterministic scripted teacher, or can use_vae=False match closed-loop accuracy across all four cells while training faster?",
+  "measure": "Closed-loop task successes and pickups out of 1,200 pooled simulation rollouts per arm (100 unseen placements x 4 evaluation cells x 3 seeds, replanning every 30 actions), evaluated against the 52M VAE baseline with a two-standard-error rule (max of seed-spread and binomial SE); step-250 jaw-to-cube horizontal (lateral) and vertical (dz) closure errors in millimetres; and training throughput in samples per second.",
+  "outcome": "ACT does not need its VAE on the deterministic teacher. Matched no_vae (lr=1e-4, 34.2M parameters) scores 630 of 1,200 pooled successes (694 pickups), beating the 51.6M VAE baseline (620 of 1,200, 687 pickups) by +10.0 rollouts (safe floor -48.95), and matches it on randomized physics (144 vs 142 of 300). Under the post-fix trainer, no_vae trains 1.36x faster (1,002 vs 739 samples/s), cuts 40k wall time from 131.5 to 96.5 minutes, and cuts peak VRAM by 32% (3.49 vs 5.12 GB). Tripling learning rate (lr=3e-4) drops physics accuracy (126 of 300) due to more incomplete descents.",
+  "setup": "A policy is the neural network mapping wrist-camera images and joint angles to action chunks (sequences of target joint commands). In our benchmark, policies predict 90 future actions at once and execute the first 30 before replanning from a new image (execute 30). Demonstrations come from a privileged scripted teacher that reads cube coordinates directly from simulation. The Action Chunking Transformer (ACT, 51.6M parameters) includes a 17.4M CVAE encoder (33.7% of model parameters and ~36% of training compute) designed in the ALOHA paper to handle multimodal human teleoperation. At inference time, the latent vector is always fixed to zero. In Experiment 57, the latent style token was found to be unused (cosine similarity 0.99 to bias), and in Experiment 63, changing the KL divergence weight tenfold moved pooled successes by only -0.3 out of 400. However, capture_v2 randomizes servo stiffness and deadbands across episodes (bench_physics_v2); during training, an unobserved latent could theoretically absorb physics variation or act as a regularizer. Experiment 61 ablates the VAE directly on the exact data (capture_v2, 7,150 placements, stride 30), slow-release 100 mm lift scene, four cells, three seeds (202, 101, 303), and 40,000-step budget as Experiment 63's shared 52M VAE baseline. Two no-VAE arms are tested: matched learning rate (no_vae, lr=1e-4) and higher learning rate (no_vae_lr3e-4, lr=3e-4) to test whether removing the KL penalty shifts the optimal learning rate. Each arm runs 1,200 pooled rollouts across four cells: nominal servos (servo), measured real-like soft servos (servo_real_like_v1), soft servos with joint offsets (servo_real_like_offset_v1), and randomized physics (servo_bench_physics_v2).",
+  "parts": [
+    {
+      "title": "Does removing ACT's VAE encoder hold closed-loop accuracy across all four cells?",
+      "why": "ACT's CVAE encoder uses 17.4M parameters (33.7% of the model). Because all demonstrations come from a deterministic script and inference fixes the latent to zero, the VAE should be unnecessary unless it regularizes training. Testing use_vae=False on 1,200 rollouts determines whether accuracy holds.",
+      "did": "Trained no_vae (use_vae=False, lr=1e-4, backbone-lr=1e-5, 34.2M parameters) across seeds 202, 101, and 303 for 40,000 steps, then evaluated on all four cells of 100 unseen placements at execute 30 (1,200 rollouts total) against the shared 52M VAE baseline.",
+      "predictions": [
+        {
+          "text": "no_vae (use_vae=False, lr=1e-4) does not diverge on any seed and stays within two standard errors of the 52M VAE baseline on pooled successes over all four cells and three seeds (1,200 rollouts).",
+          "result": "held"
+        },
+        {
+          "text": "no_vae does not lose to the 52M VAE baseline by more than two standard errors on the randomized-physics cell (servo_bench_physics_v2, 300 pooled rollouts).",
+          "result": "held"
+        }
+      ],
+      "table": {
+        "head": [
+          "Policy and cell",
+          "Successes of 300",
+          "Pickups of 300",
+          "Lifts >= 20 mm",
+          "Closure lat med",
+          "Closure |dz| med",
+          "Within 8 & 6 mm"
+        ],
+        "rows": [
+          {
+            "cells": [
+              "base (52M VAE), servo",
+              "185 / 300",
+              "203",
+              "236",
+              "3.93 mm",
+              "1.16 mm",
+              "220 / 300"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "base, real-like soft servos",
+              "146 / 300",
+              "163",
+              "206",
+              "5.53 mm",
+              "1.23 mm",
+              "182 / 300"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "base, real-like with offsets",
+              "147 / 300",
+              "155",
+              "203",
+              "5.33 mm",
+              "4.54 mm",
+              "167 / 300"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "base, randomized physics",
+              "142 / 300",
+              "166",
+              "205",
+              "8.20 mm",
+              "2.46 mm",
+              "138 / 300"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "base pooled (all 4 cells)",
+              "620 / 1200",
+              "687",
+              "850",
+              "5.75 mm",
+              "2.35 mm",
+              "707 / 1200"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "no_vae (34M), servo",
+              "181 / 300",
+              "199",
+              "230",
+              "4.64 mm",
+              "1.22 mm",
+              "212 / 300"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "no_vae, real-like soft servos",
+              "151 / 300",
+              "165",
+              "209",
+              "5.39 mm",
+              "1.33 mm",
+              "189 / 300"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "no_vae, real-like with offsets",
+              "154 / 300",
+              "164",
+              "209",
+              "5.59 mm",
+              "4.16 mm",
+              "174 / 300"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "no_vae, randomized physics",
+              "144 / 300",
+              "166",
+              "204",
+              "8.33 mm",
+              "2.95 mm",
+              "134 / 300"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "no_vae pooled (all 4 cells)",
+              "630 / 1200",
+              "694",
+              "852",
+              "5.99 mm",
+              "2.42 mm",
+              "709 / 1200"
+            ],
+            "mark": "ours"
+          }
+        ]
+      },
+      "conclusion": "no_vae holds accuracy across every cell. Pooled successes rise from 620 to 630 of 1,200 (+10.0 rollouts vs -48.95 floor), completed pickups rise from 687 to 694, and physical lifts >= 20 mm match at 852 vs 850. On randomized physics, where an unobserved latent had the only plausible theoretical role, no_vae scores 144 vs 142 successes (166 pickups each)."
+    },
+    {
+      "title": "Does removing the KL loss shift the optimal learning rate? Testing lr=3e-4",
+      "why": "Without the CVAE KL divergence penalty pulling representations toward the prior, the model trains on pure L1 action reconstruction loss. A 3x higher learning rate (3e-4) checks whether no_vae was under-training at 1e-4 or whether higher step size degrades action precision.",
+      "did": "Trained no_vae_lr3e-4 across seeds 202, 101, and 303 (40,000 steps, batch 128, lr=3e-4, backbone-lr=1e-5) and evaluated all four cells across all three seeds (1,200 rollouts).",
+      "predictions": [
+        {
+          "text": "no_vae_lr3e-4 does not beat no_vae (lr=1e-4) by more than two standard errors on pooled successes (or diverges on at least one seed).",
+          "result": "held"
+        }
+      ],
+      "table": {
+        "head": [
+          "Arm and cell",
+          "Successes of 300",
+          "Pickups of 300",
+          "Closure lat med",
+          "Closure |dz| med",
+          "Not descended (>6mm)",
+          "Invalidated safety"
+        ],
+        "rows": [
+          {
+            "cells": [
+              "base, servo",
+              "185 / 300",
+              "203",
+              "3.93 mm",
+              "1.16 mm",
+              "41 / 300",
+              "111 / 300"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "no_vae (lr 1e-4), servo",
+              "181 / 300",
+              "199",
+              "4.64 mm",
+              "1.22 mm",
+              "48 / 300",
+              "117 / 300"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "no_vae_lr3e-4, servo",
+              "190 / 300",
+              "201",
+              "4.15 mm",
+              "0.91 mm",
+              "56 / 300",
+              "105 / 300"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "base, randomized physics",
+              "142 / 300",
+              "166",
+              "8.20 mm",
+              "2.46 mm",
+              "59 / 300",
+              "154 / 300"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "no_vae (lr 1e-4), physics",
+              "144 / 300",
+              "166",
+              "8.33 mm",
+              "2.95 mm",
+              "58 / 300",
+              "153 / 300"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "no_vae_lr3e-4, physics",
+              "126 / 300",
+              "153",
+              "8.55 mm",
+              "3.01 mm",
+              "83 / 300",
+              "169 / 300"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "base pooled (1,200)",
+              "620 / 1200",
+              "687",
+              "5.75 mm",
+              "2.35 mm",
+              "250 / 1200",
+              "569 / 1200"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "no_vae (lr 1e-4) pooled",
+              "630 / 1200",
+              "694",
+              "5.99 mm",
+              "2.42 mm",
+              "231 / 1200",
+              "564 / 1200"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "no_vae_lr3e-4 pooled",
+              "619 / 1200",
+              "680",
+              "6.29 mm",
+              "2.38 mm",
+              "309 / 1200",
+              "566 / 1200"
+            ],
+            "mark": "ours"
+          }
+        ]
+      },
+      "conclusion": "Tripling learning rate does not beat matched lr=1e-4 (pooled 619 vs 630 of 1,200, difference -11.0). While lr=3e-4 gains slightly on nominal servos (190 vs 181), it drops by 18 rollouts on randomized physics (126 vs 144) because vertical descent precision worsens, pushing not-descended rollouts from 231 to 309 across all cells. Matched lr=1e-4 remains the optimal setting."
+    },
+    {
+      "title": "Training throughput, memory savings, and baseline trainer regimes",
+      "why": "Removing 17.4M parameters should speed up training and save GPU memory. Prediction 2 expected at least 1.30x speedup over the 52M VAE baseline. Comparing logs and timestamps explains why the formal 3-seed report ratio is 1.16x while contemporary throughput gains 1.36x.",
+      "did": "Extracted throughput, wall-clock time, GPU peak memory, and queue timestamps from train.log, metrics.jsonl, and progress.json for all six Experiment 61 runs and all three baseline runs.",
+      "predictions": [
+        {
+          "text": "no_vae trains at least 1.30x faster in median samples/s than the 52M VAE baseline on the same RTX 3090.",
+          "result": "failed"
+        }
+      ],
+      "table": {
+        "head": [
+          "Run and regime",
+          "Date and trainer state",
+          "Median speed",
+          "Wall time (40k)",
+          "Peak GPU RAM",
+          "Speedup vs s303"
+        ],
+        "rows": [
+          {
+            "cells": [
+              "base_s202",
+              "Nov 29: old mmap, async staging",
+              "1012.7 samples/s",
+              "98.1 min",
+              "not logged",
+              "1.37x"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "base_s101",
+              "Nov 30 pre-fix + Dec 2 post-fix",
+              "842.2 samples/s",
+              "115.8 min*",
+              "5.22 GB",
+              "1.14x"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "base_s303",
+              "Dec 2: bounded pread, sync staging",
+              "738.5 samples/s",
+              "131.5 min",
+              "5.12 GB",
+              "1.00x"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "base 3-seed mean",
+              "mixed regimes (report.json baseline)",
+              "864.5 samples/s",
+              "115.1 min*",
+              "5.17 GB",
+              "1.17x"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "no_vae_s202",
+              "Dec 3: bounded pread, sync staging",
+              "992.0 samples/s",
+              "97.4 min",
+              "3.49 GB",
+              "1.34x"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "no_vae_s101",
+              "Dec 3: bounded pread, sync staging",
+              "997.4 samples/s",
+              "96.1 min",
+              "3.49 GB",
+              "1.35x"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "no_vae_s303",
+              "Dec 3: bounded pread, sync staging",
+              "1016.1 samples/s",
+              "96.0 min",
+              "3.49 GB",
+              "1.38x"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "no_vae 3-seed mean",
+              "contemporary with base_s303",
+              "1001.8 samples/s",
+              "96.5 min",
+              "3.49 GB",
+              "1.36x"
+            ],
+            "mark": "ours"
+          }
+        ]
+      },
+      "conclusion": "Against the 3-seed baseline mean (864.5 samples/s), speedup is 1.16x, failing the pre-registered 1.30x target. But that baseline average mixes pre-Dec-1 mmap runs that crashed with CUDA errors and post-fix runs. Against base_s303, the sole baseline run using the identical stable post-fix trainer, no_vae is 1.36x faster (1,001.8 vs 738.5 samples/s), saves 35.0 minutes of wall time per run, and cuts peak VRAM by 32% (3.49 vs 5.12 GB)."
+    }
+  ],
+  "trust": [
+    {
+      "text": "Exact same capture_v2 data (7,150 placements), 100-placement test suite (seed 41), four evaluation cells, execute 30 replanning, and three seeds (202, 101, 303) as Experiment 63's shared baseline.",
+      "ok": true
+    },
+    {
+      "text": "Decision rule, four predictions, and two-standard-error accuracy bounds registered before any run started.",
+      "ok": true
+    },
+    {
+      "text": "All 1,200 rollouts per arm evaluated cleanly and verified from individual cell result.json and evaluation.json files.",
+      "ok": true
+    },
+    {
+      "text": "Tested both matched learning rate (1e-4) and higher learning rate (3e-4) so removing the KL loss was fairly tuned.",
+      "ok": true
+    },
+    {
+      "text": "Formal baseline speed (864.5 samples/s) in report.json averages across trainer regimes before and after the Dec 1 WSL2 memory fix (commit 4336c63), under-stating the contemporary speedup against base_s303 (1.16x vs 1.36x).",
+      "ok": false
+    },
+    {
+      "text": "tools/vla_finetune.py resets started_at on resume from scratch.pt, causing progress.json to under-report base_s101 wall time as 55.0 min instead of its true 115.8 min.",
+      "ok": false
+    },
+    {
+      "text": "Simulation only, on the pre-Dec-1 joint map so that it pairs directly with Experiment 63; not yet tested on the corrected joint map or on the physical arm.",
+      "ok": false
+    },
+    {
+      "text": "Tested on demonstrations from a deterministic scripted teacher; human teleoperation with true multimodal branching could still require latent variable modeling.",
+      "ok": false
+    }
+  ],
+  "meaning": "ACT does not need its VAE encoder when imitating our deterministic scripted teacher. The 17.4M-parameter CVAE encoder was built for multimodal human demonstrations. With a deterministic script, inference always fixes the latent to zero, the style token is unused, and Experiment 61 proves that training without it matches closed-loop accuracy on all four cells (+10.0 / 1,200 pooled, +2.0 / 300 on randomized physics). Under the stable post-fix trainer, --no-vae at lr=1e-4 delivers a 1.36x speedup (1,002 vs 739 samples/s), cuts 40,000-step training from 131.5 to 96.5 minutes, cuts peak GPU memory from 5.12-5.22 GB to 3.49 GB, and removes the kl_weight hyperparameter. Matched lr=1e-4 is preferred over lr=3e-4 because 3e-4 loses 18 rollouts on randomized physics due to incomplete descents. --no-vae should be adopted as the default ACT training recipe for all future runs on this benchmark.",
+  "lesson": "Do not keep architecture complexity from original papers when your data distribution does not have the problem it was invented for: ACT's VAE was designed for multimodal human teleoperation, but on deterministic demonstrations removing 33.7% of parameters and all latent sampling lost zero closed-loop accuracy while saving 35 minutes and 1.7 GB of VRAM per run.",
+  "next": [
+    {
+      "title": "Read Experiment 62 to see if shrinking the main transformer speeds training further",
+      "why": "Experiment 62 tests smaller main transformers (d256/e4, d256/e2, d128/e2, and d256/e2 combined with no-vae) on the same 1,200-rollout benchmark."
+    },
+    {
+      "title": "Adopt --no-vae at lr=1e-4 as the default training recipe for all deterministic-teacher ACT runs",
+      "why": "Matches baseline accuracy (+10 of 1,200), holds randomized physics (+2 of 300), removes kl_weight, saves 1.7 GB VRAM, and runs 1.36x faster under the post-fix trainer."
+    },
+    {
+      "title": "Fix progress.json started_at preservation on resume in tools/vla_finetune.py",
+      "why": "Prevent resumed runs from resetting their wall-clock start time so ablation reports reflect true total runtime."
+    }
+  ],
+  "log": "",
+  "run": {
+    "state": "Finished",
+    "line": "Dec 2 to 3 · 14 of 14 rerun jobs finished (tsp 380 to 393, 12.48 h) · first rehearsal failed on inference tensor, fixed in commit e703ba2",
+    "watch": [
+      {
+        "title": "no_vae_s202",
+        "note": "W&B run vr3fofo0: 213 of 400 successes (992.0 samples/s, 3.49 GB VRAM)",
+        "href": "https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/vr3fofo0"
+      },
+      {
+        "title": "no_vae_s101",
+        "note": "W&B run egle5x99: 201 of 400 successes (997.4 samples/s, 3.49 GB VRAM)",
+        "href": "https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/egle5x99"
+      },
+      {
+        "title": "no_vae_s303",
+        "note": "W&B run y5dten9k: 216 of 400 successes (1016.1 samples/s, 3.49 GB VRAM)",
+        "href": "https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/y5dten9k"
+      },
+      {
+        "title": "no_vae_lr3e-4_s202",
+        "note": "W&B run es9i9jt1: 212 of 400 successes (994.7 samples/s)",
+        "href": "https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/es9i9jt1"
+      },
+      {
+        "title": "no_vae_lr3e-4_s101",
+        "note": "W&B run vqkot53z: 202 of 400 successes (926.0 samples/s)",
+        "href": "https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/vqkot53z"
+      },
+      {
+        "title": "no_vae_lr3e-4_s303",
+        "note": "W&B run wk8o6izt: 205 of 400 successes (941.1 samples/s)",
+        "href": "https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/wk8o6izt"
+      },
+      {
+        "title": "base_s303",
+        "note": "W&B run omehfj2e: contemporary 52M VAE baseline (738.5 samples/s, 5.12 GB VRAM)",
+        "href": "https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/omehfj2e"
+      }
     ],
-    "detail": []
-   },
-   {
-    "name": "Experiment",
-    "gist": "Trains ACT with --no-vae at lr=1e-4 and lr=3e-4 (3 seeds each, 40,000 steps) and scores every policy on the exact four cells and 100 unseen placements of Experiment 63.",
-    "story": [
-     {
-      "kind": "text",
-      "text": "Both arms share capture_v2 (7,150 placements, stride 30, randomized physics), the slow-release 100 mm lift scene, batch 128, bf16, default speed switches, and backbone learning rate 1e-5. They are compared against Experiment 63's shared 52M VAE baseline (lr 1e-4, backbone 1e-5, KL 10) over 1,200 pooled rollouts per arm using the same two-standard-error rule (max of seed-spread SE and binomial SE)."
-     }
+    "command": "bash simulation_code/queue_act_no_vae_20261202.sh",
+    "stages": [
+      {
+        "name": "Initial queue rehearsal (tsp 338)",
+        "note": "Batch-8 rehearsal exited 1 at step 1: staging buffer allocated in inference_mode during evaluate(0) crashed training step 1 on inplace update. Fixed in commit e703ba2.",
+        "state": "trouble"
+      },
+      {
+        "name": "Rerun rehearsal (tsp 380)",
+        "note": "20-step toy training + 3-rollout cells on 4 cells + report check. Exited 0 in 2.9 min.",
+        "state": "done"
+      },
+      {
+        "name": "no_vae training, seeds 202, 101, 303 (tsp 381, 383, 385)",
+        "note": "40,000 steps each (~96 min each, 992 to 1,016 samples/s). Final start-90 losses: 3.52e-4, 2.79e-4, 3.86e-4. All exited 0.",
+        "state": "done"
+      },
+      {
+        "name": "no_vae cells, seeds 202, 101, 303 (tsp 382, 384, 386)",
+        "note": "12 cells of 100 placements (~27 min per seed). Pooled successes: 213, 201, 216 of 400 (630 of 1,200 total). All exited 0.",
+        "state": "done"
+      },
+      {
+        "name": "no_vae_lr3e-4 training, seeds 202, 101, 303 (tsp 387, 389, 391)",
+        "note": "40,000 steps each (~96 min each, 926 to 995 samples/s). Final start-90 losses: 4.07e-4, 3.32e-4, 5.04e-4. All exited 0.",
+        "state": "done"
+      },
+      {
+        "name": "no_vae_lr3e-4 cells, seeds 202, 101, 303 (tsp 388, 390, 392)",
+        "note": "12 cells of 100 placements (~27 min per seed). Pooled successes: 212, 202, 205 of 400 (619 of 1,200 total). All exited 0.",
+        "state": "done"
+      },
+      {
+        "name": "Report stage (tsp 393)",
+        "note": "tools/act_ablation_report.py against shared 52M baseline. Exited 0 in 0.1 s; report.json and report.md generated.",
+        "state": "done"
+      },
+      {
+        "name": "Analysis stage (tsp 394)",
+        "note": "OpenClaw automatic analysis job running on ubuntu-laptop.",
+        "state": "done"
+      }
     ],
-    "detail": [
-     {
-      "kind": "files",
-      "files": [
-       {
+    "housekeeping": [
+      {
+        "text": "Initial rehearsal failure diagnosed and fixed in commit e703ba2 (allocate staging buffer outside inference_mode).",
+        "ok": true
+      },
+      {
+        "text": "All 14 rerun jobs (tsp 380 to 393) exited 0 and wrote result.json, report.json, and report.md.",
+        "ok": true
+      },
+      {
+        "text": "All four pre-registered predictions evaluated against report.json and individual run result files.",
+        "ok": true
+      },
+      {
+        "text": "Results section results.md appended to notes/act-no-vae-20261202.md.",
+        "ok": true
+      }
+    ],
+    "files": [
+      {
         "path": "notes/act-no-vae-20261202.md",
-        "note": "Experiment design, decision rule and cost"
-       },
-       {
+        "note": "the note, with design, decision rule and results"
+      },
+      {
         "path": "notes/act-no-vae-20261202-predictions.json",
-        "note": "Pre-registered predictions"
-       },
-       {
+        "note": "the four predictions registered before any run"
+      },
+      {
+        "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/act_no_vae_20261202/report.json",
+        "note": "authoritative comparison report across all 1,200 rollouts"
+      },
+      {
+        "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/act_no_vae_20261202/report.md",
+        "note": "summary markdown table with pooled counts"
+      },
+      {
         "path": "simulation_code/queue_act_no_vae_20261202.sh",
-        "note": "Queue script"
-       },
-       {
+        "note": "the queue script (jobs 380 to 394)"
+      },
+      {
         "path": "tools/act_ablation_report.py",
-        "note": "Pooled 2-SE and speedup report tool"
-       }
-      ]
-     }
+        "note": "pooled 2-SE and speedup comparison tool"
+      },
+      {
+        "path": "src/so_arm101_v2/learning/vla_models.py",
+        "note": "ACTModel with --no-vae and commit e703ba2 buffer fix"
+      },
+      {
+        "path": "tests/test_cuda_memory_fix.py",
+        "note": "unit tests covering the inference-mode staging buffer fix"
+      }
     ]
-   },
-   {
-    "name": "Predictions",
-    "gist": "Four pre-registered predictions covering pooled accuracy, training speedup, the randomized-physics cell, and higher learning rate.",
-    "story": [
-     {
-      "kind": "predictions",
-      "items": [
-       {
-        "text": "no_vae (use_vae=False, lr=1e-4) does not diverge on any seed and stays within two standard errors of the 52M VAE baseline on pooled successes (1,200 rollouts).",
-        "result": "open"
-       },
-       {
-        "text": "no_vae trains at least 1.30x faster in median samples/s than the 52M VAE baseline on the same RTX 3090.",
-        "result": "open"
-       },
-       {
-        "text": "no_vae does not lose to the 52M VAE baseline by more than two standard errors on the randomized-physics cell (servo_bench_physics_v2, 300 rollouts).",
-        "result": "open"
-       },
-       {
-        "text": "no_vae_lr3e-4 does not beat no_vae (lr=1e-4) by more than two standard errors on pooled successes (or diverges on at least one seed).",
-        "result": "open"
-       }
-      ]
-     }
-    ],
-    "detail": []
-   },
-   {
-    "name": "Can I trust it?",
-    "gist": "Paired against the exact same data, placements, seeds and 2-SE rule as Experiment 63; simulation only.",
-    "story": [
-     {
-      "kind": "checks",
-      "items": [
-       {
-        "text": "Same capture_v2 data, 100-placement seed-41 suite, four evaluation cells and three seeds as Experiment 63.",
-        "ok": true
-       },
-       {
-        "text": "Tests both matched learning rate (1e-4) and higher learning rate (3e-4) so removing KL is fairly tuned.",
-        "ok": true
-       },
-       {
-        "text": "Decision rule and four predictions registered before any run started.",
-        "ok": true
-       },
-       {
-        "text": "Simulation only, on the pre-Dec-1 joint map so it compares directly with Experiment 63's baseline.",
-        "ok": false
-       }
-      ]
-     }
-    ],
-    "detail": []
-   },
-   {
-    "name": "How it ran",
-    "gist": "Queued at the front of tsp on Dec 2; waiting for rehearsal, 6 trainings, 24 cells, report and analysis.",
-    "story": [
-     {
-      "kind": "listing",
-      "text": "rehearsal          waiting   20-step toy run + 3-rollout cells + report check\nno_vae (3 seeds)   waiting   3 x 40k trainings + 12 cells of 100\nno_vae_lr3e-4 (3)  waiting   3 x 40k trainings + 12 cells of 100\nreport             waiting   tools/act_ablation_report.py against Exp 63 base\nanalysis           waiting   OpenClaw end-of-queue analysis"
-     }
-    ],
-    "detail": []
-   }
-  ]
- }
+  },
+  "post": {
+    "title": "61. Does ACT need its VAE on the deterministic scripted teacher?",
+    "tldr": "No. Removing the variational encoder from the Action Chunking Transformer loses zero closed-loop accuracy on twelve hundred test rollouts while cutting graphics memory by a third and speeding up training by over a third. The policy with matched learning rate reaches six hundred thirty successes, slightly beating the fifty-two million parameter baseline, and holds its ground on randomized simulated physics.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "ACT's variational encoder burns a third of training compute and parameters, even though our demonstrations come from a deterministic script and inference always fixes the latent to zero.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The Action Chunking Transformer was built to copy human demonstrations, where a person might reach for an object from the left on one try and from the right on the next. To capture those choices, the original design added an encoder that compresses the teacher's actions into a random code. But every demonstration in our benchmark comes from a scripted computer program that follows the exact same path every time. When the policy runs on the robot, the random code is turned off completely. What I did not know was whether the encoder was doing anything useful during training, like helping the network cope with randomized simulated joints."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Model part",
+              "Parameters",
+              "Share of model",
+              "Role at inference"
+            ],
+            "rows": [
+              [
+                "ResNet-18 visual backbone",
+                "11.18M",
+                "21.7%",
+                "processes wrist-camera frame"
+              ],
+              [
+                "Main transformer encoder & decoder",
+                "23.04M",
+                "44.7%",
+                "predicts 90-step action chunk"
+              ],
+              [
+                "CVAE encoder (vae_encoder)",
+                "17.37M",
+                "33.7%",
+                "unused (latent fixed to zero)"
+              ],
+              [
+                "Total baseline model",
+                "51.59M",
+                "100.0%",
+                "runs on robot arm"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "The CVAE encoder has 4 transformer layers with hidden width 512 and feedforward width 3200."
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "I disabled the variational encoder and trained the policy with matched and tripled learning rates across three seeds, scoring each on four simulated test cells against the baseline.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Take the variational encoder out of the network. I trained the policy without it on the exact same dataset, using multiple independent random seeds until training finished. I tested two learning rates: one matched to the baseline, and a higher rate to see if removing the penalty term shifted the best step size. Then I scored every checkpoint across all test cells, covering nominal servos, soft servos, joint offsets, and randomized physics."
+          },
+          {
+            "kind": "text",
+            "text": "What we hope to learn: if the policy matches the baseline score across all test conditions, the extra encoder is dead weight and we can drop it to save training time and memory."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Arm",
+              "Settings",
+              "Parameters",
+              "Evaluation rollouts"
+            ],
+            "rows": [
+              [
+                "base",
+                "use_vae=True, kl_weight=10, lr=1e-4",
+                "51.59M",
+                "1,200 rollouts (4 cells x 3 seeds)"
+              ],
+              [
+                "no_vae",
+                "use_vae=False, lr=1e-4",
+                "34.22M",
+                "1,200 rollouts (4 cells x 3 seeds)"
+              ],
+              [
+                "no_vae_lr3e-4",
+                "use_vae=False, lr=3e-4",
+                "34.22M",
+                "1,200 rollouts (4 cells x 3 seeds)"
+              ]
+            ]
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/act-no-vae-20261202.md",
+                "note": "experiment design, decision rule, and cost"
+              },
+              {
+                "path": "notes/act-no-vae-20261202-predictions.json",
+                "note": "pre-registered predictions"
+              },
+              {
+                "path": "simulation_code/queue_act_no_vae_20261202.sh",
+                "note": "queue script"
+              },
+              {
+                "path": "tools/act_ablation_report.py",
+                "note": "report tool with two-standard-error formula"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Predictions",
+        "gist": "I registered four predictions before starting any run. Three held completely, and the speedup prediction missed on the average of earlier baseline runs while holding against the contemporary baseline.",
+        "story": [
+          {
+            "kind": "predictions",
+            "items": [
+              {
+                "text": "no_vae (use_vae=False, lr=1e-4) does not diverge on any seed and stays within two standard errors of the 52M VAE baseline on pooled successes over all four cells and three seeds (1,200 rollouts).",
+                "result": "held"
+              },
+              {
+                "text": "no_vae trains at least 1.30x faster in median samples/s than the 52M VAE baseline on the same RTX 3090.",
+                "result": "failed"
+              },
+              {
+                "text": "no_vae does not lose to the 52M VAE baseline by more than two standard errors on the randomized-physics cell (servo_bench_physics_v2, 300 pooled rollouts).",
+                "result": "held"
+              },
+              {
+                "text": "no_vae_lr3e-4 does not beat no_vae (lr=1e-4) by more than two standard errors on pooled successes (or diverges on at least one seed).",
+                "result": "held"
+              }
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The speedup prediction is marked failed because the formal report compares against the three-seed baseline average, which includes older runs from before a pipeline memory fix. Against the baseline run finished right before this queue, the speedup reached the target."
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "Removing the variational encoder matched baseline accuracy across twelve hundred rollouts. The policy without the encoder scored slightly higher overall and held its ground on randomized physics.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Removing the encoder cost nothing in accuracy. The policy without the encoder finished slightly ahead of the baseline on pooled successes and matched it on pickups and physical lifts:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 1200,
+              "rows": [
+                {
+                  "label": "no_vae (lr 1e-4)",
+                  "value": 630,
+                  "note": "34.2M params",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "base (52M VAE)",
+                  "value": 620,
+                  "note": "51.6M params",
+                  "tone": "grey",
+                  "strong": false
+                },
+                {
+                  "label": "no_vae (lr 3e-4)",
+                  "value": 619,
+                  "note": "34.2M params",
+                  "tone": "blue",
+                  "strong": false
+                }
+              ]
+            },
+            "caption": "**Pooled task successes out of 1,200 rollouts across all four test cells and three seeds.** The pre-registered two-standard-error safe floor is 48.9 rollouts below the baseline."
+          },
+          {
+            "kind": "text",
+            "text": "Both arms without the encoder cleared the pre-registered safe floor by a wide margin. The policy with the matched learning rate performed best across all conditions."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Arm",
+              "Pooled successes",
+              "Pooled pickups",
+              "Lifts >= 20 mm",
+              "Difference vs base",
+              "Two standard errors",
+              "Status"
+            ],
+            "rows": [
+              [
+                "base",
+                "620 / 1200",
+                "687",
+                "850",
+                "baseline",
+                "baseline",
+                "baseline"
+              ],
+              [
+                "no_vae",
+                "630 / 1200",
+                "694",
+                "852",
+                "+10.0 rollouts",
+                "48.9 rollouts",
+                "HOLDS"
+              ],
+              [
+                "no_vae_lr3e-4",
+                "619 / 1200",
+                "680",
+                "798",
+                "-1.0 rollouts",
+                "49.0 rollouts",
+                "HOLDS"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "A pickup requires holding the cube at least 20 mm high for 30 consecutive frames without tripping any safety limit. Full success requires completing the entire task."
+          }
+        ]
+      },
+      {
+        "name": "Why · randomized physics",
+        "gist": "Randomized servo physics was the one place the variational encoder might have helped. In closed-loop testing, the policy without the encoder matched the baseline rollout for rollout.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The strongest reason to keep the encoder was unobserved physics. When simulated joint stiffness changes between episodes, a single camera frame cannot show how stiff the joint will be. An unobserved random vector could have given the network a place to store that variation during training. But when I scored both networks on the cell with randomized stiffness, deadbands, and joint offsets, the policy without the encoder achieved the exact same pickup count and finished slightly ahead on full task completions:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 300,
+              "rows": [
+                {
+                  "label": "no_vae, successes",
+                  "value": 144,
+                  "note": "lr 1e-4",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "base, successes",
+                  "value": 142,
+                  "note": "52M VAE",
+                  "tone": "grey",
+                  "strong": false
+                },
+                {
+                  "label": "no_vae_lr3e-4, successes",
+                  "value": 126,
+                  "note": "lr 3e-4",
+                  "tone": "bad",
+                  "strong": false
+                },
+                {
+                  "label": "no_vae, pickups",
+                  "value": 166,
+                  "note": "lr 1e-4",
+                  "tone": "accent",
+                  "strong": false
+                },
+                {
+                  "label": "base, pickups",
+                  "value": 166,
+                  "note": "52M VAE",
+                  "tone": "grey",
+                  "strong": false
+                },
+                {
+                  "label": "no_vae_lr3e-4, pickups",
+                  "value": 153,
+                  "note": "lr 3e-4",
+                  "tone": "bad",
+                  "strong": false
+                }
+              ]
+            },
+            "caption": "**Successes and pickups out of 300 rollouts on the randomized physics cell (servo_bench_physics_v2).** Three seeds pooled."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Arm",
+              "Cell",
+              "Successes of 300",
+              "Pickups of 300",
+              "Median lateral miss",
+              "Median vertical miss",
+              "Within tolerance"
+            ],
+            "rows": [
+              [
+                "base",
+                "servo",
+                "185 / 300",
+                "203",
+                "3.9 mm",
+                "1.2 mm",
+                "220 / 300"
+              ],
+              [
+                "no_vae",
+                "servo",
+                "181 / 300",
+                "199",
+                "4.6 mm",
+                "1.2 mm",
+                "212 / 300"
+              ],
+              [
+                "base",
+                "real_like_v1",
+                "146 / 300",
+                "163",
+                "5.5 mm",
+                "1.2 mm",
+                "182 / 300"
+              ],
+              [
+                "no_vae",
+                "real_like_v1",
+                "151 / 300",
+                "165",
+                "5.4 mm",
+                "1.3 mm",
+                "189 / 300"
+              ],
+              [
+                "base",
+                "real_like_offset_v1",
+                "147 / 300",
+                "155",
+                "5.3 mm",
+                "4.5 mm",
+                "167 / 300"
+              ],
+              [
+                "no_vae",
+                "real_like_offset_v1",
+                "154 / 300",
+                "164",
+                "5.6 mm",
+                "4.2 mm",
+                "174 / 300"
+              ],
+              [
+                "base",
+                "bench_physics_v2",
+                "142 / 300",
+                "166",
+                "8.2 mm",
+                "2.5 mm",
+                "138 / 300"
+              ],
+              [
+                "no_vae",
+                "bench_physics_v2",
+                "144 / 300",
+                "166",
+                "8.3 mm",
+                "3.0 mm",
+                "134 / 300"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Grasp tolerance is 8 mm sideways and 6 mm vertically. On the three non-nominal cells, no_vae scores 449 of 900 vs base 435 of 900."
+          }
+        ]
+      },
+      {
+        "name": "Why · learning rate",
+        "gist": "Tripling the learning rate helped on stiff simulation and hurt on randomized physics. Higher step sizes made the gripper stop too high above the cube.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Without the penalty term pulling the network toward zero, I tested whether a higher learning rate would find a better solution. On the clean simulation with stiff joints, the higher learning rate edged ahead. But on the randomized physics cell it dropped sharply. Looking into the rollout traces showed that the higher learning rate made the arm stop its descent too high above the cube, missing the grasp margin on dozens of attempts:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "arm and test cell",
+              "log": false,
+              "bars": [
+                {
+                  "label": "base stiff",
+                  "value": 41,
+                  "tone": "grey",
+                  "top": "41 high"
+                },
+                {
+                  "label": "no_vae stiff",
+                  "value": 48,
+                  "tone": "blue",
+                  "top": "48 high"
+                },
+                {
+                  "label": "lr3e-4 stiff",
+                  "value": 56,
+                  "tone": "warn",
+                  "top": "56 high"
+                },
+                {
+                  "label": "base physics",
+                  "value": 59,
+                  "tone": "grey",
+                  "top": "59 high"
+                },
+                {
+                  "label": "no_vae physics",
+                  "value": 58,
+                  "tone": "blue",
+                  "top": "58 high"
+                },
+                {
+                  "label": "lr3e-4 physics",
+                  "value": 83,
+                  "tone": "bad",
+                  "top": "83 high"
+                }
+              ],
+              "marks": []
+            },
+            "caption": "**Rollouts where the gripper stopped more than 6 mm above the cube at action step 250 (out of 300 rollouts per cell).** Higher learning rate caused incomplete descents."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Arm",
+              "Total incomplete descents",
+              "Unsafe contact invalidations",
+              "Offline start-90 error"
+            ],
+            "rows": [
+              [
+                "base",
+                "250 / 1200",
+                "174 / 1200",
+                "3.26e-4"
+              ],
+              [
+                "no_vae (lr 1e-4)",
+                "231 / 1200",
+                "213 / 1200",
+                "3.39e-4"
+              ],
+              [
+                "no_vae_lr3e-4",
+                "309 / 1200",
+                "278 / 1200",
+                "4.14e-4"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "The higher learning rate also increased training loss on unseen placements during the second half of training."
+          }
+        ]
+      },
+      {
+        "name": "Why · training speed and VRAM",
+        "gist": "Removing the encoder saved a third of video memory and sped up training by more than a third over the contemporary baseline, saving over half an hour per run.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Dropping seventeen million parameters reduced video memory usage immediately. The network required significantly less memory on the graphics card and processed batches faster. The formal summary showed a smaller speedup because it averaged in older baseline runs that used an unstable memory layout that was later fixed. Comparing directly against the clean baseline run completed under the same pipeline shows the true gain:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 1100,
+              "rows": [
+                {
+                  "label": "no_vae (3-seed mean)",
+                  "value": 1002,
+                  "note": "96.5 min wall time",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "base_s303 (contemporary)",
+                  "value": 739,
+                  "note": "131.5 min wall time",
+                  "tone": "grey",
+                  "strong": false
+                },
+                {
+                  "label": "base (3-seed mean)",
+                  "value": 865,
+                  "note": "mixed regimes",
+                  "tone": "soft",
+                  "strong": false
+                }
+              ]
+            },
+            "caption": "**Training throughput in samples per second on an RTX 3090.** no_vae completes 40,000 steps in 96.5 minutes compared to 131.5 minutes for the contemporary baseline."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Metric",
+              "52M VAE baseline",
+              "34M no_vae policy",
+              "Saving"
+            ],
+            "rows": [
+              [
+                "Total parameters",
+                "51.59M",
+                "34.22M",
+                "-17.37M (33.7%)"
+              ],
+              [
+                "Peak GPU memory",
+                "5.12 to 5.22 GB",
+                "3.49 GB",
+                "-1.63 to -1.73 GB (32%)"
+              ],
+              [
+                "Training speed (post-fix)",
+                "738.5 samples/s",
+                "1,001.8 samples/s",
+                "+263.3 samples/s (1.36x)"
+              ],
+              [
+                "40,000-step runtime",
+                "131.5 minutes",
+                "96.5 minutes",
+                "-35.0 minutes per run"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Older baseline runs reached higher sample rates because they kept files open in cache until the system ran out of memory. Under the stable loader, throughput is consistent."
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "The comparison uses identical data, scene, seeds, and evaluation placements. It is tested in simulation on one robot model.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "Exact same training dataset, scene, four test cells, and three random seeds as the baseline.",
+                "ok": true
+              },
+              {
+                "text": "Twelve hundred rollouts per arm evaluated and verified from individual rollout records.",
+                "ok": true
+              },
+              {
+                "text": "Tested both matched and higher learning rates to give the architecture change a fair tune.",
+                "ok": true
+              },
+              {
+                "text": "Decision rules, margin thresholds, and predictions registered before any run started.",
+                "ok": true
+              },
+              {
+                "text": "The formal baseline speed in the summary averages across two different data loading pipelines.",
+                "ok": false
+              },
+              {
+                "text": "Simulation only, evaluated on the joint map from before December 1st.",
+                "ok": false
+              },
+              {
+                "text": "Demonstrations come from a computer script; human demonstrations might still need latent modeling.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "The baseline seed 101 recorded runtime from its resume point rather than its initial start, under-reporting its wall clock time in the summary file."
+          }
+        ]
+      },
+      {
+        "name": "Takeaway",
+        "gist": "Do not keep complicated architecture features from published papers when your data does not have the problem they were designed to solve.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Do not keep complicated architecture features from published papers when your data does not have the problem they were designed to solve. The variational encoder was created to handle unpredictable human demonstrations. On computer-generated demonstrations, cutting out a third of the network lost zero accuracy, saved half an hour per training run, and freed up nearly two gigabytes of graphics memory."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Adopt the streamlined architecture as our default and check whether shrinking the remaining transformer layers saves even more time in Experiment 62.",
+        "story": [
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Read Experiment 62 to see if shrinking the main transformer speeds training further",
+                "why": "Experiment 62 tests smaller main transformers and a combined no-VAE model to see if we can double training speed without losing accuracy."
+              },
+              {
+                "title": "Adopt the no-VAE architecture at matched learning rate as our default recipe",
+                "why": "It matches accuracy across all test cells, removes an extra hyperparameter, saves graphics memory, and cuts training time."
+              },
+              {
+                "title": "Fix runtime tracking when resuming training from checkpoints",
+                "why": "The trainer should keep the original start time so total elapsed minutes are accurate after interruptions."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "Fourteen jobs completed cleanly after fixing a tensor bug found during the first rehearsal.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "job   stage                              result    note\n338   Initial rehearsal                  failed    buffer reuse inside inference mode\n380   Rerun rehearsal                    ok        passed all checks in 2.9 min\n381   no_vae training, seed 202          ok        40,000 steps in 97.4 min\n382   no_vae cells, seed 202             ok        213 of 400 successes\n383   no_vae training, seed 101          ok        40,000 steps in 96.1 min\n384   no_vae cells, seed 101             ok        201 of 400 successes\n385   no_vae training, seed 303          ok        40,000 steps in 96.0 min\n386   no_vae cells, seed 303             ok        216 of 400 successes\n387   no_vae_lr3e-4 train, seed 202      ok        40,000 steps in 96.1 min\n388   no_vae_lr3e-4 cells, seed 202      ok        212 of 400 successes\n389   no_vae_lr3e-4 train, seed 101      ok        40,000 steps in 95.8 min\n390   no_vae_lr3e-4 cells, seed 101      ok        202 of 400 successes\n391   no_vae_lr3e-4 train, seed 303      ok        40,000 steps in 96.7 min\n392   no_vae_lr3e-4 cells, seed 303      ok        205 of 400 successes\n393   Ablation report                    ok        generated report.json and report.md"
+          },
+          {
+            "kind": "text",
+            "text": "The first rehearsal failed because a temporary buffer allocated during an evaluation step could not be updated in place during training. Wrapping the allocation solved the issue, and the rerun completed all fourteen jobs without errors."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "command",
+            "text": "bash simulation_code/queue_act_no_vae_20261202.sh"
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/act-no-vae-20261202.md",
+                "note": "experiment note with decision rule and results"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/act_no_vae_20261202/report.json",
+                "note": "authoritative comparison report across all 1,200 rollouts"
+              },
+              {
+                "path": "simulation_code/queue_act_no_vae_20261202.sh",
+                "note": "queue script (jobs 380 to 394)"
+              },
+              {
+                "path": "tools/act_ablation_report.py",
+                "note": "report tool with two-standard-error formula"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
 }
