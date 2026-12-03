@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Experiment 75: the ACT retrained on the corrected joint map (2026-12-01, notes/corrected-map-retrain-20261201.md).
+# Experiment 77: the ACT retrained on the corrected joint map (2026-12-01, notes/corrected-map-retrain-20261201.md).
 # The bubble-level check (experiment 70) found the joint zeros 8 to 17 degrees off; every capture and policy so far was
 # made on that geometry. This records the data again on the corrected scene and trains the real-arm candidate on it.
 #
-#   suite    100 placements for this scene, screened with the teacher (seed 41, as experiment 61's): CPU
+#   suite    100 placements for this scene, screened with the teacher (seed 41, as experiment 63's): CPU
 #   rehearse every path below on toy sizes, under rehearsal/ (nothing in it may be quoted); everything waits for it
 #   capture  7,200 placements, a frame every 30 actions, randomized physics v2, plus its own held-out set (seed 8)
-#   train    three seeds (202, 101, 303) at the settings experiment 61's gate has chosen when the job STARTS
+#   train    three seeds (202, 101, 303) at the settings experiment 63's gate has chosen when the job STARTS
 #            (tools/act_baseline_settings.py); today's settings (lr 1e-4, backbone 1e-5, KL 10, 40,000 steps) if the gate
 #            has not been written yet. Which one was used is recorded in runs/<name>/settings_source.txt.
 #   cells    every policy: servo, real_like_v1, bench_physics_v2 at execute 30 on the 100 placements
@@ -35,7 +35,7 @@ LOG=$ROOT/artifacts/so_arm101_v2/bench_pick_replace_v1/QUEUE_LOG.txt
 SELF=$ROOT/simulation_code/queue_corrected_map_retrain_20261201.sh
 NOTE=notes/corrected-map-retrain-20261201.md
 PREDICTIONS=notes/corrected-map-retrain-20261201-predictions.json
-EXPERIMENT=75
+EXPERIMENT=77
 TRANCHE=corrected-map-retrain-20261201
 TRAINER=${CMR_TRAINER:-$ENVV $PY -u $ROOT/tools/vla_finetune.py --model act}
 EVAL=${CMR_EVAL:-$ENVV $PY -u $ROOT/tools/eval_policy.py --kind vla}
@@ -52,9 +52,9 @@ settings() {   # the flags for a training, and where they came from
   local flags
   if [ ${#REH[@]} -gt 0 ]; then FLAGS="--lr 1e-4 --backbone-lr 1e-5 --kl-weight 10 --steps 20"; SOURCE="rehearsal"; return; fi
   if flags=$($PY "$ROOT/tools/act_baseline_settings.py" --gate "$GATE61" --flags 2>/dev/null) && [ -n "$flags" ]; then
-    FLAGS=$flags; SOURCE="experiment 61's gate ($GATE61)"
+    FLAGS=$flags; SOURCE="experiment 63's gate ($GATE61)"
   else
-    FLAGS=$DEFAULT_FLAGS; SOURCE="today's settings (experiment 61's gate was not written when this training started)"
+    FLAGS=$DEFAULT_FLAGS; SOURCE="today's settings (experiment 63's gate was not written when this training started)"
   fi
 }
 
@@ -192,7 +192,7 @@ ANALYSIS=$(q analysis $(me analysis "$FIRST-$REPORT")); IDS+=("$ANALYSIS")
 if [ $FRONT = 1 ] && [ $DRY = 0 ]; then      # tsp -u puts one job at the head of the queue: last job first keeps the order
   for (( i=${#IDS[@]}-1; i>=0; i-- )); do tsp -u "${IDS[$i]}" >/dev/null; done
 fi
-MSG="corrected-map retrain (experiment 75) queued$([ $FRONT = 1 ] && echo ' at the FRONT'): suite $FIRST, capture $CAPJOB, rehearsal gate $GATE, ${#SEEDS[@]} trainings with cells (the last $LAST), report $REPORT, analysis $ANALYSIS"
+MSG="corrected-map retrain (experiment 77) queued$([ $FRONT = 1 ] && echo ' at the FRONT'): suite $FIRST, capture $CAPJOB, rehearsal gate $GATE, ${#SEEDS[@]} trainings with cells (the last $LAST), report $REPORT, analysis $ANALYSIS"
 if [ $DRY = 1 ]; then echo "(dry run) $MSG"; else echo "[$(date '+%F %T')] $MSG" | tee -a "$LOG"; fi
 echo "QUEUED_JOBS=$FIRST-$REPORT"
 echo "ANALYSIS_JOB=$ANALYSIS"

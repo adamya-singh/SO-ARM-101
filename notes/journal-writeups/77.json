@@ -65,7 +65,7 @@
     "note": "the queue script the journal sends"
    },
    {
-    "path": "notes/journal-writeups/75.launch.json",
+    "path": "notes/journal-writeups/77.launch.json",
     "note": "the launch file: script, results folder, live charts"
    },
    {
@@ -79,7 +79,7 @@
   ]
  },
  "post": {
-  "title": "75. Does the ACT still learn the cube task when it is retrained on the corrected joint map?",
+  "title": "77. Does the ACT still learn the cube task when it is retrained on the corrected joint map?",
   "tldr": "Not run yet. It is rehearsed and ready to send to the GPU queue: the rehearsal passed on Dec 1 on the corrected scene. It will tell us whether the corrected simulator still gives a policy as good as before, which is the policy the real arm gets next.",
   "sections": [
    {
@@ -137,7 +137,7 @@
     "story": [
      {
       "kind": "text",
-      "text": "I rebuild the scene with the corrected joint map and the servo model re-fitted through it. The scripted teacher records new demonstrations there. I train the ACT (the small transformer policy that predicts a chunk of joint commands from the camera image) on three seeds, at the settings experiment 61's gate has chosen when each training starts. Each policy then runs 100 cube placements it never saw, in three conditions: the measured servos, real-like servos, and randomized physics."
+      "text": "I rebuild the scene with the corrected joint map and the servo model re-fitted through it. The scripted teacher records new demonstrations there. I train the ACT (the small transformer policy that predicts a chunk of joint commands from the camera image) on three seeds, at the settings experiment 63's gate has chosen when each training starts. Each policy then runs 100 cube placements it never saw, in three conditions: the measured servos, real-like servos, and randomized physics."
      },
      {
       "kind": "text",
@@ -170,10 +170,10 @@
        ],
        [
         "Training",
-        "ACT, seeds 202, 101, 303; experiment 61's chosen settings"
+        "ACT, seeds 202, 101, 303; experiment 63's chosen settings"
        ],
        [
-        "If 61's gate is not written",
+        "If 63's gate is not written",
         "lr 1e-4, backbone 1e-5, KL weight 10, 40,000 steps"
        ],
        [
@@ -200,7 +200,7 @@
       "kind": "predictions",
       "items": [
        {
-        "text": "The pooled success rate over three seeds and three conditions is within two standard errors of experiment 61's base arm on the old scene.",
+        "text": "The pooled success rate over three seeds and three conditions is within two standard errors of experiment 63's base arm on the old scene.",
         "result": "open"
        },
        {
@@ -227,7 +227,7 @@
    },
    {
     "name": "Acceptance rule",
-    "gist": "The best seed goes to a live trial if the pooled score is no worse than experiment 61's base arm on the old scene, give or take two standard errors.",
+    "gist": "The best seed goes to a live trial if the pooled score is no worse than experiment 63's base arm on the old scene, give or take two standard errors.",
     "story": [
      {
       "kind": "text",
@@ -235,7 +235,7 @@
      },
      {
       "kind": "text",
-      "text": "**Accepted.** Accepted for a live trial if the pooled success rate is within two standard errors of experiment 61's base arm on the old scene, or above it. The retrain is not meant to score higher in simulation. A clearly lower score would mean the new scene broke something."
+      "text": "**Accepted.** Accepted for a live trial if the pooled success rate is within two standard errors of experiment 63's base arm on the old scene, or above it. The retrain is not meant to score higher in simulation. A clearly lower score would mean the new scene broke something."
      }
     ],
     "detail": []
@@ -284,7 +284,7 @@
         "ok": false
        },
        {
-        "text": "The comparison is against experiment 61's base arm on the old scene, a different scene.",
+        "text": "The comparison is against experiment 63's base arm on the old scene, a different scene.",
         "ok": false
        },
        {
@@ -330,7 +330,7 @@
         "note": "the queue script the journal sends"
        },
        {
-        "path": "notes/journal-writeups/75.launch.json",
+        "path": "notes/journal-writeups/77.launch.json",
         "note": "the launch file: script, results folder, live charts"
        },
        {

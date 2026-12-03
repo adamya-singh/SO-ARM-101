@@ -1,6 +1,6 @@
 # Does training order matter? The same test on matched data (2026-11-28)
 
-Experiment 63, a redo of experiment 59. Queue: `simulation_code/queue_training_order_redo_20261128.sh`. Results
+Experiment 65, a redo of experiment 59. Queue: `simulation_code/queue_training_order_redo_20261128.sh`. Results
 folder: `artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/training_order_redo_20261128` (`report.json`).
 Everything above "Results" was written before any run started. The question, the arms and the measures are those of
 `notes/training-order-20261127.md`; this note says only what changes and why.
@@ -11,7 +11,7 @@ Experiment 59 came out "order hurts": the policy that learned the approach first
 nothing on soft servos, while the two other orders scored in the thirties. It used the same two captures as
 experiment 58, stored at different frame spacings (a frame every 18 actions for the stiff whole demonstrations, every
 30 for the rest), two seeds, and experiment 58's test policy as its reference. Experiment 58 is being redone on
-matched captures (experiment 62), so its reference goes with it.
+matched captures (experiment 64), so its reference goes with it.
 
 There is a second, bigger problem, found when experiment 59 was written up. A run that starts from another run's
 weights keeps that run's input scaling. The approach-only data stops at action 250, so in it the episode-progress
@@ -22,16 +22,16 @@ and not the order. Nobody has rerun it fixed, so experiment 59 leaves the questi
 
 ## What changes
 
-- **Stiff whole demonstrations come from `cap2400_s30`**, the capture experiment 62 records, stored every 30 actions
+- **Stiff whole demonstrations come from `cap2400_s30`**, the capture experiment 64 records, stored every 30 actions
   like the others.
 - **One input scaling for every run.** Every first half and every second half is given the statistics file of
-  experiment 62, computed once from all three captures, so the reference and every arm here scale their inputs the
+  experiment 64, computed once from all three captures, so the reference and every arm here scale their inputs the
   same way. The rehearsal checks that an approach-only run and a mixed run end up with identical statistics.
 - **Three seeds** (202, 101, 303).
 - **Both replanning intervals** (every 30 and every 90 actions). Experiment 59 ran every 30 only.
-- **Settings come from experiment 61's gate**, read when each job starts. Each half is a quarter of the gate's step
+- **Settings come from experiment 63's gate**, read when each job starts. Each half is a quarter of the gate's step
   count, which keeps experiment 59's ratio (two halves of 10,000 against a 40,000-step reference).
-- **The reference is experiment 62's test policy**, three seeds.
+- **The reference is experiment 64's test policy**, three seeds.
 - **Pickups at 15 mm** are reported next to the contract's 20 mm.
 
 The arms are unchanged: approach first then everything; whole pick-up first then everything; everything mixed in both
@@ -48,7 +48,7 @@ Successes of 100 on the soft scene, replanning every 30, mean of the three seeds
 
 ## What it costs
 
-9 first halves, 12 second halves and 48 evaluation cells of 100 placements, after experiment 62 on the one RTX 3090.
+9 first halves, 12 second halves and 48 evaluation cells of 100 placements, after experiment 64 on the one RTX 3090.
 The measured time is in the Results section once the rehearsal has run. Nothing was cut to make it fit.
 
 ## Predictions (registered in `training-order-redo-20261128-predictions.json`)

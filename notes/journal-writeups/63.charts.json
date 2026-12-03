@@ -1,6 +1,6 @@
 {
  "experiment": "63",
- "results": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/training_order_redo_20261128",
+ "results": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/act_baseline_redo_20261128",
  "wandb": {
   "entity": "7adamyasingh-rutgers-university",
   "project": "so-arm101-v2-scaling",
@@ -8,14 +8,14 @@
  },
  "charts": [
   {
-   "key": "heldout-arms",
-   "title": "Held-out loss, every run, seed 202",
-   "caption": "First halves (first_a, first_b, first_ab) and second halves (low_first, high_first, mixed, low_then_high) on seed 202; a second half restarts at step 0 from its first half. Lower is better. first_a is scored on the mixed-servo recording of the held-out placements.",
+   "key": "heldout-today",
+   "title": "Held-out loss, today's settings",
+   "caption": "Error on 10 placements the policy never trained on, for today's settings (learning rate 1e-4, backbone 1e-5, KL 10) on its three seeds. Lower is better. Watch how far apart the seeds end: prediction 5 says their success counts differ by 30 or more of 400.",
    "metrics": [
     "02_generalisation/heldout_start_90"
    ],
    "x": "03_training/step",
-   "runs": "*_s202",
+   "runs": "lr1e-4_bb1e-5_kl10_steps40000_s*",
    "lineBy": "run",
    "log": true,
    "good": "down",
@@ -27,14 +27,14 @@
    ]
   },
   {
-   "key": "heldout-order",
-   "title": "Held-out loss, approach first against pick-up first",
-   "caption": "Second halves of low_first (approach first) and high_first (pick-up first), three seeds each. Lower is better. In experiment 59 approach-first was hurt by its input scaling; now both share one scaling, so watch whether low_first starts and ends near high_first.",
+   "key": "heldout-fast",
+   "title": "Held-out loss at learning rate 3e-4",
+   "caption": "The same error for the 18 runs at the highest learning rate. A run whose final value is over ten times its lowest has diverged, and its setting is out (prediction 2 says one will). By Dec 2 the backbone-1e-4 runs had turned back up: look for curves that rise.",
    "metrics": [
     "02_generalisation/heldout_start_90"
    ],
    "x": "03_training/step",
-   "runs": "*_first_s*",
+   "runs": "lr3e-4_*",
    "lineBy": "run",
    "log": true,
    "good": "down",
@@ -46,14 +46,33 @@
    ]
   },
   {
-   "key": "heldout-mixed",
-   "title": "Held-out loss, mixed",
-   "caption": "Mixed (everything in both halves), three seeds: the arm approach-first is judged against, and the one prediction 4 compares, at half the training, with experiment 62's full-length test arm. Lower is better.",
+   "key": "heldout-length",
+   "title": "Held-out loss at 80,000 steps",
+   "caption": "The chosen setting trained twice as long, three seeds; empty until the sweep is selected. Lower is better. 80,000 replaces 40,000 only if it wins on rollouts (prediction 3: it does not). Watch whether the curve still falls after step 40,000.",
    "metrics": [
     "02_generalisation/heldout_start_90"
    ],
    "x": "03_training/step",
-   "runs": "mixed_s*",
+   "runs": "*_steps80000_s*",
+   "lineBy": "run",
+   "log": true,
+   "good": "down",
+   "marks": [
+    {
+     "y": 0.00036,
+     "label": "CNN-4800 run's held-out error (reference)"
+    }
+   ]
+  },
+  {
+   "key": "heldout-prev",
+   "title": "Held-out loss with previous commands",
+   "caption": "The chosen setting and length with the last three commands as an extra input, three seeds; these run last. Lower is better, but the decision is rollouts on randomized physics (prediction 4: no help). A curve far from its base runs means the input changed training.",
+   "metrics": [
+    "02_generalisation/heldout_start_90"
+   ],
+   "x": "03_training/step",
+   "runs": "*_prev_s*",
    "lineBy": "run",
    "log": true,
    "good": "down",
@@ -67,7 +86,7 @@
   {
    "key": "loss",
    "title": "Training loss, every run",
-   "caption": "Error on each run's own training data, all 21 runs (past 8 lines they are drawn thin and grey). It should fall steadily. Each second half starts again at step 0 and should begin below its first half's start. A line that jumps up or stops early is a run that diverged or crashed: read its name.",
+   "caption": "Error on each run's own training data, all 60 runs (past 8 lines they are drawn thin and grey). It should fall steadily. A line that jumps up or stops early is a run that diverged or crashed: read its name.",
    "metrics": [
     "03_training/loss"
    ],
@@ -81,7 +100,7 @@
   {
    "key": "grad",
    "title": "Gradient size, every run",
-   "caption": "How hard each training step pushes the weights, all 21 runs. It settles low after the first steps. A climb by orders of magnitude means the run is blowing up, usually just before its loss does.",
+   "caption": "How hard each training step pushes the weights, all 60 runs. It settles low after the first steps. A climb by orders of magnitude means the run is blowing up, usually just before its loss does. By Dec 2, lr3e-4_bb1e-4_kl10 on seed 101 had reached 1e14.",
    "metrics": [
     "03_training/grad_norm"
    ],

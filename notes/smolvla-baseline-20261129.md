@@ -1,6 +1,6 @@
 # The SmolVLA baseline, tuned the way the ACT was (2026-11-29)
 
-Experiment 71, a redo of the SmolVLA half of experiment 56. Queue: `simulation_code/queue_vla_baselines_20261129.sh smolvla`.
+Experiment 73, a redo of the SmolVLA half of experiment 56. Queue: `simulation_code/queue_vla_baselines_20261129.sh smolvla`.
 Results folder: `artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/smolvla_baseline_20261129` (`selection.json`,
 `report.json`). Everything above "Results" was written before any run started.
 
@@ -16,12 +16,12 @@ times. It scored 14 of 30 against the ACT's 21 and 24. That comparison does not 
 - It had seen 0.96 M samples against the ACT's 5.12 M.
 - No setting was ever varied, and there is one seed.
 
-The ACT got a full sweep in experiment 61 (`notes/act-baseline-redo-20261128.md`). The user asked on 2026-11-29 for
-SmolVLA and pi0.5 to get the same treatment. This is SmolVLA's; pi0.5's is experiment 72.
+The ACT got a full sweep in experiment 63 (`notes/act-baseline-redo-20261128.md`). The user asked on 2026-11-29 for
+SmolVLA and pi0.5 to get the same treatment. This is SmolVLA's; pi0.5's is experiment 74.
 
 ## The design
 
-Same data, scene, test placements and rules as experiment 61, so the three models are judged alike:
+Same data, scene, test placements and rules as experiment 63, so the three models are judged alike:
 `offset_prevcmd_20261118/capture_v2` (7,150 placements, a frame every 30 actions, servo strength drawn per episode),
 the slow-release 100 mm lift scene on the measured servos.
 
@@ -29,11 +29,11 @@ the slow-release 100 mm lift scene on the measured servos.
    steps on three seeds (202, 101, 303). 18 runs. Batch 64 is two micro-batches of 32 per step, so it fits the same
    memory and sees twice the samples per step. Everything else is experiment 56's: frozen vision-language model,
    warm-up 1,000 steps, cosine schedule to a tenth, random shift 12 px, 10 denoising steps.
-2. **Evaluation.** Every policy runs experiment 61's 100 unseen placements (its suite, seed 41) on each of its four
+2. **Evaluation.** Every policy runs experiment 63's 100 unseen placements (its suite, seed 41) on each of its four
    cells (the measured servos; real-like servos; real-like servos with joint offsets; randomized physics),
    replanning every 30 actions. 1,200 rollouts per setting over its three seeds.
 3. **Length.** The chosen setting is also trained at 120,000 steps on the three seeds.
-4. **Against the ACT.** The chosen SmolVLA is set beside experiment 61's chosen ACT on the same cells.
+4. **Against the ACT.** The chosen SmolVLA is set beside experiment 63's chosen ACT on the same cells.
 
 Why these two knobs: the learning rate is the setting every fine-tune is most sensitive to, and experiment 56's
 curves say the model wanted more samples, which batch size and length both give. Why 60,000 steps: twice experiment
@@ -42,12 +42,12 @@ length is a judgement from one earlier curve, not a measured optimum.
 
 Not in this experiment, on purpose: unfreezing the vision-language model (the trainer has no such mode and SmolVLA's
 own recipe keeps it frozen), the number of denoising steps, reinforcement learning on top (experiment 56 gained 5 of
-30 from it), and the previous-commands and joint-offset arms of experiment 61 (the trainer supports them for the ACT
+30 from it), and the previous-commands and joint-offset arms of experiment 63 (the trainer supports them for the ACT
 only). Each would be its own experiment.
 
 ## The rules, written first
 
-They are experiment 61's, applied by `tools/vla_baseline_select.py` with the same code:
+They are experiment 63's, applied by `tools/vla_baseline_select.py` with the same code:
 
 - **Which setting.** Settings where any seed diverges are out (a loss that is not finite, or a final held-out loss
   more than ten times its minimum). The rest are ranked by pooled successes over the four cells and three seeds. The
@@ -62,8 +62,8 @@ They are experiment 61's, applied by `tools/vla_baseline_select.py` with the sam
 
 ## What it costs
 
-21 trainings and 84 evaluation cells of 100 placements, on the one RTX 3090, one job at a time, after experiments 61
-to 63. Estimated from experiment 56's log, before any speed work on this trainer:
+21 trainings and 84 evaluation cells of 100 placements, on the one RTX 3090, one job at a time, after experiments 63
+to 65. Estimated from experiment 56's log, before any speed work on this trainer:
 
 - Training runs at about 75 samples a second, so a 60,000-step run takes about 7 hours at batch 32 and 14 at batch
   64. The sweep is about 192 hours; the three longer runs are 43 to 85 hours, depending on the batch size chosen.

@@ -1,6 +1,6 @@
 # The tuned ACT baseline, done properly (2026-11-28)
 
-Experiment 61, a full redo of experiment 51. Queue: `simulation_code/queue_act_baseline_redo_20261128.sh`. Results
+Experiment 63, a full redo of experiment 51. Queue: `simulation_code/queue_act_baseline_redo_20261128.sh`. Results
 folder: `artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/act_baseline_redo_20261128` (`selection.json`,
 `matrix.json`, `gate.json`). Everything above "Results" was written before any run started, except the parts dated
 2026-11-29: that day the two joint-offset arms were withdrawn before they ran, and a teacher-label arm was designed to
@@ -65,7 +65,7 @@ compared with a run from before that change.
 ## The gate
 
 After the report, `tools/act_baseline_gate.py` writes `gate.json`: the chosen settings and length, whether they differ
-from today's, the numbers behind it, and which finished experiments it recommends redoing. Experiments 62 and 63 (the
+from today's, the numbers behind it, and which finished experiments it recommends redoing. Experiments 64 and 65 (the
 redos of 58 and 59) read their settings from this file when their jobs start, so they cannot end up on stale
 settings. If the settings change, the gate recommends redoing experiment 53; that decision is the user's. Experiment
 56's ACT rows are replaced by this experiment's base runs either way.
@@ -76,7 +76,7 @@ settings. If the settings change, the gate recommends redoing experiment 53; tha
 placements, on the one RTX 3090, one job at a time. Since 2026-11-29: 57 trainings and 240 cells without the two
 offset arms (about 12 hours less at 40,000 steps: a training measured 1 h 40 min and a policy's four cells 24 min),
 before the teacher-label arm below is added. The measured time is in the Results section once the rehearsal
-has run. It blocks the planned experiments 64 to 69 and everything else on that GPU until it finishes. Nothing was
+has run. It blocks the planned experiments 66 to 72 and everything else on that GPU until it finishes. Nothing was
 cut to make it fit.
 
 ## Predictions (registered in `act-baseline-redo-20261128-predictions.json`)
@@ -121,7 +121,7 @@ the readings should be here". Before the jaws touch the cube that is the right c
 
 **Arms** (chosen setting and length, seeds 202, 101, 303, no previous commands):
 - `shift`: trained on `capture_v4`, 7,200 placements recorded by the teacher under `bench_physics_v4`. This is the
-  plain retrain that journal experiment 75 planned. It is here because without it a win for the labels cannot be
+  plain retrain that journal experiment 77 planned. It is here because without it a win for the labels cannot be
   told from a win for simply training with the pose shifted.
 - `label1`: `capture_v4` plus round 1 of labels: each seed's `shift` policy drives 2,400 new placements under
   `bench_physics_v4`, replanning every 30 actions; trained from scratch on both.

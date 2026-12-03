@@ -1,5 +1,5 @@
 {
- "experiment": "71",
+ "experiment": "73",
  "results": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/smolvla_baseline_20261129",
  "wandb": {
   "entity": "7adamyasingh-rutgers-university",

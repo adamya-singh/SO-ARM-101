@@ -1,4 +1,4 @@
-"""tools/claude_arm.py (journal experiment 76) on the corrected geometry: kinematics, IK, the height floor, the dry run.
+"""tools/claude_arm.py (journal experiment 78) on the corrected geometry: kinematics, IK, the height floor, the dry run.
 
 No serial port: the arm is replaced by a fake that only reports a pose.
 """

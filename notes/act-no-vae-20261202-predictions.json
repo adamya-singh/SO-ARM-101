@@ -1,0 +1,27 @@
+{
+  "registered": "2026-12-02, before any run of experiment 61 started",
+  "experiment": "61",
+  "predictions": [
+    {
+      "id": "no_vae_holds_pooled",
+      "text": "no_vae (use_vae=False, lr=1e-4) does not diverge on any seed and stays within two standard errors of the 52M VAE baseline on pooled successes over all four cells and three seeds (1,200 rollouts)."
+    },
+    {
+      "id": "no_vae_speedup",
+      "text": "no_vae trains at least 1.30x faster in median samples/s than the 52M VAE baseline on the same RTX 3090."
+    },
+    {
+      "id": "no_vae_holds_physics_cell",
+      "text": "no_vae does not lose to the 52M VAE baseline by more than two standard errors on the randomized-physics cell (servo_bench_physics_v2, 300 pooled rollouts)."
+    },
+    {
+      "id": "higher_lr_no_win",
+      "text": "no_vae_lr3e-4 does not beat no_vae (lr=1e-4) by more than two standard errors on pooled successes (or diverges on at least one seed)."
+    }
+  ],
+  "rules": {
+    "holds_accuracy": "Not diverged on any seed, and pooled difference D vs base over 1,200 rollouts satisfies D >= -2 * SE(D), where SE(D) = max(SE_seed, SE_bin).",
+    "diverged": "Any seed with a non-finite held-out loss, or final held-out start-90 loss > 10x its minimum on the curve.",
+    "adopt": "At least one no_vae arm holds pooled accuracy, does not lose > 2 SE on servo_bench_physics_v2, and achieves >= 1.25x training speedup."
+  }
+}

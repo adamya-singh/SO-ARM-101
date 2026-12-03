@@ -1,17 +1,17 @@
 {
- "question": "Does training order matter when every capture is stored the same way?",
+ "question": "Which ACT settings are actually best, do past commands help on top of them, and can a teacher's labels teach the policy to cope with a shifted start pose?",
  "parts": [],
  "trust": [
   {
-   "text": "Every first half and second half uses the same input scaling, and the rehearsal checks it.",
+   "text": "Every setting is trained to full length on three seeds and scored on the same 100 unseen placements in four test conditions.",
    "ok": true
   },
   {
-   "text": "Every capture is stored every 30 actions.",
+   "text": "The rule for replacing today's settings was written before any run.",
    "ok": true
   },
   {
-   "text": "Three seeds, both replanning intervals, the rule written first.",
+   "text": "Nothing was cut to fit the GPU: this is the full design.",
    "ok": true
   },
   {
@@ -19,32 +19,66 @@
    "ok": false
   },
   {
-   "text": "One training length only, so an order effect that shows earlier or later in training would be missed.",
+   "text": "Three seeds is still a small number: the rule guards against that with a floor on the standard error.",
+   "ok": false
+  },
+  {
+   "text": "The new runs use the trainer's faster path, so they are not compared with any run from before Nov 28.",
    "ok": false
   }
  ],
  "run": {
-  "state": "Running: queued",
-  "line": "Queued Nov 28 · 5 stages · nothing finished yet",
-  "command": "bash simulation_code/queue_training_order_redo_20261128.sh --after <rehearsal job of experiment 62>",
+  "state": "Running: sweep",
+  "line": "Queued Nov 28 · sweep running · joint-offset arms withdrawn Nov 29 · teacher-label arm designed, not queued",
+  "command": "bash simulation_code/queue_act_baseline_redo_20261128.sh",
   "stages": [
+   {
+    "name": "Test placements (100 new ones)",
+    "note": "",
+    "state": "waiting"
+   },
    {
     "name": "Rehearsal",
     "note": "",
     "state": "waiting"
    },
    {
-    "name": "9 first halves",
+    "name": "Sweep: 54 trainings, each then scored",
     "note": "",
     "state": "waiting"
    },
    {
-    "name": "12 second halves, each then scored",
+    "name": "Pick the setting",
     "note": "",
+    "state": "waiting"
+   },
+   {
+    "name": "Double length: 3 trainings, scored",
+    "note": "",
+    "state": "waiting"
+   },
+   {
+    "name": "Pick the length",
+    "note": "",
+    "state": "waiting"
+   },
+   {
+    "name": "Past commands: 3 trainings, scored",
+    "note": "",
+    "state": "waiting"
+   },
+   {
+    "name": "Teacher-label arm (replaces the joint-offset arms)",
+    "note": "Designed Nov 29 in the note; waits for a go-ahead before it is built or queued",
     "state": "waiting"
    },
    {
     "name": "Report",
+    "note": "",
+    "state": "waiting"
+   },
+   {
+    "name": "Gate",
     "note": "",
     "state": "waiting"
    },
@@ -56,49 +90,49 @@
   ],
   "files": [
    {
-    "path": "notes/training-order-redo-20261128.md",
-    "note": "what changes from experiment 59, the rule and the predictions"
+    "path": "notes/act-baseline-redo-20261128.md",
+    "note": "the design, the rules and the predictions"
    },
    {
-    "path": "notes/training-order-redo-20261128-predictions.json",
+    "path": "notes/act-baseline-redo-20261128-predictions.json",
     "note": "registered predictions"
    },
    {
-    "path": "simulation_code/queue_training_order_redo_20261128.sh",
+    "path": "simulation_code/queue_act_baseline_redo_20261128.sh",
     "note": "the queue"
    }
   ]
  },
  "post": {
-  "title": "63. Does training order matter when every capture is stored the same way?",
-  "tldr": "Not run yet. It will tell us whether learning the approach first helps, hurts or makes no difference, which experiment 59 could not say because of a scaling bug.",
+  "title": "63. Which ACT settings are actually best, do past commands help on top of them, and can a teacher's labels teach the policy to cope with a shifted start pose?",
+  "tldr": "Not run yet. It will tell us whether the settings every ACT has trained on since Nov 18 are really the best ones, and it sets the settings the next two experiments train on.",
   "sections": [
    {
     "name": "Problem",
-    "gist": "Experiment 59 said learning the approach first hurts. That zero was probably a bug, so the question is still open.",
+    "gist": "Every ACT since Nov 18 trains on settings that experiment 51 called tuned. That tuning does not hold up.",
     "story": [
      {
       "kind": "text",
-      "text": "Experiment 59 trained each policy in two halves and changed only the order. The policy that learned the approach first scored nothing on soft servos. But a run that starts from another run's weights keeps that run's input scaling, and the approach-only data stops halfway through an episode. So that policy spent its second half with its episode clock stuck at the halfway mark. It also used the two mismatched captures of experiment 58 and two seeds."
+      "text": "ACT is the network that turns the camera image into joint commands. Since Nov 18 every one I train uses the settings experiment 51 picked. But that sweep tried fewer than half the combinations, cut each run short, and used one seed. The run it ranked first fell apart when trained to full length, and the settings I kept had ranked fifth of eight."
      },
      {
       "kind": "text",
-      "text": "*How we know:* the scaling value for the clock input is 0.501 in those runs and 0.977 in every other run. What I didn't know is what the order does once the clock works."
+      "text": "*How we know:* experiment 51's own note says the short ranking said nothing about a full-length run. What I didn't know is whether a better setting has been sitting there the whole time."
      }
     ],
     "detail": []
    },
    {
     "name": "Experiment",
-    "gist": "The same four orders on the matched captures, with one input scaling for every run, three seeds, and both replanning intervals.",
+    "gist": "Every combination of the three settings, trained to full length on three seeds and scored on 100 unseen placements in four test conditions. Then past commands on the winner. The joint-offset arms were withdrawn on Nov 29; a teacher-label arm is designed to replace them and is not queued yet.",
     "story": [
      {
       "kind": "text",
-      "text": "Same idea as before: approach first, pick-up first, everything mixed, and approach first then pick-up only. Now every first half and every second half is given the same input scaling, computed from all the data, so nothing is clipped. The stiff demonstrations come from the new matched capture. It runs three seeds and scores at both replanning intervals. The full-length reference is experiment 62's test policy."
+      "text": "I train all 18 combinations of learning rate, backbone learning rate and KL weight, each to the full length, on three seeds. Every policy is scored on 100 unseen cube placements in each of four test conditions. The winner is also trained twice as long, to check that the length is right. Then I ask on the winner whether feeding back the last three commands helps. Until Nov 29 this step also trained with random joint offsets. I withdrew those two arms before they ran: their offsets only shift the readings while the arm starts in the true pose, and experiment 60 showed the real arm's case is the opposite one. In their place I designed a teacher-label arm: the policy drives in a simulator whose true start pose is shifted, the scripted teacher (which knows the true pose) writes down the right command at every state the policy reaches, and the policy is retrained on those labels, twice. A plain retrain on a shifted-pose capture runs beside it as the control. It is designed and costed in the note and waits for a go-ahead before it is built or queued. A gate at the end writes down the chosen settings for the next two experiments and says whether older experiments should be redone."
      },
      {
       "kind": "text",
-      "text": "*What we hope to learn:* if approach-first now matches mixed, order does not matter and only the data does. If it is still far below, order really hurts and a curriculum is the wrong tool here."
+      "text": "*What we hope to learn:* if a setting clearly beats today's, the baseline every comparison rests on moves, and experiment 53 is a candidate for redoing. If nothing does, today's settings are finally earned."
      }
     ],
     "detail": [
@@ -110,28 +144,28 @@
       ],
       "rows": [
        [
-        "Arms",
-        "approach first; pick-up first; mixed; approach then pick-up only"
+        "Settings",
+        "learning rate 3e-5, 1e-4, 3e-4 × backbone rate 1e-5, 3e-5, 1e-4 × KL weight 1, 10"
        ],
        [
         "Length",
-        "two halves, each a quarter of experiment 61's step count"
+        "40,000 steps; the winner also at 80,000"
        ],
        [
         "Seeds",
         "202, 101, 303"
        ],
        [
+        "Data",
+        "capture_v2, 7,150 placements; capture_v3 for the offset arms"
+       ],
+       [
         "Scoring",
-        "100 unseen placements, stiff and soft scenes, replanning every 30 and 90"
+        "100 unseen placements × 4 cells, replanning every 30 actions"
        ],
        [
-        "Decision rule",
-        "order hurts if approach-first is 10 or more below mixed; helps if 10 or more above both others"
-       ],
-       [
-        "Reference",
-        "experiment 62's test policy, full length"
+        "Rule",
+        "a setting replaces today's only if it wins by more than two standard errors"
        ]
       ]
      }
@@ -139,25 +173,29 @@
    },
    {
     "name": "Predictions",
-    "gist": "I wrote 4 predictions down before the run. None is read yet.",
+    "gist": "I wrote 5 predictions down before the run. None is read yet.",
     "story": [
      {
       "kind": "predictions",
       "items": [
        {
-        "text": "With the scaling fixed, approach-first is within 10 of mixed: no order effect.",
+        "text": "Today's settings stay: no setting beats them by more than two standard errors.",
         "result": "open"
        },
        {
-        "text": "Mixed and pick-up-first are within 10 of each other.",
+        "text": "At least one setting with the highest learning rate diverges on at least one seed.",
         "result": "open"
        },
        {
-        "text": "Approach first then pick-up only still forgets the soft-servo approach.",
+        "text": "Twice the training length does not beat the normal length.",
         "result": "open"
        },
        {
-        "text": "Mixed at half the training is within 10 of the full-length reference.",
+        "text": "Previous commands does not help in the test condition it was built for. (The half about joint offsets was withdrawn with those arms on Nov 29.)",
+        "result": "open"
+       },
+       {
+        "text": "The three seeds of today's settings differ by at least 30 successes of 400.",
         "result": "open"
        }
       ]
@@ -167,21 +205,21 @@
    },
    {
     "name": "Can I trust it?",
-    "gist": "Every run shares one input scaling and the captures match. It is simulation only, at one training length.",
+    "gist": "Every setting gets the same full-length training, three seeds and 1,200 test rollouts, and the rule was written first. It is simulation only.",
     "story": [
      {
       "kind": "checks",
       "items": [
        {
-        "text": "Every first half and second half uses the same input scaling, and the rehearsal checks it.",
+        "text": "Every setting is trained to full length on three seeds and scored on the same 100 unseen placements in four test conditions.",
         "ok": true
        },
        {
-        "text": "Every capture is stored every 30 actions.",
+        "text": "The rule for replacing today's settings was written before any run.",
         "ok": true
        },
        {
-        "text": "Three seeds, both replanning intervals, the rule written first.",
+        "text": "Nothing was cut to fit the GPU: this is the full design.",
         "ok": true
        },
        {
@@ -189,7 +227,15 @@
         "ok": false
        },
        {
-        "text": "One training length only, so an order effect that shows earlier or later in training would be missed.",
+        "text": "Three seeds is still a small number: the rule guards against that with a floor on the standard error.",
+        "ok": false
+       },
+       {
+        "text": "The new runs use the trainer's faster path, so they are not compared with any run from before Nov 28.",
+        "ok": false
+       },
+       {
+        "text": "The two joint-offset arms were withdrawn on Nov 29 before they ran, and one prediction was cut to match. The teacher-label arm that replaces them has its own predictions, written on Nov 29 before any of its code existed.",
         "ok": false
        }
       ]
@@ -199,31 +245,31 @@
    },
    {
     "name": "How it ran",
-    "gist": "Queued on Nov 28. Nothing has finished yet.",
+    "gist": "Queued on Nov 28. The sweep is running. The two joint-offset arms were taken out of the queue on Nov 29; the teacher-label arm is not queued.",
     "story": [
      {
       "kind": "listing",
-      "text": "stage                                       result\nRehearsal                                   waiting\n9 first halves                              waiting\n12 second halves, each then scored          waiting\nReport                                      waiting\nAutomatic analysis                          waiting"
+      "text": "stage                                       result\nTest placements (100 new ones)              waiting\nRehearsal                                   waiting\nSweep: 54 trainings, each then scored       waiting\nPick the setting                            waiting\nDouble length: 3 trainings, scored          waiting\nPick the length                             waiting\nPast commands: 3 trainings, scored                waiting\nReport                                      waiting\nGate                                        waiting\nAutomatic analysis                          waiting\nTeacher-label arm (replaces joint offsets)   designed, not queued"
      }
     ],
     "detail": [
      {
       "kind": "command",
-      "text": "bash simulation_code/queue_training_order_redo_20261128.sh --after <rehearsal job of experiment 62>"
+      "text": "bash simulation_code/queue_act_baseline_redo_20261128.sh"
      },
      {
       "kind": "files",
       "files": [
        {
-        "path": "notes/training-order-redo-20261128.md",
-        "note": "what changes from experiment 59, the rule and the predictions"
+        "path": "notes/act-baseline-redo-20261128.md",
+        "note": "the design, the rules and the predictions"
        },
        {
-        "path": "notes/training-order-redo-20261128-predictions.json",
+        "path": "notes/act-baseline-redo-20261128-predictions.json",
         "note": "registered predictions"
        },
        {
-        "path": "simulation_code/queue_training_order_redo_20261128.sh",
+        "path": "simulation_code/queue_act_baseline_redo_20261128.sh",
         "note": "the queue"
        }
       ]

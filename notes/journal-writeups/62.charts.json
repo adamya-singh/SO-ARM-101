@@ -1,6 +1,6 @@
 {
  "experiment": "62",
- "results": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/inherited_generalization_redo_20261128",
+ "results": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/act_small_transformer_20261202",
  "wandb": {
   "entity": "7adamyasingh-rutgers-university",
   "project": "so-arm101-v2-scaling",
@@ -8,66 +8,47 @@
  },
  "charts": [
   {
-   "key": "heldout-arms",
-   "title": "Held-out loss, every arm, seed 202",
-   "caption": "Error on 10 placements no arm trained on, the seven arms on seed 202. Lower is better. ceiling and ceiling_matched are scored on those placements recorded with mixed servo strengths, the rest on stiff servos, so read them apart. The decision is rollouts, not this.",
+   "key": "heldout",
+   "title": "Held-out start-90 loss across transformer sizes",
+   "caption": "Error on 10 unseen placements at chunk start 90 across all four shrunk transformer arms (3 seeds each). Lower is better; watch whether d128 separates above d256.",
    "metrics": [
     "02_generalisation/heldout_start_90"
    ],
    "x": "03_training/step",
-   "runs": "*_s202",
+   "runs": "",
    "lineBy": "run",
    "log": true,
    "good": "down",
    "marks": [
     {
      "y": 0.00036,
-     "label": "CNN-4800 run's held-out error (reference)"
+     "label": "CNN-4800 / baseline ACT reference"
     }
    ]
   },
   {
-   "key": "heldout-test",
-   "title": "Held-out loss, test arm",
-   "caption": "The test arm (2,400 whole stiff demonstrations plus 4,800 approach-only ones across servo strengths) on its three seeds. Lower is better. Seeds that end far apart warn that the three-seed mean in the decision rule is noisy.",
+   "key": "speed",
+   "title": "Training throughput (samples/s)",
+   "caption": "Measured training speed in samples per second on the RTX 3090 across the four shrunk arms vs the ~950 samples/s 52M baseline.",
    "metrics": [
-    "02_generalisation/heldout_start_90"
+    "04_throughput/samples_per_s"
    ],
    "x": "03_training/step",
-   "runs": "test_s*",
+   "runs": "",
    "lineBy": "run",
-   "log": true,
-   "good": "down",
+   "log": false,
+   "good": "up",
    "marks": [
     {
-     "y": 0.00036,
-     "label": "CNN-4800 run's held-out error (reference)"
-    }
-   ]
-  },
-  {
-   "key": "heldout-control",
-   "title": "Held-out loss, control arm",
-   "caption": "The control arm (the same 2,400 whole demonstrations plus 4,800 approach-only ones on stiff servos only), three seeds. Lower is better. It should look much like test: the two differ in servo variety, which this stiff held-out set does not test.",
-   "metrics": [
-    "02_generalisation/heldout_start_90"
-   ],
-   "x": "03_training/step",
-   "runs": "control_s*",
-   "lineBy": "run",
-   "log": true,
-   "good": "down",
-   "marks": [
-    {
-     "y": 0.00036,
-     "label": "CNN-4800 run's held-out error (reference)"
+     "y": 950,
+     "label": "52M baseline (~950 samples/s)"
     }
    ]
   },
   {
    "key": "loss",
-   "title": "Training loss, every run",
-   "caption": "Error on each run's own training data, all 21 runs (past 8 lines they are drawn thin and grey). It should fall steadily. Arms on different data end at different levels; that is expected. A line that jumps up or stops early is a run that diverged or crashed: read its name.",
+   "title": "Training loss",
+   "caption": "Training loss across all four transformer sizes. Watch for underfitting at d128 or instability in any seed.",
    "metrics": [
     "03_training/loss"
    ],
@@ -80,8 +61,8 @@
   },
   {
    "key": "grad",
-   "title": "Gradient size, every run",
-   "caption": "How hard each training step pushes the weights, all 21 runs. It settles low after the first steps. A climb by orders of magnitude means the run is blowing up, usually just before its loss does.",
+   "title": "Gradient norm",
+   "caption": "Global gradient norm before clipping across all 12 trainings.",
    "metrics": [
     "03_training/grad_norm"
    ],

@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-# Experiments 71 and 72: the SmolVLA and pi0.5 baselines, tuned the way the ACT was in experiment 61 (2026-11-29,
+# Experiments 73 and 74: the SmolVLA and pi0.5 baselines, tuned the way the ACT was in experiment 63 (2026-11-29,
 # notes/smolvla-baseline-20261129.md, notes/pi05-baseline-20261129.md). A redo of experiment 56, which trained each of
 # them once, on one seed, with settings carried over from October, to a length that fitted a night.
 #
 # One script for both; the first argument is the model.
-#   smolvla  learning rate {3e-5, 1e-4, 3e-4} x batch {32, 64}, 60,000 steps; length check at 120,000   (experiment 71)
+#   smolvla  learning rate {3e-5, 1e-4, 3e-4} x batch {32, 64}, 60,000 steps; length check at 120,000   (experiment 73)
 #   pi05     learning rate {1e-5, 2.5e-5, 6e-5} x {LoRA adapters + action expert, action expert alone}, 20,000 steps;
-#            length check at 40,000                                                                      (experiment 72)
+#            length check at 40,000                                                                      (experiment 74)
 #   sweep    the 6 settings on seeds 202, 101, 303 (18 trainings) on offset_prevcmd_20261118/capture_v2, slow-release
-#            100 mm lift scene: experiment 61's data and scene
+#            100 mm lift scene: experiment 63's data and scene
 #   cells    every trained policy: servo, real_like_v1, real_like_offset_v1, bench_physics_v2 at execute 30 on experiment
-#            61's 100 unseen placements (its suite, seed 41), one process (tools/eval_policy.py)
-#   select   tools/vla_baseline_select.py --stage sweep: experiment 61's rule picks the setting -> selection.json
+#            63's 100 unseen placements (its suite, seed 41), one process (tools/eval_policy.py)
+#   select   tools/vla_baseline_select.py --stage sweep: experiment 63's rule picks the setting -> selection.json
 #   length   the chosen setting at twice the steps, three seeds, same cells; --stage length picks the length
-#   report   --stage report: the chosen policy beside experiment 61's chosen ACT -> report.json
+#   report   --stage report: the chosen policy beside experiment 63's chosen ACT -> report.json
 #   analysis tools/queue_analysis.sh, last and without a dependency
 #
 # Everything is queued by ONE call per model. The length jobs do not know their setting when they are queued: each is
@@ -34,7 +34,7 @@ ENVV="env PYTHONNOUSERSITE=1 PYTHONUNBUFFERED=1 MUJOCO_GL=egl PYTHONPATH=$ROOT/s
 E=$ROOT/artifacts/so_arm101_v2/bench_pick_replace_v1/experiments
 CAP=$E/offset_prevcmd_20261118/capture_v2     # 7,150 placements, a frame every 30 actions, servo strength drawn per episode
 REL30=$ROOT/simulation_code/model/bench_pick_replace_v1_so101_servo_lift100_rel30/scene_bench_pick_replace_v1.xml
-SUITE=$E/act_baseline_redo_20261128/suite/probe_suite.path    # experiment 61's 100 teacher-screened placements on this scene
+SUITE=$E/act_baseline_redo_20261128/suite/probe_suite.path    # experiment 63's 100 teacher-screened placements on this scene
 LOG=$ROOT/artifacts/so_arm101_v2/bench_pick_replace_v1/QUEUE_LOG.txt
 SELF=$ROOT/simulation_code/queue_vla_baselines_20261129.sh
 SEEDS=(202 101 303)
@@ -44,10 +44,10 @@ REH=(); EVAL_LIMIT=(); SIZES=()               # filled by the rehearsal only
 die() { echo "queue_vla_baselines: $*" >&2; exit 1; }
 MODEL=${1:-}; shift || true
 case $MODEL in
-  smolvla) EXPERIMENT=71; TAG=svb; STEPS=60000; LONG=120000; RESULT=result.json; CKPT=smolvla.pt; EVERY=2500
+  smolvla) EXPERIMENT=73; TAG=svb; STEPS=60000; LONG=120000; RESULT=result.json; CKPT=smolvla.pt; EVERY=2500
            NOTE=notes/smolvla-baseline-20261129.md; TRANCHE=smolvla-baseline-20261129; FOLDER=smolvla_baseline_20261129; EVALPY=$PY
            TRAINER=${VB_TRAINER:-$ENVV $PY -u $ROOT/tools/vla_finetune.py --model smolvla --scene $REL30 --tranche $TRANCHE --loader-threads 6} ;;
-  pi05)    EXPERIMENT=72; TAG=p5b; STEPS=20000; LONG=40000; RESULT=pi05_result.json; CKPT=pi05.pt; EVERY=1000
+  pi05)    EXPERIMENT=74; TAG=p5b; STEPS=20000; LONG=40000; RESULT=pi05_result.json; CKPT=pi05.pt; EVERY=1000
            NOTE=notes/pi05-baseline-20261129.md; TRANCHE=pi05-baseline-20261129; FOLDER=pi05_baseline_20261129; EVALPY=$PY05
            TRAINER=${VB_TRAINER:-$ENVV $PY05 -u $ROOT/tools/pi05_finetune.py --model $REL30} ;;
   *) die "the first argument is the model: smolvla or pi05" ;;

@@ -70,8 +70,8 @@ bubble-level check, experiment 70, measures) and see whether the policy learns t
 
 ## Design and cost
 
-Nothing was cut for time. 27 evaluations of about two minutes each, queued ahead of the redo queue (experiments 61
-to 63), which they delay by about an hour and a quarter. Limits: simulation only; 30 rollouts per cell, so one cell
+Nothing was cut for time. 27 evaluations of about two minutes each, queued ahead of the redo queue (experiments 63
+to 65), which they delay by about an hour and a quarter. Limits: simulation only; 30 rollouts per cell, so one cell
 is good to about 5 pickups and the paired draws carry the comparison; the offset is random in direction, while the
 real arm has one fixed (unknown) error; the camera mount itself is not shifted separately.
 
@@ -114,7 +114,7 @@ Definitions for a new reader:
 - A **full success** (`success` and not `invalidated`) requires a completed pickup, setting the cube down at rest inside the `50.8 mm` target square (`2.0 mm` inside its edges) for `10` frames with the gripper opened to at least `0.75` ACT units, retreating the jaws at least `40.0 mm`, and zero safety frames across the entire `480`-action episode.
 - **Closure error** (`src/so_arm101_v2/simulation/closure.py`) measures the true 3D jaw midpoint (via forward kinematics on the true MuJoCo joint angles `robot_qpos`) relative to the cube's initial position at action `250` (just before jaw closure), compared against the working fixed-square reference policy (`ytn3eygr`): **lateral error** (`lat`) is the horizontal distance in the jaw frame (grasp tolerance `<= 8.0 mm`), and **vertical gap** (`dz`) is the height difference from the reference closure height (`32.59 mm` above the cube center; a rollout with `dz > 6.0 mm` is flagged **not descended**, and **within tolerance** requires both `lat <= 8.0 mm` and `dz <= 6.0 mm`).
 
-The decision that hinges on this experiment is whether joint-zero errors on the start pose hurt the existing ACT policies enough to explain the live misses on the physical arm and justify retraining with start-pose shift randomization (planned Experiment 75, after the physical bubble-level check in Experiment 70).
+The decision that hinges on this experiment is whether joint-zero errors on the start pose hurt the existing ACT policies enough to explain the live misses on the physical arm and justify retraining with start-pose shift randomization (planned Experiment 77, after the physical bubble-level check in Experiment 70).
 
 ---
 
@@ -265,7 +265,7 @@ Inspecting `ResidualChunkPolicy.predict()` (`src/so_arm101_v2/simulation/residua
 2. **Why the physical high-lift ACT missed `6` of `15` live grasps (~`12 mm` high and short in Experiment 48):**
    A `3`-degree random zero shift in simulation produces a `+3.12 mm` signed median vertical bias (`5.13 mm` `|dz|` median) and does not by itself cause `6` of `15` missed grasps at `execute 30` unless either (a) the physical arm's actual zero errors on `shoulder_lift`, `elbow_flex`, or `wrist_flex` exceed `3` degrees in the direction that raises the jaws (`5` degrees reaches `6.37 mm` `|dz|` median and `14/30` `not_descended`), or (b) the wrist camera mount / lens pitch has a separate tilt that eye-in-hand replanning cannot cancel.
 3. **Order of operations for Experiments 70 and 75:**
-   - Run **Experiment 70 (the physical bubble-level check)** first to measure the real arm's zero errors on `shoulder_lift`, `elbow_flex`, and `wrist_flex` before spending GPU hours on Experiment 75.
+   - Run **Experiment 70 (the physical bubble-level check)** first to measure the real arm's zero errors on `shoulder_lift`, `elbow_flex`, and `wrist_flex` before spending GPU hours on Experiment 77.
    - Fix `MujocoTaskAdapter.measurement()` (`src/so_arm101_v2/simulation/adapter.py` line `620`) so that under `joint_offset_pose = True` the `-92.0` shoulder-floor check uses the readings frame (as `apply_policy_command` already does), reserving true-frame bound violations for the actual mechanical limit (`jm.mujoco_low[1] = -1.681243 rad`).
 
 ---
@@ -283,7 +283,7 @@ Inspecting `ResidualChunkPolicy.predict()` (`src/so_arm101_v2/simulation/residua
 
 1. **Run Experiment 70 (bubble-level check of the physical arm's link angles against the joint map):** Measure the real zero error on the upper arm (`shoulder_lift`), forearm (`elbow_flex`), and gripper (`wrist_flex`) across three poses each, and correct `measured_20260908b_so101` if any link is off by more than `1.5` degrees.
 2. **Patch `MujocoTaskAdapter.measurement()` (`src/so_arm101_v2/simulation/adapter.py` line `620`) and re-run `tools/zero_shift_report.py`:** Under `joint_offset_pose = True`, check the `-92.0` shoulder floor on the readings frame (`observed_act`) rather than `self.mujoco_qpos()[1] < self.bench.mujoco_low[1]`, so step-1 start poses within `[-90.84, -92.0]` in readings are not falsely invalidated before the survey move lifts the shoulder.
-3. **If Experiment 70 finds residual zero uncertainty above `3` degrees (or after Experiment 61 finishes the 3-seed ACT baseline redo), run Experiment 75:** Train with start-pose shift randomization (`joint_offset_pose = True`) at the measured bound so the policy learns vertical closure height (`dz`) from the wrist image rather than from `state`, as `off` partially did at `5` degrees (`dz` median `4.36` and `4.91 mm` vs `base`'s `6.43` and `6.20 mm`).
+3. **If Experiment 70 finds residual zero uncertainty above `3` degrees (or after Experiment 63 finishes the 3-seed ACT baseline redo), run Experiment 77:** Train with start-pose shift randomization (`joint_offset_pose = True`) at the measured bound so the policy learns vertical closure height (`dz`) from the wrist image rather than from `state`, as `off` partially did at `5` degrees (`dz` median `4.36` and `4.91 mm` vs `base`'s `6.43` and `6.20 mm`).
 
 <!-- written by OpenClaw from the queue's files, 20261129T182855; not reviewed -->
 ## Results (2026-11-29)
@@ -301,7 +301,7 @@ Definitions for a new reader:
 - A **full success** (`success` and not `invalidated`) requires a completed pickup, setting the cube down at rest inside the `50.8 mm` target square (`2.0 mm` inside its edges) for `10` frames with the gripper opened to at least `0.75` ACT units, retreating the jaws at least `40.0 mm`, and zero safety frames across the entire `480`-action episode.
 - **Closure error** (`src/so_arm101_v2/simulation/closure.py`) measures the true 3D jaw midpoint (via forward kinematics on the true MuJoCo joint angles `robot_qpos`) relative to the cube's initial position at action `250` (just before jaw closure), compared against the working fixed-square reference policy (`ytn3eygr`): **lateral error** (`lat`) is the horizontal distance in the jaw frame (grasp tolerance `<= 8.0 mm`), and **vertical gap** (`dz`) is the absolute height difference from the reference closure height (`32.59 mm` above the cube center; a rollout with `dz > 6.0 mm` is flagged **not descended**, and **within tolerance** requires both `lat <= 8.0 mm` and `dz <= 6.0 mm`).
 
-The decision that hinges on this experiment is whether joint-zero errors on the start pose hurt the existing ACT policies enough to explain the live misses on the physical arm (`6` missed grasps in `15` carries in Experiment 48, stopping about `12 mm` high and short) and justify retraining with start-pose shift randomization or teacher labels (Experiments 61 and 75, after the physical bubble-level check in Experiment 70).
+The decision that hinges on this experiment is whether joint-zero errors on the start pose hurt the existing ACT policies enough to explain the live misses on the physical arm (`6` missed grasps in `15` carries in Experiment 48, stopping about `12 mm` high and short) and justify retraining with start-pose shift randomization or teacher labels (Experiments 63 and 77, after the physical bubble-level check in Experiment 70).
 
 ---
 
@@ -435,8 +435,8 @@ Inspecting `ResidualChunkPolicy.predict()` (`src/so_arm101_v2/simulation/residua
 
 1. **Up to `3` degrees, joint-zero errors on the start pose do not reduce pickups in simulation (`20/30` on `lift_act_ft`, `38/60` on `base`, `156/240` pooled):**
    The rerun confirms the telemetry diagnosis noted in `notes/act-baseline-redo-20261128.md` ("What is not known yet"): once the step-1 shoulder-floor check is evaluated in the readings frame (`b2fdf80`), `base` has no pickup loss at `1.5` or `3.0` degrees (`36 -> 40 -> 38` of `60`) and loses only `3` pickups of `60` at `5.0` degrees (`33` of `60`).
-2. **Implications for Experiment 61 (the teacher-label arm design) and Experiment 75:**
-   - Do **not** queue the 40-hour `teacher_label_arm` (`shift`, `label1`, `label2`) in Experiment 61 before running Experiment 70 (the physical bubble-level check). At `3` degrees there is no pickup gap for teacher labels to recover, and even at `5` degrees plain state-offset randomization (`off` and `offprev` from Experiment 51) already keeps pickups at `38/60` and `42/60` (`+5` over `base` and `prev`) and holds `dz_median_mm` at `3.78` and `4.91 mm`.
+2. **Implications for Experiment 63 (the teacher-label arm design) and Experiment 77:**
+   - Do **not** queue the 40-hour `teacher_label_arm` (`shift`, `label1`, `label2`) in Experiment 63 before running Experiment 70 (the physical bubble-level check). At `3` degrees there is no pickup gap for teacher labels to recover, and even at `5` degrees plain state-offset randomization (`off` and `offprev` from Experiment 51) already keeps pickups at `38/60` and `42/60` (`+5` over `base` and `prev`) and holds `dz_median_mm` at `3.78` and `4.91 mm`.
    - If Experiment 70 finds that the real arm's zero error (or post-calibration uncertainty) is within `3` degrees, joint-zero start-pose shifts alone do not explain the `6` of `15` live misses (`~12 mm` high and short in Experiment 48), unless the physical arm's fixed error vector sits at an aligned sign corner where `shoulder_lift`, `elbow_flex`, and `wrist_flex` errors all stack upward in height (`dz > 6 mm`), or the wrist camera mount has a separate pitch offset relative to the jaws.
 
 ---
@@ -453,5 +453,5 @@ Inspecting `ResidualChunkPolicy.predict()` (`src/so_arm101_v2/simulation/residua
 ### 7. What to run next
 
 1. **Run Experiment 70 (physical bubble-level check of the arm's link angles against `measured_20260908b_so101`):** Measure the actual zero errors (and signs) on the upper arm (`shoulder_lift`), forearm (`elbow_flex`), and gripper (`wrist_flex`) across three poses each to see whether they exceed `3` degrees or stack in height to produce the `~12 mm` live vertical gap.
-2. **Hold the unqueued `teacher_label_arm` in Experiment 61 until Experiment 70 reports:** Because `base` already scores `38/60` pickups at `3` degrees (`36/60` without an offset) and `off` already holds `38/60` pickups and `3.78 / 4.91 mm` vertical error at `5` degrees, only run `capture_v4` (`shift`, Experiment 75) or teacher labels if Experiment 70 or a fixed-corner test shows a remaining vertical-height failure.
+2. **Hold the unqueued `teacher_label_arm` in Experiment 63 until Experiment 70 reports:** Because `base` already scores `38/60` pickups at `3` degrees (`36/60` without an offset) and `off` already holds `38/60` pickups and `3.78 / 4.91 mm` vertical error at `5` degrees, only run `capture_v4` (`shift`, Experiment 77) or teacher labels if Experiment 70 or a fixed-corner test shows a remaining vertical-height failure.
 3. **If Experiment 70 shows link-angle errors within `3` degrees, check wrist-camera pitch calibration and `bench_clip_decision` on the descent chunk:** At `0`, `1.5`, and `3` degrees, `8` to `9` of the `10` non-pickup rollouts on `lift_act_ft` (`pose_000`, `pose_002`, `pose_004`) fail because `bench_hold_decision` freezes the arm on relative-step limit violations during the descent chunk rather than missing the cube at closure.

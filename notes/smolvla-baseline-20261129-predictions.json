@@ -1,6 +1,6 @@
 {
- "registered": "2026-11-29, before any run of experiment 71 started; written by Claude, not by the user",
- "experiment": "71",
+ "registered": "2026-11-29, before any run of experiment 73 started; written by Claude, not by the user",
+ "experiment": "73",
  "predictions": [
   {
    "id": "batch64_wins",
@@ -16,7 +16,7 @@
   },
   {
    "id": "act_ahead",
-   "text": "Experiment 61's chosen ACT is ahead of the chosen SmolVLA by more than two standard errors in pooled successes."
+   "text": "Experiment 63's chosen ACT is ahead of the chosen SmolVLA by more than two standard errors in pooled successes."
   },
   {
    "id": "heldout_floor",
@@ -24,9 +24,9 @@
   }
  ],
  "rules": {
-  "setting": "Rank non-diverged settings by pooled successes over four cells and three seeds; the top one replaces experiment 56's only if it wins by more than two standard errors of the difference (the larger of the seed-spread and the binomial standard error). tools/vla_baseline_select.py, experiment 61's rule.",
+  "setting": "Rank non-diverged settings by pooled successes over four cells and three seeds; the top one replaces experiment 56's only if it wins by more than two standard errors of the difference (the larger of the seed-spread and the binomial standard error). tools/vla_baseline_select.py, experiment 63's rule.",
   "diverged": "Any seed with a non-finite loss, or a final held-out start-90 loss more than ten times its minimum.",
-  "against_act": "Pooled successes of the chosen setting at the chosen length against experiment 61's chosen ACT, same cells and placements; ahead means more than two standard errors (report.json, comparison).",
+  "against_act": "Pooled successes of the chosen setting at the chosen length against experiment 63's chosen ACT, same cells and placements; ahead means more than two standard errors (report.json, comparison).",
   "length": "120,000 steps replaces 60,000 by the same rule."
  }
 }

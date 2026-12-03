@@ -7,7 +7,7 @@
    "ok": true
   },
   {
-   "text": "The data, the scene, the test placements and the rule are experiment 61's, and the rule is applied by the same code.",
+   "text": "The data, the scene, the test placements and the rule are experiment 63's, and the rule is applied by the same code.",
    "ok": true
   },
   {
@@ -37,7 +37,7 @@
  ],
  "run": {
   "state": "Running: queued",
-  "line": "Queued Nov 29 · rehearsal passed · the sweep waits behind experiments 61 to 63",
+  "line": "Queued Nov 29 · rehearsal passed · the sweep waits behind experiments 63 to 65",
   "command": "bash simulation_code/queue_vla_baselines_20261129.sh smolvla",
   "stages": [
    {
@@ -91,12 +91,12 @@
    },
    {
     "path": "tools/vla_baseline_select.py",
-    "note": "applies experiment 61's rule"
+    "note": "applies experiment 63's rule"
    }
   ]
  },
  "post": {
-  "title": "71. What is SmolVLA's real level on the cube task when it is tuned the way the ACT was?",
+  "title": "73. What is SmolVLA's real level on the cube task when it is tuned the way the ACT was?",
   "tldr": "Not run yet. It will tell us SmolVLA's real level on the cube task once it is tuned as carefully as the ACT was, and whether it beats the ACT.",
   "sections": [
    {
@@ -120,7 +120,7 @@
     "story": [
      {
       "kind": "text",
-      "text": "I train every combination of three learning rates and two batch sizes, each for 60,000 steps on three seeds. Every policy runs the same 100 unseen cube placements as the ACT sweep, in the same four test conditions. The winner is trained again at 120,000 steps to check the length. Then it is set beside the ACT that experiment 61 picks."
+      "text": "I train every combination of three learning rates and two batch sizes, each for 60,000 steps on three seeds. Every policy runs the same 100 unseen cube placements as the ACT sweep, in the same four test conditions. The winner is trained again at 120,000 steps to check the length. Then it is set beside the ACT that experiment 63 picks."
      },
      {
       "kind": "text",
@@ -161,7 +161,7 @@
        ],
        [
         "Baseline",
-        "the ACT that experiment 61 picks, same placements"
+        "the ACT that experiment 63 picks, same placements"
        ]
       ]
      }
@@ -211,7 +211,7 @@
         "ok": true
        },
        {
-        "text": "The data, the scene, the test placements and the rule are experiment 61's, and the rule is applied by the same code.",
+        "text": "The data, the scene, the test placements and the rule are experiment 63's, and the rule is applied by the same code.",
         "ok": true
        },
        {
@@ -245,7 +245,7 @@
    },
    {
     "name": "How it ran",
-    "gist": "Queued on Nov 29 at the end of the queue, behind experiments 61 to 63. The rehearsal passed; the sweep has not started. Estimated at 11 to 13 days from experiment 56's log; the rehearsal measures it.",
+    "gist": "Queued on Nov 29 at the end of the queue, behind experiments 63 to 65. The rehearsal passed; the sweep has not started. Estimated at 11 to 13 days from experiment 56's log; the rehearsal measures it.",
     "story": [
      {
       "kind": "listing",
@@ -274,7 +274,7 @@
        },
        {
         "path": "tools/vla_baseline_select.py",
-        "note": "applies experiment 61's rule"
+        "note": "applies experiment 63's rule"
        }
       ]
      }

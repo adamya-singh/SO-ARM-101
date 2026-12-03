@@ -1,201 +1,77 @@
 {
- "question": "Which ACT settings are actually best, do past commands help on top of them, and can a teacher's labels teach the policy to cope with a shifted start pose?",
- "parts": [],
- "trust": [
-  {
-   "text": "Every setting is trained to full length on three seeds and scored on the same 100 unseen placements in four test conditions.",
-   "ok": true
-  },
-  {
-   "text": "The rule for replacing today's settings was written before any run.",
-   "ok": true
-  },
-  {
-   "text": "Nothing was cut to fit the GPU: this is the full design.",
-   "ok": true
-  },
-  {
-   "text": "Simulation only.",
-   "ok": false
-  },
-  {
-   "text": "Three seeds is still a small number: the rule guards against that with a floor on the standard error.",
-   "ok": false
-  },
-  {
-   "text": "The new runs use the trainer's faster path, so they are not compared with any run from before Nov 28.",
-   "ok": false
-  }
- ],
  "run": {
-  "state": "Running: sweep",
-  "line": "Queued Nov 28 · sweep running · joint-offset arms withdrawn Nov 29 · teacher-label arm designed, not queued",
-  "command": "bash simulation_code/queue_act_baseline_redo_20261128.sh",
-  "stages": [
-   {
-    "name": "Test placements (100 new ones)",
-    "note": "",
-    "state": "waiting"
-   },
-   {
-    "name": "Rehearsal",
-    "note": "",
-    "state": "waiting"
-   },
-   {
-    "name": "Sweep: 54 trainings, each then scored",
-    "note": "",
-    "state": "waiting"
-   },
-   {
-    "name": "Pick the setting",
-    "note": "",
-    "state": "waiting"
-   },
-   {
-    "name": "Double length: 3 trainings, scored",
-    "note": "",
-    "state": "waiting"
-   },
-   {
-    "name": "Pick the length",
-    "note": "",
-    "state": "waiting"
-   },
-   {
-    "name": "Past commands: 3 trainings, scored",
-    "note": "",
-    "state": "waiting"
-   },
-   {
-    "name": "Teacher-label arm (replaces the joint-offset arms)",
-    "note": "Designed Nov 29 in the note; waits for a go-ahead before it is built or queued",
-    "state": "waiting"
-   },
-   {
-    "name": "Report",
-    "note": "",
-    "state": "waiting"
-   },
-   {
-    "name": "Gate",
-    "note": "",
-    "state": "waiting"
-   },
-   {
-    "name": "Automatic analysis",
-    "note": "",
-    "state": "waiting"
-   }
-  ],
-  "files": [
-   {
-    "path": "notes/act-baseline-redo-20261128.md",
-    "note": "the design, the rules and the predictions"
-   },
-   {
-    "path": "notes/act-baseline-redo-20261128-predictions.json",
-    "note": "registered predictions"
-   },
-   {
-    "path": "simulation_code/queue_act_baseline_redo_20261128.sh",
-    "note": "the queue"
-   }
-  ]
+  "state": "Running: queued at front",
+  "line": "Queued Dec 2 at front of GPU queue · 2 arms x 3 seeds (6 trainings, 24 cells) · ~7.5 GPU-h"
  },
  "post": {
-  "title": "61. Which ACT settings are actually best, do past commands help on top of them, and can a teacher's labels teach the policy to cope with a shifted start pose?",
-  "tldr": "Not run yet. It will tell us whether the settings every ACT has trained on since Nov 18 are really the best ones, and it sets the settings the next two experiments train on.",
+  "title": "61. Does ACT need its VAE on the deterministic scripted teacher?",
+  "tldr": "Tests whether removing ACT's 17.3M-parameter CVAE encoder (36% of training FLOPs) keeps the same closed-loop success rate on all four Experiment 63 cells while speeding up training. Runs no_vae at matched lr=1e-4 and at lr=3e-4 across three seeds (1,200 rollouts per arm) against the shared 52M VAE baseline.",
   "sections": [
    {
     "name": "Problem",
-    "gist": "Every ACT since Nov 18 trains on settings that experiment 51 called tuned. That tuning does not hold up.",
+    "gist": "ACT's CVAE encoder burns 36% of training FLOPs and adds a KL weight hyperparameter, even though our demonstrations come from a deterministic scripted teacher and inference always sets the latent to zero.",
     "story": [
      {
       "kind": "text",
-      "text": "ACT is the network that turns the camera image into joint commands. Since Nov 18 every one I train uses the settings experiment 51 picked. But that sweep tried fewer than half the combinations, cut each run short, and used one seed. The run it ranked first fell apart when trained to full length, and the settings I kept had ranked fifth of eight."
-     },
-     {
-      "kind": "text",
-      "text": "*How we know:* experiment 51's own note says the short ranking said nothing about a full-length run. What I didn't know is whether a better setting has been sitting there the whole time."
+      "text": "The Action Chunking Transformer (ACT) includes a 4-layer variational autoencoder (VAE) encoder meant for multimodal human demonstrations. In our benchmark, every demonstration comes from a deterministic scripted teacher, inference fixes the latent vector to zero, Experiment 57 found the style token unused, and changing the KL weight 10x in Experiment 63 moved pooled successes by less than one rollout out of 400. The one plausible reason the VAE could still help is unobserved per-episode servo physics randomization in capture_v2."
      }
     ],
     "detail": []
    },
    {
     "name": "Experiment",
-    "gist": "Every combination of the three settings, trained to full length on three seeds and scored on 100 unseen placements in four test conditions. Then past commands on the winner. The joint-offset arms were withdrawn on Nov 29; a teacher-label arm is designed to replace them and is not queued yet.",
+    "gist": "Trains ACT with --no-vae at lr=1e-4 and lr=3e-4 (3 seeds each, 40,000 steps) and scores every policy on the exact four cells and 100 unseen placements of Experiment 63.",
     "story": [
      {
       "kind": "text",
-      "text": "I train all 18 combinations of learning rate, backbone learning rate and KL weight, each to the full length, on three seeds. Every policy is scored on 100 unseen cube placements in each of four test conditions. The winner is also trained twice as long, to check that the length is right. Then I ask on the winner whether feeding back the last three commands helps. Until Nov 29 this step also trained with random joint offsets. I withdrew those two arms before they ran: their offsets only shift the readings while the arm starts in the true pose, and experiment 60 showed the real arm's case is the opposite one. In their place I designed a teacher-label arm: the policy drives in a simulator whose true start pose is shifted, the scripted teacher (which knows the true pose) writes down the right command at every state the policy reaches, and the policy is retrained on those labels, twice. A plain retrain on a shifted-pose capture runs beside it as the control. It is designed and costed in the note and waits for a go-ahead before it is built or queued. A gate at the end writes down the chosen settings for the next two experiments and says whether older experiments should be redone."
-     },
-     {
-      "kind": "text",
-      "text": "*What we hope to learn:* if a setting clearly beats today's, the baseline every comparison rests on moves, and experiment 53 is a candidate for redoing. If nothing does, today's settings are finally earned."
+      "text": "Both arms share capture_v2 (7,150 placements, stride 30, randomized physics), the slow-release 100 mm lift scene, batch 128, bf16, default speed switches, and backbone learning rate 1e-5. They are compared against Experiment 63's shared 52M VAE baseline (lr 1e-4, backbone 1e-5, KL 10) over 1,200 pooled rollouts per arm using the same two-standard-error rule (max of seed-spread SE and binomial SE)."
      }
     ],
     "detail": [
      {
-      "kind": "table",
-      "head": [
-       "",
-       ""
-      ],
-      "rows": [
-       [
-        "Settings",
-        "learning rate 3e-5, 1e-4, 3e-4 × backbone rate 1e-5, 3e-5, 1e-4 × KL weight 1, 10"
-       ],
-       [
-        "Length",
-        "40,000 steps; the winner also at 80,000"
-       ],
-       [
-        "Seeds",
-        "202, 101, 303"
-       ],
-       [
-        "Data",
-        "capture_v2, 7,150 placements; capture_v3 for the offset arms"
-       ],
-       [
-        "Scoring",
-        "100 unseen placements × 4 cells, replanning every 30 actions"
-       ],
-       [
-        "Rule",
-        "a setting replaces today's only if it wins by more than two standard errors"
-       ]
+      "kind": "files",
+      "files": [
+       {
+        "path": "notes/act-no-vae-20261202.md",
+        "note": "Experiment design, decision rule and cost"
+       },
+       {
+        "path": "notes/act-no-vae-20261202-predictions.json",
+        "note": "Pre-registered predictions"
+       },
+       {
+        "path": "simulation_code/queue_act_no_vae_20261202.sh",
+        "note": "Queue script"
+       },
+       {
+        "path": "tools/act_ablation_report.py",
+        "note": "Pooled 2-SE and speedup report tool"
+       }
       ]
      }
     ]
    },
    {
     "name": "Predictions",
-    "gist": "I wrote 5 predictions down before the run. None is read yet.",
+    "gist": "Four pre-registered predictions covering pooled accuracy, training speedup, the randomized-physics cell, and higher learning rate.",
     "story": [
      {
       "kind": "predictions",
       "items": [
        {
-        "text": "Today's settings stay: no setting beats them by more than two standard errors.",
+        "text": "no_vae (use_vae=False, lr=1e-4) does not diverge on any seed and stays within two standard errors of the 52M VAE baseline on pooled successes (1,200 rollouts).",
         "result": "open"
        },
        {
-        "text": "At least one setting with the highest learning rate diverges on at least one seed.",
+        "text": "no_vae trains at least 1.30x faster in median samples/s than the 52M VAE baseline on the same RTX 3090.",
         "result": "open"
        },
        {
-        "text": "Twice the training length does not beat the normal length.",
+        "text": "no_vae does not lose to the 52M VAE baseline by more than two standard errors on the randomized-physics cell (servo_bench_physics_v2, 300 rollouts).",
         "result": "open"
        },
        {
-        "text": "Previous commands does not help in the test condition it was built for. (The half about joint offsets was withdrawn with those arms on Nov 29.)",
-        "result": "open"
-       },
-       {
-        "text": "The three seeds of today's settings differ by at least 30 successes of 400.",
+        "text": "no_vae_lr3e-4 does not beat no_vae (lr=1e-4) by more than two standard errors on pooled successes (or diverges on at least one seed).",
         "result": "open"
        }
       ]
@@ -205,37 +81,25 @@
    },
    {
     "name": "Can I trust it?",
-    "gist": "Every setting gets the same full-length training, three seeds and 1,200 test rollouts, and the rule was written first. It is simulation only.",
+    "gist": "Paired against the exact same data, placements, seeds and 2-SE rule as Experiment 63; simulation only.",
     "story": [
      {
       "kind": "checks",
       "items": [
        {
-        "text": "Every setting is trained to full length on three seeds and scored on the same 100 unseen placements in four test conditions.",
+        "text": "Same capture_v2 data, 100-placement seed-41 suite, four evaluation cells and three seeds as Experiment 63.",
         "ok": true
        },
        {
-        "text": "The rule for replacing today's settings was written before any run.",
+        "text": "Tests both matched learning rate (1e-4) and higher learning rate (3e-4) so removing KL is fairly tuned.",
         "ok": true
        },
        {
-        "text": "Nothing was cut to fit the GPU: this is the full design.",
+        "text": "Decision rule and four predictions registered before any run started.",
         "ok": true
        },
        {
-        "text": "Simulation only.",
-        "ok": false
-       },
-       {
-        "text": "Three seeds is still a small number: the rule guards against that with a floor on the standard error.",
-        "ok": false
-       },
-       {
-        "text": "The new runs use the trainer's faster path, so they are not compared with any run from before Nov 28.",
-        "ok": false
-       },
-       {
-        "text": "The two joint-offset arms were withdrawn on Nov 29 before they ran, and one prediction was cut to match. The teacher-label arm that replaces them has its own predictions, written on Nov 29 before any of its code existed.",
+        "text": "Simulation only, on the pre-Dec-1 joint map so it compares directly with Experiment 63's baseline.",
         "ok": false
        }
       ]
@@ -245,36 +109,14 @@
    },
    {
     "name": "How it ran",
-    "gist": "Queued on Nov 28. The sweep is running. The two joint-offset arms were taken out of the queue on Nov 29; the teacher-label arm is not queued.",
+    "gist": "Queued at the front of tsp on Dec 2; waiting for rehearsal, 6 trainings, 24 cells, report and analysis.",
     "story": [
      {
       "kind": "listing",
-      "text": "stage                                       result\nTest placements (100 new ones)              waiting\nRehearsal                                   waiting\nSweep: 54 trainings, each then scored       waiting\nPick the setting                            waiting\nDouble length: 3 trainings, scored          waiting\nPick the length                             waiting\nPast commands: 3 trainings, scored                waiting\nReport                                      waiting\nGate                                        waiting\nAutomatic analysis                          waiting\nTeacher-label arm (replaces joint offsets)   designed, not queued"
+      "text": "rehearsal          waiting   20-step toy run + 3-rollout cells + report check\nno_vae (3 seeds)   waiting   3 x 40k trainings + 12 cells of 100\nno_vae_lr3e-4 (3)  waiting   3 x 40k trainings + 12 cells of 100\nreport             waiting   tools/act_ablation_report.py against Exp 63 base\nanalysis           waiting   OpenClaw end-of-queue analysis"
      }
     ],
-    "detail": [
-     {
-      "kind": "command",
-      "text": "bash simulation_code/queue_act_baseline_redo_20261128.sh"
-     },
-     {
-      "kind": "files",
-      "files": [
-       {
-        "path": "notes/act-baseline-redo-20261128.md",
-        "note": "the design, the rules and the predictions"
-       },
-       {
-        "path": "notes/act-baseline-redo-20261128-predictions.json",
-        "note": "registered predictions"
-       },
-       {
-        "path": "simulation_code/queue_act_baseline_redo_20261128.sh",
-        "note": "the queue"
-       }
-      ]
-     }
-    ]
+    "detail": []
    }
   ]
  }

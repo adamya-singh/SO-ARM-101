@@ -463,7 +463,11 @@ class ACTModel(ResidualModel):
     def make_policy_config(config: VLAConfig, device: str, *, pretrained_backbone: bool) -> Any:
         from lerobot.configs.types import FeatureType, NormalizationMode, PolicyFeature
         from lerobot.policies.act.configuration_act import ACTConfig
-        cfg = ACTConfig(chunk_size=HORIZON, n_action_steps=HORIZON, dim_model=config.dim_model, n_encoder_layers=config.n_encoder_layers,
+        dim_feedforward = int(config.extra.get("dim_feedforward", 3200))
+        n_heads = int(config.extra.get("n_heads", 8))
+        cfg = ACTConfig(chunk_size=HORIZON, n_action_steps=HORIZON, dim_model=config.dim_model,
+                        dim_feedforward=dim_feedforward, n_heads=n_heads,
+                        n_encoder_layers=config.n_encoder_layers,
                         n_decoder_layers=config.n_decoder_layers, use_vae=config.use_vae, kl_weight=config.kl_weight, dropout=config.dropout,
                         pretrained_backbone_weights=("ResNet18_Weights.IMAGENET1K_V1" if pretrained_backbone else None), device=device,
                         normalization_mapping={"VISUAL": NormalizationMode.IDENTITY, "STATE": NormalizationMode.IDENTITY,

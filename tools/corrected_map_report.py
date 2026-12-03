@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Experiment 75: the ACT retrained on the corrected joint map. Reads the three seeds' evaluation cells under --root
+"""Experiment 77: the ACT retrained on the corrected joint map. Reads the three seeds' evaluation cells under --root
 and writes report.json and report.md: successes and pickups per seed and cell, pooled, the seed proposed as the
 real-arm candidate (most pooled successes; ties to pickups), and the comparison written down beforehand with
-experiment 61's base arm on the old scene (same recipe, same cells, 100 placements each).
+experiment 63's base arm on the old scene (same recipe, same cells, 100 placements each).
 
   tools/corrected_map_report.py --root <results folder> [--seeds 202 101 303] [--rollouts 100] [--allow-missing]
 """
@@ -55,7 +55,7 @@ def main(argv=None) -> int:
     pooled = {cell: dict(successes=sum(seeds[s]["cells"][cell]["successes"] for s in whole), pickups=sum(seeds[s]["cells"][cell]["pickups"] for s in whole),
                          rollouts=args.rollouts * len(whole)) for cell in CELLS}
     candidate = max(whole, key=lambda s: (seeds[s]["successes"], seeds[s]["pickups"])) if whole else None
-    # Experiment 61's base arm on the old scene, on the same three cells, when its matrix exists.
+    # Experiment 63's base arm on the old scene, on the same three cells, when its matrix exists.
     old = None
     try:
         base = json.loads(MATRIX61.read_text())["arms"]["base"]["per_cell"]
@@ -73,9 +73,9 @@ def main(argv=None) -> int:
     record = dict(experiment="75", seeds=seeds, pooled=pooled, candidate_seed=candidate, complete=not missing, missing=missing,
                   comparison_with_experiment_61_base=comparison, cells=list(CELLS), rollouts_per_cell=args.rollouts,
                   rule="the candidate is the seed with the most successes pooled over the three cells (ties: pickups); the retrain is "
-                       "accepted for a live trial if its pooled success rate is within two standard errors of experiment 61's base arm "
+                       "accepted for a live trial if its pooled success rate is within two standard errors of experiment 63's base arm "
                        "on the old scene, or above it", written_at=time.strftime("%Y-%m-%dT%H:%M:%S%z"))
-    lines = ["# Experiment 75: the ACT retrained on the corrected joint map", "",
+    lines = ["# Experiment 77: the ACT retrained on the corrected joint map", "",
              f"Successes of {args.rollouts} per cell (pickups in brackets).", "",
              "| Seed | " + " | ".join(CELLS) + " | All |", "|---|" + "---|" * (len(CELLS) + 1)]
     for s, v in seeds.items():
@@ -84,7 +84,7 @@ def main(argv=None) -> int:
     if whole:
         lines.append("| pooled | " + " | ".join(f"{pooled[c]['successes']} of {pooled[c]['rollouts']}" for c in CELLS) + " | |")
     if comparison:
-        lines += ["", f"Pooled success rate {comparison['new_rate']:.3f} against {comparison['old_rate']:.3f} for experiment 61's base arm on the old "
+        lines += ["", f"Pooled success rate {comparison['new_rate']:.3f} against {comparison['old_rate']:.3f} for experiment 63's base arm on the old "
                       f"scene (difference {comparison['difference']:+.3f}, standard error {comparison['se']:.3f}): "
                       + ("within two standard errors." if comparison["within_two_se"] else "NOT within two standard errors.")]
     if missing:

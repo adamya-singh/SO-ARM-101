@@ -1,184 +1,77 @@
 {
- "question": "Is generalization inherited when every training capture is stored the same way?",
- "parts": [],
- "trust": [
-  {
-   "text": "Every capture is stored every 30 actions, and the trainer refuses a mismatch.",
-   "ok": true
-  },
-  {
-   "text": "Every run uses one input scaling, computed from all the data.",
-   "ok": true
-  },
-  {
-   "text": "Three seeds for every arm, and the best and worst cases are trained here on matched amounts.",
-   "ok": true
-  },
-  {
-   "text": "The decision rule is experiment 58's, unchanged.",
-   "ok": true
-  },
-  {
-   "text": "Simulation only.",
-   "ok": false
-  },
-  {
-   "text": "The bar of 38 was set from the old ceiling policy, which is replaced here.",
-   "ok": false
-  }
- ],
  "run": {
-  "state": "Running: queued",
-  "line": "Queued Nov 28 · 6 stages · nothing finished yet",
-  "command": "bash simulation_code/queue_inherited_generalization_redo_20261128.sh --after <gate job of experiment 61>",
-  "stages": [
-   {
-    "name": "New stiff capture, 2,400 placements",
-    "note": "",
-    "state": "waiting"
-   },
-   {
-    "name": "Shared input scaling",
-    "note": "",
-    "state": "waiting"
-   },
-   {
-    "name": "Rehearsal",
-    "note": "",
-    "state": "waiting"
-   },
-   {
-    "name": "21 trainings, each then scored",
-    "note": "",
-    "state": "waiting"
-   },
-   {
-    "name": "Report",
-    "note": "",
-    "state": "waiting"
-   },
-   {
-    "name": "Automatic analysis",
-    "note": "",
-    "state": "waiting"
-   }
-  ],
-  "files": [
-   {
-    "path": "notes/inherited-generalization-redo-20261128.md",
-    "note": "what changes from experiment 58, the rule and the predictions"
-   },
-   {
-    "path": "notes/inherited-generalization-redo-20261128-predictions.json",
-    "note": "registered predictions"
-   },
-   {
-    "path": "simulation_code/queue_inherited_generalization_redo_20261128.sh",
-    "note": "the queue"
-   }
-  ]
+  "state": "Running: queued at front",
+  "line": "Queued Dec 2 right behind Exp 61 · 4 arms x 3 seeds (12 trainings, 48 cells) · ~12.7 GPU-h"
  },
  "post": {
-  "title": "62. Is generalization inherited when every training capture is stored the same way?",
-  "tldr": "Not run yet. It will tell us whether experiment 58's answer survives once the data mismatch behind it is removed, and whether the approach is inherited even where the lift is not.",
+  "title": "62. How small can ACT's transformer be without losing accuracy?",
+  "tldr": "Maps the speed-vs-accuracy frontier of ACT's transformer on top of ResNet-18 across three shrunk rungs (d256/e4, d256/e2, d128/e2) plus a combined d256/e2 + no-VAE arm, each trained for 40,000 steps on three seeds and scored on all four Experiment 63 cells (1,200 rollouts per arm).",
   "sections": [
    {
     "name": "Problem",
-    "gist": "Experiment 58 said yes, but its training data was stored two different ways, and that likely moved the result.",
+    "gist": "ACT's transformer accounts for 40.4M of 51.6M parameters (78%) and ~73% of FLOPs on top of an 11.2M ResNet-18 backbone, even though earlier analyses pointed to visual localization rather than transformer width as the task's bottleneck.",
     "story": [
      {
       "kind": "text",
-      "text": "Experiment 58 asked whether a policy that learns only the approach on soft servos can do the whole pick-up there. It came out supported. But one of its training sets kept a camera frame every 18 actions and the others every 30, and the policy replans every 30. That likely added a few millimetres of lift, on a result decided by whether the cube clears a 20 mm bar. It also ran two seeds and borrowed its best and worst cases from older policies."
-     },
-     {
-      "kind": "text",
-      "text": "*How we know:* the stored spacing is written in each capture's own record, and at a 15 mm bar the same policies pick the cube up about 70 times in 100, against about 41 at 20 mm. What I didn't know is how much of the score was the mismatch."
+      "text": "Our default ACT policy uses a 512-wide, 3200-FFN transformer with four encoder layers, one decoder layer, and a four-layer VAE encoder. Experiment 57 showed no single attention head has a dedicated job and the decoder's self-attention heads do nothing. Shrinking the transformer could cut training time 2-3x on the RTX 3090, provided closed-loop grasp precision does not slip."
      }
     ],
     "detail": []
    },
    {
     "name": "Experiment",
-    "gist": "The same test with a new stiff capture stored like the others, three seeds, and the best and worst cases trained here on matched amounts of data.",
+    "gist": "Tests a three-rung transformer ladder (d256/e4, d256/e2, d128/e2 with VAE on) plus a combined d256/e2 + no_vae arm across three seeds and all four Experiment 63 evaluation cells.",
     "story": [
      {
       "kind": "text",
-      "text": "I record a new set of stiff demonstrations stored every 30 actions, so every capture matches, and the trainer now refuses mismatched captures. Test and control are the same as before: whole demonstrations on stiff servos, plus approach-only demonstrations that are either across every servo strength (test) or stiff too (control). Everything runs on three seeds. The best and worst cases are trained here, once on all their data and once on the same amount test gets. Every run shares one input scaling. Pickups are counted at 15 mm as well as 20 mm."
-     },
-     {
-      "kind": "text",
-      "text": "*What we hope to learn:* if test still clears the bar, inheritance stands on clean data. If it clears 15 mm but not 20 mm, the approach is inherited and the lift is not, and the fix is in the lift."
+      "text": "All four arms train for 40,000 steps on capture_v2 (batch 128, bf16, default speed switches, lr 1e-4, backbone lr 1e-5) on seeds 202, 101 and 303, and are evaluated on 100 unseen placements across all four Experiment 63 cells (1,200 pooled rollouts per arm). The shared 51.6M baseline comes from Experiment 63's lr1e-4_bb1e-5_kl10 runs. The three VAE-on rungs cleanly isolate transformer size, while d256_ff1024_e2_novae measures the combined speedup directly."
      }
     ],
     "detail": [
      {
-      "kind": "table",
-      "head": [
-       "",
-       ""
-      ],
-      "rows": [
-       [
-        "Test",
-        "2,400 whole demos on stiff servos + 4,800 approach-only across servo strengths"
-       ],
-       [
-        "Control",
-        "2,400 whole + 4,800 approach-only, all on stiff servos"
-       ],
-       [
-        "Anchors",
-        "floor and ceiling, each on all their data and on 2,400 whole demos"
-       ],
-       [
-        "Seeds",
-        "202, 101, 303"
-       ],
-       [
-        "Scoring",
-        "100 unseen placements, stiff and soft scenes, replanning every 30 and 90"
-       ],
-       [
-        "Decision rule",
-        "supported if test reaches 38 of 100 on soft servos and control stays under 20; refuted if test is under 20"
-       ],
-       [
-        "Settings",
-        "from experiment 61's gate"
-       ]
+      "kind": "files",
+      "files": [
+       {
+        "path": "notes/act-small-transformer-20261202.md",
+        "note": "Experiment design, arms, decision rule and cost"
+       },
+       {
+        "path": "notes/act-small-transformer-20261202-predictions.json",
+        "note": "Pre-registered predictions"
+       },
+       {
+        "path": "simulation_code/queue_act_small_transformer_20261202.sh",
+        "note": "Queue script"
+       },
+       {
+        "path": "tools/act_ablation_report.py",
+        "note": "Pooled 2-SE and speedup report tool"
+       }
       ]
      }
     ]
    },
    {
     "name": "Predictions",
-    "gist": "I wrote 6 predictions down before the run. None is read yet.",
+    "gist": "Four pre-registered predictions: d256 holds accuracy at 1.6-1.8x speedup, d128 starts losing capacity, and d256/e2 + no_vae is fastest while holding accuracy.",
     "story": [
      {
       "kind": "predictions",
       "items": [
        {
-        "text": "On soft servos test gets to the cube at least 60 times in 100 and control under 20.",
+        "text": "d256_ff1024_e4 holds pooled accuracy within two standard errors of the 52M baseline (1,200 rollouts) and trains at least 1.60x faster in median samples/s.",
         "result": "open"
        },
        {
-        "text": "Test scores under 38 successes on soft servos at the 20 mm bar.",
+        "text": "d256_ff1024_e2 holds pooled accuracy within two standard errors of the 52M baseline and trains at least 1.80x faster in median samples/s.",
         "result": "open"
        },
        {
-        "text": "At the 15 mm bar test picks the cube up at least 60 times in 100 on soft servos.",
+        "text": "d128_ff512_e2 shows capacity loss: either pooled successes drop more than two standard errors below base or mean held-out start-90 loss is higher than d256_ff1024_e2.",
         "result": "open"
        },
        {
-        "text": "Test keeps at least 70 successes of 100 on stiff servos.",
-        "result": "open"
-       },
-       {
-        "text": "The run with all the data scores at least as high as test on soft servos.",
-        "result": "open"
-       },
-       {
-        "text": "The matched floor scores under 20 on soft servos and the matched ceiling scores above test.",
+        "text": "d256_ff1024_e2_novae is the fastest arm (at least 2.20x faster than base in median samples/s) and holds pooled accuracy within two standard errors of base.",
         "result": "open"
        }
       ]
@@ -188,33 +81,25 @@
    },
    {
     "name": "Can I trust it?",
-    "gist": "Every capture is stored the same way, every run shares one input scaling, and it is three seeds. It is simulation only.",
+    "gist": "Same data, seeds, placements, cells and 2-SE rule as Experiment 63; isolates transformer size cleanly with three rungs plus a combined arm.",
     "story": [
      {
       "kind": "checks",
       "items": [
        {
-        "text": "Every capture is stored every 30 actions, and the trainer refuses a mismatch.",
+        "text": "Same capture_v2 data, 100-placement seed-41 suite, four evaluation cells and three seeds as Experiment 63.",
         "ok": true
        },
        {
-        "text": "Every run uses one input scaling, computed from all the data.",
+        "text": "Three-rung ladder down to d128 intentionally probes where capacity breaks, not just one arbitrary size.",
         "ok": true
        },
        {
-        "text": "Three seeds for every arm, and the best and worst cases are trained here on matched amounts.",
+        "text": "Decision rule and four predictions registered before any run started.",
         "ok": true
        },
        {
-        "text": "The decision rule is experiment 58's, unchanged.",
-        "ok": true
-       },
-       {
-        "text": "Simulation only.",
-        "ok": false
-       },
-       {
-        "text": "The bar of 38 was set from the old ceiling policy, which is replaced here.",
+        "text": "Simulation only, on the pre-Dec-1 joint map so it compares directly with Experiment 63's baseline.",
         "ok": false
        }
       ]
@@ -224,36 +109,14 @@
    },
    {
     "name": "How it ran",
-    "gist": "Queued on Nov 28. Nothing has finished yet.",
+    "gist": "Queued at the front of tsp right behind Experiment 61; waiting for rehearsal, 12 trainings, 48 cells, report and analysis.",
     "story": [
      {
       "kind": "listing",
-      "text": "stage                                       result\nNew stiff capture, 2,400 placements         waiting\nShared input scaling                        waiting\nRehearsal                                   waiting\n21 trainings, each then scored              waiting\nReport                                      waiting\nAutomatic analysis                          waiting"
+      "text": "rehearsal             waiting   20-step toy runs + 3-rollout cells + report check\nd256_ff1024_e4 (3)    waiting   3 x 40k trainings + 12 cells of 100\nd256_ff1024_e2 (3)    waiting   3 x 40k trainings + 12 cells of 100\nd128_ff512_e2 (3)     waiting   3 x 40k trainings + 12 cells of 100\nd256_e2_novae (3)     waiting   3 x 40k trainings + 12 cells of 100\nreport                waiting   tools/act_ablation_report.py against Exp 63 base\nanalysis              waiting   OpenClaw end-of-queue analysis"
      }
     ],
-    "detail": [
-     {
-      "kind": "command",
-      "text": "bash simulation_code/queue_inherited_generalization_redo_20261128.sh --after <gate job of experiment 61>"
-     },
-     {
-      "kind": "files",
-      "files": [
-       {
-        "path": "notes/inherited-generalization-redo-20261128.md",
-        "note": "what changes from experiment 58, the rule and the predictions"
-       },
-       {
-        "path": "notes/inherited-generalization-redo-20261128-predictions.json",
-        "note": "registered predictions"
-       },
-       {
-        "path": "simulation_code/queue_inherited_generalization_redo_20261128.sh",
-        "note": "the queue"
-       }
-      ]
-     }
-    ]
+    "detail": []
    }
   ]
  }

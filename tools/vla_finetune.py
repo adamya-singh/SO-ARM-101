@@ -179,6 +179,11 @@ def main(argv=None) -> int:
     p.add_argument("--warmup", type=int, default=None)
     p.add_argument("--backbone-lr", type=float, default=None, help="ACT: learning rate of the ResNet backbone (default 1e-5)")
     p.add_argument("--kl-weight", type=float, default=None, help="ACT: weight of the CVAE KL term (default 10)")
+    p.add_argument("--no-vae", action="store_true", help="ACT only: disable the CVAE encoder and KL term (use_vae=False)")
+    p.add_argument("--dim-model", type=int, default=None, help="ACT only: transformer hidden width (default 512)")
+    p.add_argument("--dim-feedforward", type=int, default=None, help="ACT only: transformer FFN width (default 3200)")
+    p.add_argument("--n-encoder-layers", type=int, default=None, help="ACT only: transformer encoder layer count (default 4)")
+    p.add_argument("--n-heads", type=int, default=None, help="ACT only: transformer attention head count (default 8)")
     p.add_argument("--shift", type=int, default=12)
     p.add_argument("--seed", type=int, default=202)
     p.add_argument("--prev-commands", type=int, default=0,
@@ -223,13 +228,32 @@ def main(argv=None) -> int:
     defaults = dict(DEFAULTS[args.model])
     overrides = {k: v for k, v in dict(max_steps=args.steps, batch_size=args.batch, micro_batch=args.micro, learning_rate=args.lr,
                                         warmup_steps=args.warmup, backbone_learning_rate=args.backbone_lr,
-                                        kl_weight=args.kl_weight).items() if v is not None}
+                                        kl_weight=args.kl_weight, dim_model=args.dim_model,
+                                        n_encoder_layers=args.n_encoder_layers).items() if v is not None}
+    if any(x is not None for x in (args.dim_model, args.dim_feedforward, args.n_encoder_layers, args.n_heads)) or args.no_vae:
+        if args.model != "act":
+            raise SystemExit("--no-vae, --dim-model, --dim-feedforward, --n-encoder-layers and --n-heads are for ACT only")
+    if args.no_vae:
+        overrides["use_vae"] = False
+        overrides["kl_weight"] = 0.0
     defaults.update(overrides)
     defaults.setdefault("max_steps", 30000)
+    extra: dict[str, int] = {}
     if args.prev_commands:
         if args.model != "act" or not 1 <= args.prev_commands <= 8:
             raise SystemExit("--prev-commands is for ACT and must lie in [1, 8]")
-        defaults["extra"] = {"prev_commands": int(args.prev_commands)}
+        extra["prev_commands"] = int(args.prev_commands)
+    if args.dim_feedforward is not None and int(args.dim_feedforward) != 3200:
+        extra["dim_feedforward"] = int(args.dim_feedforward)
+    if args.n_heads is not None and int(args.n_heads) != 8:
+        extra["n_heads"] = int(args.n_heads)
+    if extra:
+        defaults["extra"] = extra
+    if args.model == "act":
+        dm = int(defaults.get("dim_model", 512))
+        nh = int(extra.get("n_heads", 8))
+        if dm <= 0 or nh <= 0 or dm % nh != 0:
+            raise SystemExit(f"--dim-model ({dm}) must be positive and divisible by --n-heads ({nh})")
     config = VLAConfig(kind=args.model, random_shift=args.shift, seed=args.seed, num_inference_steps=args.num_inference_steps, **defaults)
     amp = args.amp == "on" or (args.amp == "auto" and args.model == "smolvla")
     data_dirs = [d.resolve() for d in args.data_dirs]

@@ -1,6 +1,6 @@
-"""Choose the ACT baseline's settings and training length from experiment 61's runs (2026-11-28).
+"""Choose the ACT baseline's settings and training length from experiment 63's runs (2026-11-28).
 
-Experiment 61 (notes/act-baseline-redo-20261128.md) trains every combination of learning rate {3e-5, 1e-4, 3e-4},
+Experiment 63 (notes/act-baseline-redo-20261128.md) trains every combination of learning rate {3e-5, 1e-4, 3e-4},
 backbone learning rate {1e-5, 3e-5, 1e-4} and KL weight {1, 10} for 40,000 steps on seeds 202, 101 and 303, and
 scores every policy on four cells of 100 unseen placements. This tool reads those runs and applies the rules that
 were written before any of them started. It trains and evaluates nothing.
@@ -316,7 +316,7 @@ def json_safe(value):
 
 def write_outputs(root: Path, record: dict) -> None:
     record["written_at"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
-    lines = ["# Experiment 61: selection of the ACT baseline's settings and length", "",
+    lines = ["# Experiment 63: selection of the ACT baseline's settings and length", "",
              f"Written by tools/act_baseline_select.py at {record['written_at']}. Rule: {RULE}. A setting is diverged if any seed has a "
              f"held-out loss that is not finite or a final held-out loss more than {DIVERGED_FACTOR:g} times its minimum.", ""]
     for stage in ("sweep", "length"):

@@ -1,6 +1,6 @@
-"""Choose the settings and training length of the SmolVLA and pi0.5 baselines, by experiment 61's rules (2026-11-29).
+"""Choose the settings and training length of the SmolVLA and pi0.5 baselines, by experiment 63's rules (2026-11-29).
 
-The two big pretrained models get the treatment the ACT got in experiment 61 (notes/act-baseline-redo-20261128.md):
+The two big pretrained models get the treatment the ACT got in experiment 63 (notes/act-baseline-redo-20261128.md):
 every setting of a small grid trained to full length on seeds 202, 101 and 303, every policy scored on the same four
 cells of 100 unseen placements, the setting and then the length chosen by a rule written before any run. This tool
 reads the runs and applies those rules; it trains and evaluates nothing. The rule, the divergence test and the
@@ -203,7 +203,7 @@ def write_selection(args, record: dict) -> None:
     spec = MODELS[args.model]
     record["written_at"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
     lines = [f"# Experiment {args.experiment}: selection of the {spec['title']} baseline's settings and length", "",
-             f"Written by tools/vla_baseline_select.py at {record['written_at']}. Rule (experiment 61's): {abs_.RULE}. A setting is diverged if "
+             f"Written by tools/vla_baseline_select.py at {record['written_at']}. Rule (experiment 63's): {abs_.RULE}. A setting is diverged if "
              f"any seed has a held-out loss that is not finite or a final held-out loss more than {abs_.DIVERGED_FACTOR:g} times its minimum.", ""]
     for stage in ("sweep", "length"):
         block = record.get(stage)
@@ -276,7 +276,7 @@ def stage_length(args) -> dict:
 
 
 def act_reference(act_root: Path, cells, seeds) -> dict | None:
-    """Experiment 61's chosen ACT at its chosen length, pooled per cell, if that experiment has got that far."""
+    """Experiment 63's chosen ACT at its chosen length, pooled per cell, if that experiment has got that far."""
     try:
         record = _load(act_root / "selection.json")
         name, steps = record["chosen"]["name"], int(record["chosen"]["steps"])
@@ -284,7 +284,7 @@ def act_reference(act_root: Path, cells, seeds) -> dict | None:
         row = next(c for c in block["candidates"] if c["steps"] == steps)
         if not row["complete"]:
             return None
-        return dict(name=f"ACT {name} at {steps} steps (experiment 61)", per_seed_successes=row["per_seed_successes"],
+        return dict(name=f"ACT {name} at {steps} steps (experiment 63)", per_seed_successes=row["per_seed_successes"],
                     pooled_successes=row["pooled_successes"], pooled_pickups=row["pooled_pickups"], pooled_rollouts=row["pooled_rollouts"],
                     per_cell={c: dict(successes=row["per_cell"][c]["successes"], pickups=row["per_cell"][c]["pickups"],
                                       rollouts=row["per_cell"][c]["rollouts"]) for c in cells}, mean_heldout=row["mean_heldout"])
@@ -329,7 +329,7 @@ def stage_report(args) -> None:
                      f"{spec['title']} is ahead by more than two standard errors." if comparison["wins"] else
                      "Neither is ahead by more than two standard errors.")]
     else:
-        lines += ["", f"Experiment 61's chosen ACT is not available yet ({args.act_root / 'selection.json'}), so there is no baseline row."]
+        lines += ["", f"Experiment 63's chosen ACT is not available yet ({args.act_root / 'selection.json'}), so there is no baseline row."]
     _write(args.root / "report.json", json.dumps(abs_.json_safe(report), indent=2, allow_nan=False) + "\n")
     _write(args.root / "report.md", "\n".join(lines) + "\n")
     print("\n".join(lines))
@@ -367,7 +367,7 @@ def main(argv=None) -> int:
     p.add_argument("--long-steps", type=int, default=None)
     p.add_argument("--cells", nargs="+", default=list(CELLS))
     p.add_argument("--rollouts", type=int, default=100, help="rollouts every evaluation cell must have")
-    p.add_argument("--act-root", type=Path, default=ACT_ROOT, help="experiment 61's results folder, for the baseline row of the report")
+    p.add_argument("--act-root", type=Path, default=ACT_ROOT, help="experiment 63's results folder, for the baseline row of the report")
     args = p.parse_args(argv)
     spec = MODELS[args.model]
     if args.list:

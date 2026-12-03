@@ -1,6 +1,6 @@
 # Training speed of the ACT trainer (2026-11-28)
 
-Question: how fast can `tools/vla_finetune.py --model act` run on the RTX 3090 before experiments 61 to 63, without
+Question: how fast can `tools/vla_finetune.py --model act` run on the RTX 3090 before experiments 63 to 65, without
 changing what is trained. Graph: https://claude.ai/artifact/KkFPrgKfz2kSeDo7SBwGCz (source `notes/training-speed.html`).
 
 ## How it was measured

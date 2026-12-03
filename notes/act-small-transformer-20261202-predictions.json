@@ -1,0 +1,27 @@
+{
+  "registered": "2026-12-02, before any run of experiment 62 started",
+  "experiment": "62",
+  "predictions": [
+    {
+      "id": "d256_e4_holds_and_faster",
+      "text": "d256_ff1024_e4 holds pooled accuracy within two standard errors of the 52M baseline (1,200 rollouts) and trains at least 1.60x faster in median samples/s."
+    },
+    {
+      "id": "d256_e2_holds_and_faster",
+      "text": "d256_ff1024_e2 holds pooled accuracy within two standard errors of the 52M baseline and trains at least 1.80x faster in median samples/s."
+    },
+    {
+      "id": "d128_shows_capacity_drop",
+      "text": "d128_ff512_e2 shows capacity loss: either pooled successes drop more than two standard errors below base or mean held-out start-90 loss is higher than d256_ff1024_e2."
+    },
+    {
+      "id": "combined_fastest_and_holds",
+      "text": "d256_ff1024_e2_novae is the fastest arm (at least 2.20x faster than base in median samples/s) and holds pooled accuracy within two standard errors of base."
+    }
+  ],
+  "rules": {
+    "holds_accuracy": "Not diverged on any seed, and pooled difference D vs base over 1,200 rollouts satisfies D >= -2 * SE(D), where SE(D) = max(SE_seed, SE_bin).",
+    "diverged": "Any seed with a non-finite held-out loss, or final held-out start-90 loss > 10x its minimum on the curve.",
+    "select": "Fastest arm (highest median samples/s) that holds accuracy."
+  }
+}

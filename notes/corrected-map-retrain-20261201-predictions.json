@@ -1,14 +1,14 @@
 {
-  "registered": "2026-12-01, before any run of experiment 75 started",
-  "experiment": "75",
+  "registered": "2026-12-01, before any run of experiment 77 started",
+  "experiment": "77",
   "predictions": [
-    {"id": "same_sim_score", "text": "The pooled success rate over three seeds and three conditions is within two standard errors of experiment 61's base arm on the old scene."},
+    {"id": "same_sim_score", "text": "The pooled success rate over three seeds and three conditions is within two standard errors of experiment 63's base arm on the old scene."},
     {"id": "teacher_ceiling", "text": "The scripted teacher completes at least 95 of the 100 test placements on the corrected scene."},
     {"id": "seed_spread", "text": "The three seeds differ by at least 25 successes of 300 between the best and the worst."},
     {"id": "no_divergence", "text": "No seed diverges: no final held-out start-90 loss is more than ten times its minimum."}
   ],
   "rules": {
     "candidate": "The seed with the most successes pooled over the three conditions; ties go to pickups.",
-    "accept": "Accepted for a live trial if the pooled success rate is within two standard errors of experiment 61's base arm on the old scene, or above it."
+    "accept": "Accepted for a live trial if the pooled success rate is within two standard errors of experiment 63's base arm on the old scene, or above it."
   }
 }

@@ -1,4 +1,4 @@
-"""The arms of experiment 61 on the chosen ACT settings and length (2026-11-28).
+"""The arms of experiment 63 on the chosen ACT settings and length (2026-11-28).
 
 Reads ``selection.json`` (tools/act_baseline_select.py, both stages) for the chosen setting and length, then the
 arms' runs and evaluation cells under ``--root``:
@@ -86,7 +86,7 @@ def main(argv=None) -> int:
                   complete=not problems, missing=problems, rule="an arm helps in a cell if D > 2 * SE(D), SE(D) = the larger of the seed-spread value "
                   "sqrt(n * v_arm + n * v_base) and the binomial value over that cell's pooled rollouts", arms=arms, against_base=against_base,
                   written_at=time.strftime("%Y-%m-%dT%H:%M:%S%z"))
-    lines = [f"# Experiment 61: the arms on {setting} at {steps} steps", "",
+    lines = [f"# Experiment 63: the arms on {setting} at {steps} steps", "",
              f"Successes of {args.rollouts} per cell and seed (seeds {', '.join(seeds)}), then pooled; pickups pooled in brackets.", "",
              "| Arm | " + " | ".join(args.cells) + " | All cells | Held-out start 90 per seed | Diverged |", "|---|" + "---|" * (len(args.cells) + 3)]
     for arm, a in arms.items():

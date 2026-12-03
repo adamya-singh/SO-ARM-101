@@ -12,7 +12,7 @@ trained) and on the measured soft-servo scene (so101_servo, where the test polic
 
   tools/inherited_generalization_report.py [--root DIR] [--probe-root DIR] [--out FILE]
 
-``--layout redo`` reads the redo (experiment 62, 2026-11-28, notes/inherited-generalization-redo-20261128.md): every
+``--layout redo`` reads the redo (experiment 64, 2026-11-28, notes/inherited-generalization-redo-20261128.md): every
 capture stored a frame every 30 actions, every arm has three seeds, and the floor and the ceiling are this experiment's
 own runs (floor_s<seed>, ceiling_s<seed>, with floor_matched and ceiling_matched on 2,400 demonstrations). Next to the
 contract's pickups (20 mm) it counts pickups at a second lift bar of 15 mm, recomputed from each cell's
@@ -207,7 +207,7 @@ def load(cell: Path) -> dict | None:
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--layout", choices=("original", "redo"), default="original",
-                   help="original: experiment 58 (two seeds, floor and ceiling from the feature-probe cells). redo: experiment 62")
+                   help="original: experiment 58 (two seeds, floor and ceiling from the feature-probe cells). redo: experiment 64")
     p.add_argument("--root", type=Path, default=None, help="default: the experiment folder of the layout")
     p.add_argument("--probe-root", type=Path, default=EXPERIMENTS / "feature_probes_20261118")
     p.add_argument("--out", type=Path, default=None)

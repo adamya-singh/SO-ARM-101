@@ -7,7 +7,7 @@
    "ok": true
   },
   {
-   "text": "The data, the scene, the test placements and the rule are experiment 61's, and the rule is applied by the same code.",
+   "text": "The data, the scene, the test placements and the rule are experiment 63's, and the rule is applied by the same code.",
    "ok": true
   },
   {
@@ -37,7 +37,7 @@
  ],
  "run": {
   "state": "Running: queued",
-  "line": "Queued Nov 29 · rehearsal passed · the sweep waits behind experiments 61 to 63",
+  "line": "Queued Nov 29 · rehearsal passed · the sweep waits behind experiments 63 to 65",
   "command": "bash simulation_code/queue_vla_baselines_20261129.sh pi05",
   "stages": [
    {
@@ -91,12 +91,12 @@
    },
    {
     "path": "tools/vla_baseline_select.py",
-    "note": "applies experiment 61's rule"
+    "note": "applies experiment 63's rule"
    }
   ]
  },
  "post": {
-  "title": "72. What is pi0.5's real level on the cube task when it is tuned the way the ACT was?",
+  "title": "74. What is pi0.5's real level on the cube task when it is tuned the way the ACT was?",
   "tldr": "Not run yet. It will tell us pi0.5's real level on the cube task once it is tuned as carefully as the ACT was, and whether it beats the ACT.",
   "sections": [
    {
@@ -109,7 +109,7 @@
      },
      {
       "kind": "text",
-      "text": "*How we know:* experiment 56's own curve: the loss on unseen placements was still inching down at the last three checks. And the ACT it was compared with ran on settings that experiment 61 is now re-testing."
+      "text": "*How we know:* experiment 56's own curve: the loss on unseen placements was still inching down at the last three checks. And the ACT it was compared with ran on settings that experiment 63 is now re-testing."
      }
     ],
     "detail": []
@@ -120,11 +120,11 @@
     "story": [
      {
       "kind": "text",
-      "text": "I train every combination of three learning rates and two choices of what gets trained: the action part together with small adapters inside the big vision-language model, or the action part alone. Each runs 20,000 steps on three seeds. Every policy runs the same 100 unseen cube placements as the ACT sweep, in the same four test conditions. The winner is trained again at 40,000 steps to check the length. Then it is set beside the ACT that experiment 61 picks."
+      "text": "I train every combination of three learning rates and two choices of what gets trained: the action part together with small adapters inside the big vision-language model, or the action part alone. Each runs 20,000 steps on three seeds. Every policy runs the same 100 unseen cube placements as the ACT sweep, in the same four test conditions. The winner is trained again at 40,000 steps to check the length. Then it is set beside the ACT that experiment 63 picks."
      },
      {
       "kind": "text",
-      "text": "*What we hope to learn:* pi0.5's real level with an error bar, whether the adapters earn their cost, and the settings and length that experiment 66 (one pi0.5 doing several behaviours) starts from."
+      "text": "*What we hope to learn:* pi0.5's real level with an error bar, whether the adapters earn their cost, and the settings and length that experiment 68 (one pi0.5 doing several behaviours) starts from."
      }
     ],
     "detail": [
@@ -161,7 +161,7 @@
        ],
        [
         "Baseline",
-        "the ACT that experiment 61 picks, same placements"
+        "the ACT that experiment 63 picks, same placements"
        ]
       ]
      }
@@ -211,7 +211,7 @@
         "ok": true
        },
        {
-        "text": "The data, the scene, the test placements and the rule are experiment 61's, and the rule is applied by the same code.",
+        "text": "The data, the scene, the test placements and the rule are experiment 63's, and the rule is applied by the same code.",
         "ok": true
        },
        {
@@ -245,7 +245,7 @@
    },
    {
     "name": "How it ran",
-    "gist": "Queued on Nov 29 at the end of the queue, behind experiments 61 to 63. The rehearsal passed; the sweep has not started. Estimated at 26 days from experiment 56's log, before any speed work on its trainer; the rehearsal measures it.",
+    "gist": "Queued on Nov 29 at the end of the queue, behind experiments 63 to 65. The rehearsal passed; the sweep has not started. Estimated at 26 days from experiment 56's log, before any speed work on its trainer; the rehearsal measures it.",
     "story": [
      {
       "kind": "listing",
@@ -274,7 +274,7 @@
        },
        {
         "path": "tools/vla_baseline_select.py",
-        "note": "applies experiment 61's rule"
+        "note": "applies experiment 63's rule"
        }
       ]
      }

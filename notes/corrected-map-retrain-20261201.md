@@ -1,6 +1,6 @@
 # The ACT retrained on the corrected joint map (2026-12-01)
 
-Experiment 75. Queue: `simulation_code/queue_corrected_map_retrain_20261201.sh`. Results folder:
+Experiment 77. Queue: `simulation_code/queue_corrected_map_retrain_20261201.sh`. Results folder:
 `artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/corrected_map_retrain_20261201` (`report.json`).
 Everything above "Results" was written before any run started. The experiment is prepared and rehearsed but NOT in
 the GPU queue: the user sends it from the Agentic Journal when he wants it (decision of 2026-12-01).
@@ -21,9 +21,9 @@ the ACT that ran live in November (7 carries in 17 runs, the misses high and sho
   model re-fitted through it on 2026-12-01 (below). Scene hash `f131eeb06a7b1667`. The survey pose keeps its designed view (the user's choice): the real arm is driven to different
   readings than before, the camera ends where the design intended. The scripted teacher passes its certification on
   this scene (30 of 30).
-- **Data.** 7,200 placements, a frame every 30 actions, randomized physics v2, recorded the way experiment 61's
+- **Data.** 7,200 placements, a frame every 30 actions, randomized physics v2, recorded the way experiment 63's
   capture was; its own held-out set (seed 8).
-- **Training.** ACT, three seeds (202, 101, 303), at the settings experiment 61's gate has chosen when each training
+- **Training.** ACT, three seeds (202, 101, 303), at the settings experiment 63's gate has chosen when each training
   starts; today's settings (learning rate 1e-4, backbone 1e-5, KL weight 10, 40,000 steps) if that gate is not
   written yet. Each run records which it used. Three seeds because seeds have differed by a factor of two before.
 - **Scoring.** Each policy on 100 unseen placements (seed 41, screened with the teacher on this scene) in three
@@ -51,7 +51,7 @@ Updated 2026-12-02, before any run. Two of the four open points of 2026-12-01 ar
 ## The rules, written first
 
 - **Candidate.** The seed with the most successes pooled over the three conditions (ties: pickups).
-- **Accepted for a live trial** if the pooled success rate is within two standard errors of experiment 61's base arm
+- **Accepted for a live trial** if the pooled success rate is within two standard errors of experiment 63's base arm
   on the old scene, or above it. The retrain is not meant to score higher in simulation: the simulator's task is the
   same, only its tie to the real arm changed. A clearly lower score would mean the new scene broke something.
 - The live trial itself is a separate step with its own checks (above).
@@ -63,7 +63,7 @@ nine evaluation cells (6 min each), a rehearsal (about 20 min): about 14 GPU hou
 
 ## Predictions (registered in `corrected-map-retrain-20261201-predictions.json`)
 
-1. The pooled success rate is within two standard errors of experiment 61's base arm.
+1. The pooled success rate is within two standard errors of experiment 63's base arm.
 2. The teacher completes at least 95 of the 100 test placements on the new scene.
 3. The three seeds differ by at least 25 successes of 300 between best and worst.
 4. No seed diverges (a final held-out loss more than ten times its minimum).
