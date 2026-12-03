@@ -59,8 +59,9 @@ def frames_to_tensor(frames_uint8: np.ndarray, device: Any, *, shift: int = 0, g
     source = torch.from_numpy(np.ascontiguousarray(frames_uint8))
     if dev.type == "cuda":
         buf = getattr(_FRAME_STAGING, "buf", None)
-        if buf is None or tuple(buf.shape) != tuple(source.shape) or buf.dtype != source.dtype:
-            buf = torch.empty(source.shape, dtype=source.dtype, pin_memory=True)
+        if buf is None or tuple(buf.shape) != tuple(source.shape) or buf.dtype != source.dtype or buf.is_inference():
+            with torch.inference_mode(False):
+                buf = torch.empty(source.shape, dtype=source.dtype, pin_memory=True)
             _FRAME_STAGING.buf = buf
         buf.copy_(source)
         on_device = buf.to(dev, non_blocking=False)

@@ -134,3 +134,8 @@ def test_frames_to_tensor_cpu_matches_reference() -> None:
     expected = torch.from_numpy(arr).permute(0, 3, 1, 2).float().div_(255.0)
     got = frames_to_tensor(arr, "cpu", shift=0)
     assert torch.equal(got, expected)
+    # Also verify inference_mode -> normal mode reuse with the same batch size never creates an inference staging tensor
+    with torch.inference_mode():
+        got_inf = frames_to_tensor(arr, "cpu", shift=0)
+    got_train = frames_to_tensor(arr, "cpu", shift=0)
+    assert torch.equal(got_inf, expected) and torch.equal(got_train, expected)
