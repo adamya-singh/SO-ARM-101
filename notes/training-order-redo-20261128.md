@@ -5,6 +5,19 @@ folder: `artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/training_order
 Everything above "Results" was written before any run started. The question, the arms and the measures are those of
 `notes/training-order-20261127.md`; this note says only what changes and why.
 
+## Gate before queueing (2026-12-04)
+
+**Status: `planned` (held, not queued).** Before queueing this experiment:
+
+1. **Match Experiment 64's architecture decision:** decide whether Experiments 64 and 65 should train with the new
+   `--no-vae` / smaller-transformer ACT policy (from Experiments 61 and 62) or the old 52M VAE + big-transformer ACT
+   policy (from Experiment 63's `gate.json`).
+2. **Wait for / chain behind Experiment 64:** Experiment 65's report uses Experiment 64's `test` arm as its full-length
+   reference policy, so both experiments must share the same architecture and 65 runs after 64.
+
+`simulation_code/queue_training_order_redo_20261128.sh` enforces this gate and refuses to queue until the choice is
+made and the gate is removed.
+
 ## Why it is redone
 
 Experiment 59 came out "order hurts": the policy that learned the approach first and the whole pick-up second scored

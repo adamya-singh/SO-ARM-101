@@ -159,6 +159,16 @@ while [ $# -gt 0 ]; do
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac
 done
+
+# Pre-queue architecture & Exp 64 gate (2026-12-04):
+# Decide whether Experiments 64 & 65 should use the new --no-vae / smaller-transformer ACT policy (Experiments 61 & 62)
+# or the old 52M VAE + big-transformer ACT policy (Experiment 63's gate.json), and chain after Experiment 64.
+if [ $DRY = 1 ]; then
+  echo "(dry run) HELD AT GATE (2026-12-04): decide whether to use the --no-vae / smaller-transformer policy (Exps 61-62) or the old 52M VAE + big-transformer policy (Exp 63) alongside Exp 64 before queueing. Remove this gate in $SELF once decided." >&2
+else
+  echo "BLOCKED BY GATE (2026-12-04): Experiment 65 is in 'planned' status. Decide whether to use the --no-vae / smaller-transformer policy (Exps 61-62) or the old 52M VAE + big-transformer policy (Exp 63) alongside Exp 64 before queueing; see $NOTE and remove this gate once decided." >&2
+  exit 1
+fi
 for f in "$VCAP/train_manifest.path" "$PT/plans/so101.json" "$PT/plans/so101_servo.json" \
          "$PT/cells/teacher__so101/trace_control.npz" "$PT/cells/teacher__so101_servo/trace_control.npz" \
          "$ROOT/tools/inherited_generalization_report.py"; do
