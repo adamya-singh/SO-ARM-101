@@ -25,27 +25,36 @@
   {
    "text": "The bar of 38 was set from the old ceiling policy, which is replaced here.",
    "ok": false
+  },
+  {
+   "text": "Held at architecture gate (2026-12-04): decide whether to use the no-VAE / smaller-transformer ACT policy (Exps 61-62) or the old 52M VAE + big-transformer policy (Exp 63) before queueing.",
+   "ok": false
   }
  ],
  "run": {
-  "state": "Running: queued",
-  "line": "Queued Nov 28 · 6 stages · nothing finished yet",
+  "state": "Planned: held at architecture gate",
+  "line": "Planned (held Dec 4) · decide no-VAE / smaller transformer vs old 52M VAE + big transformer before queueing",
   "command": "bash simulation_code/queue_inherited_generalization_redo_20261128.sh --after <gate job of experiment 63>",
   "stages": [
    {
-    "name": "New stiff capture, 2,400 placements",
-    "note": "",
+    "name": "Architecture gate: no-VAE / smaller transformer vs old 52M VAE",
+    "note": "decide after Experiment 62 finishes",
     "state": "waiting"
+   },
+   {
+    "name": "New stiff capture, 2,400 placements",
+    "note": "already captured on disk (cap2400_s30)",
+    "state": "done"
    },
    {
     "name": "Shared input scaling",
-    "note": "",
-    "state": "waiting"
+    "note": "already computed on disk (stats.json)",
+    "state": "done"
    },
    {
     "name": "Rehearsal",
-    "note": "",
-    "state": "waiting"
+    "note": "passed for old 52M VAE; re-run if architecture changes",
+    "state": "done"
    },
    {
     "name": "21 trainings, each then scored",
@@ -66,7 +75,7 @@
   "files": [
    {
     "path": "notes/inherited-generalization-redo-20261128.md",
-    "note": "what changes from experiment 58, the rule and the predictions"
+    "note": "what changes from experiment 58, the architecture gate, the rule and the predictions"
    },
    {
     "path": "notes/inherited-generalization-redo-20261128-predictions.json",
@@ -74,13 +83,13 @@
    },
    {
     "path": "simulation_code/queue_inherited_generalization_redo_20261128.sh",
-    "note": "the queue"
+    "note": "the queue (blocked by architecture gate until decided)"
    }
   ]
  },
  "post": {
   "title": "64. Is generalization inherited when every training capture is stored the same way?",
-  "tldr": "Not run yet. It will tell us whether experiment 58's answer survives once the data mismatch behind it is removed, and whether the approach is inherited even where the lift is not.",
+  "tldr": "Planned (held at architecture gate, Dec 4). Before queueing, decide whether to train with the no-VAE / smaller-transformer ACT policy (Experiments 61-62) or the old 52M VAE + big-transformer policy (Experiment 63). Once run, it will test whether experiment 58's answer survives once the data mismatch is removed.",
   "sections": [
    {
     "name": "Problem",

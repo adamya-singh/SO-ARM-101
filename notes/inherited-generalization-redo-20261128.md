@@ -5,6 +5,21 @@ Results folder: `artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/inheri
 (`report.json`). Everything above "Results" was written before any run started. The hypothesis, the two skills and
 the measures are those of `notes/inherited-generalization-20261127.md`; this note says only what changes and why.
 
+## Gate before queueing (2026-12-04)
+
+**Status: `planned` (held, not queued).** Before queueing this experiment, decide which ACT architecture it should train:
+
+- **Option A — New `--no-vae` / smaller-transformer policy** (from Experiments 61 and 62): Experiment 61 showed `--no-vae`
+  matches the 52M VAE baseline (`630/1200` vs `620/1200`) while running ~1.36x faster, and Experiment 62 is testing
+  smaller transformers on top of it. Updating this queue to the winning architecture would save substantial GPU time
+  across 21 trainings without changing the scientific question, though it would require updating `train_args` / `settings`
+  and re-running the rehearsal.
+- **Option B — Old 52M VAE + big-transformer policy** (from Experiment 63's `gate.json`): keeps strict architectural
+  continuity with Experiment 58 and Experiment 63, at the cost of ~50+ GPU-h (~2+ days).
+
+`simulation_code/queue_inherited_generalization_redo_20261128.sh` enforces this gate and refuses to queue until the
+choice is made and the gate is removed.
+
 ## Why it is redone
 
 Experiment 58 came out "supported": the test policy reached the bar on soft servos and the control scored nothing.

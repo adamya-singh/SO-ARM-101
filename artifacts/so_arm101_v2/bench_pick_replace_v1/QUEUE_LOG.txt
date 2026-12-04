@@ -124,3 +124,8 @@
 [2026-12-02 20:48:29] ACT small-transformer ablation (experiment 62) queued at the front: rehearsal 311, 4 arms x 3 seeds, report 336, analysis 337
 [2026-12-02 20:48:29] ACT VAE ablation (experiment 61) queued at the front: rehearsal 338, 2 arms x 3 seeds, report 351, analysis 352
 [2026-12-02 20:48:36] experiments renumbered (61..67 -> 63..69, 70 pinned, 68..69 -> 71..72, 71..78 -> 73..80); Experiment 63 job 49 (lr3e-5_bb3e-5_kl1_s303, scratch.pt at step 20,000) stopped via tsp -k and re-queued as 309/310 right after Experiments 61 & 62; baseline s303 (59/60) promoted ahead of Experiments 61 & 62.
+[2026-12-03 01:27:08] ACT small-transformer ablation (experiment 62) queued at the front: rehearsal 353, 4 arms x 3 seeds, report 378, analysis 379
+[2026-12-03 01:27:08] ACT VAE ablation (experiment 61) queued at the front: rehearsal 380, 2 arms x 3 seeds, report 393, analysis 394
+[2026-12-03 01:29:48] Experiment 63 job 51 (lr3e-5_bb3e-5_kl10_s303) stopped via tsp -k and re-queued as 395/396 right after Experiments 61 (380-394) & 62 (353-379) so 61 starts immediately.
+[2026-12-04 11:49:59] ACT small-transformer ablation (experiment 62) resumed after Windows Update restart: cells s101 0, train/cells s303 1/2, report 3, analysis 4
+[2026-12-04 11:55:12] ACT baseline redo (experiment 63) queued: suite 5, capture_v3 6, rehearsal gate 7, sweep 14 trainings, 14 cell jobs, select 36, length 3 trainings, 3 cell jobs, select 43, arms 3 trainings, 3 cell jobs (the last 49), report 50, gate 51, analysis 52
