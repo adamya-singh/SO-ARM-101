@@ -76,7 +76,15 @@
    "lineBy": "run",
    "log": true,
    "good": "down",
-   "marks": []
+   "marks": [],
+   "baseline": [
+    "03_training/loss_elbow_flex",
+    "03_training/loss_gripper",
+    "03_training/loss_shoulder_lift",
+    "03_training/loss_shoulder_pan",
+    "03_training/loss_wrist_flex",
+    "03_training/loss_wrist_roll"
+   ]
   },
   {
    "key": "grad_norm",
@@ -114,7 +122,8 @@
      "y": 738.5,
      "label": "post-fix baseline (738.5)"
     }
-   ]
+   ],
+   "baseline": "none"
   },
   {
    "key": "gpu_vram",
@@ -133,7 +142,16 @@
      "y": 5.12,
      "label": "52M VAE baseline (5.12 GB)"
     }
-   ]
+   ],
+   "baseline": "none"
   }
- ]
+ ],
+ "baseline": {
+  "label": "52M ACT baseline",
+  "runs": [
+   "abr-lr1e-4_bb1e-5_kl10_steps40000_s101",
+   "abr-lr1e-4_bb1e-5_kl10_steps40000_s202",
+   "abr-lr1e-4_bb1e-5_kl10_steps40000_s303"
+  ]
+ }
 }

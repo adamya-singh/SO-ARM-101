@@ -24,7 +24,8 @@
      "y": 0.00036,
      "label": "CNN-4800 run's held-out error (reference)"
     }
-   ]
+   ],
+   "baseline": "none"
   },
   {
    "key": "heldout-fast",
@@ -111,5 +112,13 @@
    "good": "",
    "marks": []
   }
- ]
+ ],
+ "baseline": {
+  "label": "today's settings",
+  "runs": [
+   "abr-lr1e-4_bb1e-5_kl10_steps40000_s101",
+   "abr-lr1e-4_bb1e-5_kl10_steps40000_s202",
+   "abr-lr1e-4_bb1e-5_kl10_steps40000_s303"
+  ]
+ }
 }

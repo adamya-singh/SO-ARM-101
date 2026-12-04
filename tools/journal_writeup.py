@@ -20,7 +20,10 @@ The fields and their limits are in notes/journal-writeups/README.md.
   python tools/journal_writeup.py charts NN --take FILE [--results DIR]
                                                    build NN.charts.json from FILE ({"charts": [...]}, what the analysis
                                                    chose), keeping the results folder and W&B address the experiment
-                                                   has (else DIR), check it, write it and upload it
+                                                   has (else DIR), check it, write it and upload it. A charts file may
+                                                   name the experiment's baseline, {"baseline": {"label", "runs": [names
+                                                   on W&B]}}: the journal draws it on every chart; it is kept when the
+                                                   analysis chooses the charts again
   python tools/journal_writeup.py charts-check [NN ...]   validate charts files (all of them when none is named)
 
 The journal's address comes from JOURNAL_URL (default: the laptop's tailnet address).
@@ -367,6 +370,9 @@ def pictures():
 ROOT = Path(os.environ.get("JOURNAL_LAUNCH_ROOT") or Path(__file__).resolve().parent.parent)
 LAUNCH_FIELDS = ("experiment", "project", "machine", "script", "args", "results", "wandb", "charts", "rootEnv")
 CHART_FIELDS = ("key", "title", "caption", "metrics", "x", "runs", "lineBy", "log", "good", "marks")
+# A chart may also say how it draws the experiment's baseline (2026-12-04): "same" (or nothing) is its own metric of the
+# baseline runs, "none" is no line (its baseline is one of its marks), a list of metrics is their mean.
+CHART_OPTIONAL = ("baseline",)
 SECTIONS = ("01_outcome/", "02_generalisation/", "03_training/", "04_throughput/", "05_phases/")
 
 
@@ -384,7 +390,12 @@ def chart_problems(charts, most, caption, metrics_most, key_pattern=False):
         if not isinstance(c, dict):
             out.append(f"{at}: must be an object")
             continue
-        out += [f"{at}: unknown field '{k}'" for k in sorted(set(c) - set(CHART_FIELDS))]
+        out += [f"{at}: unknown field '{k}'" for k in sorted(set(c) - set(CHART_FIELDS) - set(CHART_OPTIONAL))]
+        if "baseline" in c:
+            b = c["baseline"]
+            if b not in ("same", "none") and not (isinstance(b, list) and 1 <= len(b) <= 8
+                                                  and all(isinstance(m, str) and m.startswith(SECTIONS) and "*" not in m for m in b)):
+                out.append(f"{at}.baseline: must be 'same', 'none' or 1 to 8 exact metric names (their mean is the baseline's line)")
         out += [f"{at}: missing field '{k}'" for k in CHART_FIELDS if k not in c]
         if not isinstance(c.get("key"), str) or not c["key"] or c["key"] in keys:
             out.append(f"{at}.key: must be non-empty and unique")
@@ -457,6 +468,9 @@ def launch_problems(nn, launch):
 # not. tools/journal_metrics.py reads its results folder and charts; `charts NN` gives them to the journal, which draws
 # them live from the runs' files and links the W&B group.
 CHARTS_FIELDS = ("experiment", "results", "wandb", "charts")
+# The runs the experiment is compared against (2026-12-04): {"label": "52M ACT baseline", "runs": [their names on W&B, in
+# the same project]}. The journal reads them from W&B and draws them on every chart as one dashed line.
+CHARTS_OPTIONAL = ("baseline",)
 CHART_KEY = re.compile(r"[\w-]{1,40}", re.A)
 
 
@@ -470,7 +484,13 @@ def charts_problems(nn, spec):
     """What is wrong with a charts file (an empty list when it is fine)."""
     if not isinstance(spec, dict):
         return ["the charts file must be a JSON object"]
-    out = [f"unknown field '{k}'" for k in sorted(set(spec) - set(CHARTS_FIELDS))]
+    out = [f"unknown field '{k}'" for k in sorted(set(spec) - set(CHARTS_FIELDS) - set(CHARTS_OPTIONAL))]
+    if "baseline" in spec:
+        b = spec["baseline"]
+        if not (isinstance(b, dict) and set(b) == {"label", "runs"} and isinstance(b["label"], str) and 0 < len(b["label"].strip()) <= 60
+                and isinstance(b["runs"], list) and 1 <= len(b["runs"]) <= 8
+                and all(isinstance(r, str) and 0 < len(r.strip()) <= 200 for r in b["runs"])):
+            out.append("baseline: must be {label (at most 60 characters), runs (1 to 8 run names as W&B has them)}")
     out += [f"missing field '{k}'" for k in CHARTS_FIELDS if k not in spec]
     if str(spec.get("experiment")) != str(nn):
         out.append(f"experiment is {spec.get('experiment')!r}, the file is for {nn}")
@@ -506,8 +526,18 @@ def default_wandb():
 
 def upload_charts(nn, spec, rel):
     """PUT the charts to the journal; a refusal or no answer is said plainly and exits non-zero, the file is kept."""
+    body = {k: spec[k] for k in ("results", "wandb", "charts", "baseline") if k in spec}
+    plain = {"results": spec["results"], "wandb": spec["wandb"],
+             "charts": [{k: v for k, v in c.items() if k != "baseline"} if isinstance(c, dict) else c for c in spec["charts"]]}
     try:
-        call("PUT", "/api/experiments/charts", {"id": nn, "charts": {k: spec[k] for k in ("results", "wandb", "charts")}})
+        try:
+            call("PUT", "/api/experiments/charts", {"id": nn, "charts": body})
+        except SystemExit:
+            if plain == body:
+                raise
+            # A journal from before 2026-12-04 refuses the baseline: the charts go up without it.
+            call("PUT", "/api/experiments/charts", {"id": nn, "charts": plain})
+            print(f"{nn}: the journal did not take the baseline; the charts were uploaded without it")
     except (SystemExit, OSError, ValueError) as error:
         raise SystemExit(f"{nn}: the charts were NOT uploaded ({error}). The file {rel} is kept; upload it when the journal "
                          f"is back with `python tools/journal_writeup.py charts {nn}`.")
@@ -538,6 +568,14 @@ def take_charts(nn, taken_path, results_arg):
         raise SystemExit(f"{nn} has no charts file or launch file naming its results folder: pass --results DIR. {rel} was not written.")
     wandb = next((w for w in (taken.get("wandb"), now.get("wandb"), launch.get("wandb")) if not wandb_problems(w)), None) or default_wandb()
     spec = {"experiment": str(nn), "results": results, "wandb": dict(wandb), "charts": taken["charts"]}
+    # The baseline the experiment had stays (the analysis may name another), and a chart chosen again under the same key
+    # keeps what it said about the baseline's line.
+    baseline = next((b for b in (taken.get("baseline"), now.get("baseline")) if b), None)
+    if baseline:
+        spec["baseline"] = baseline
+        before = {c.get("key"): c["baseline"] for c in now.get("charts", []) if isinstance(c, dict) and "baseline" in c}
+        spec["charts"] = [dict(c, baseline=before[c["key"]]) if isinstance(c, dict) and "baseline" not in c and c.get("key") in before else c
+                          for c in spec["charts"]]
     found = charts_problems(nn, spec)
     if found:
         raise SystemExit(f"The charts in {taken_path} have problems; {rel} was not written:\n" + "\n".join(f"  {p}" for p in found))
