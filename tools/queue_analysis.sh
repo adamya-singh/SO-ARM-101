@@ -36,8 +36,8 @@
 #      the note, the write-up and the charts file. Nothing is pushed.
 # The job returns at once; steps 2 and 3 run detached, so the GPU queue is never held. The log is
 # <dir>/analysis_<time>.log. ANALYSIS_HOST (default ubuntu-laptop), ANALYSIS_TIMEOUT in seconds (default 3000),
-# ANALYSIS_MODEL (an OpenClaw model id) and ANALYSIS_THINKING (default high). The model is Gemini 4 Argon until
-# Neon is available to us (user, 2026-11-25); change MODEL below then. OpenClaw's own default is a fast model.
+# ANALYSIS_MODEL (an OpenClaw model id) and ANALYSIS_THINKING (default high). Default model is Gemini 4 Neon
+# (switched from Argon on 2026-12-05: 25% cheaper, faster, stronger, avoids OpenClaw's 240s per-turn timeout).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -66,7 +66,7 @@ cd "$ROOT"
 
 HOST="${ANALYSIS_HOST:-ubuntu-laptop}"
 TIMEOUT="${ANALYSIS_TIMEOUT:-3000}"
-MODEL="${ANALYSIS_MODEL:-google-vertex/gemini-4-argon}"
+MODEL="${ANALYSIS_MODEL:-google-vertex/gemini-4-neon}"
 REMOTE=".openclaw/workspace/so-arm-101-analysis/exp-$experiment"   # under the laptop user's home
 stamp="$(date +%Y%m%dT%H%M%S)"
 log="$dir/analysis_$stamp.log"
