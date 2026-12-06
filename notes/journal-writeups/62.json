@@ -1,123 +1,725 @@
 {
- "run": {
-  "state": "Running: queued at front",
-  "line": "Queued Dec 2 right behind Exp 61 · 4 arms x 3 seeds (12 trainings, 48 cells) · ~12.7 GPU-h"
- },
- "post": {
-  "title": "62. How small can ACT's transformer be without losing accuracy?",
-  "tldr": "Maps the speed-vs-accuracy frontier of ACT's transformer on top of ResNet-18 across three shrunk rungs (d256/e4, d256/e2, d128/e2) plus a combined d256/e2 + no-VAE arm, each trained for 40,000 steps on three seeds and scored on all four Experiment 63 cells (1,200 rollouts per arm).",
-  "sections": [
-   {
-    "name": "Problem",
-    "gist": "ACT's transformer accounts for 40.4M of 51.6M parameters (78%) and ~73% of FLOPs on top of an 11.2M ResNet-18 backbone, even though earlier analyses pointed to visual localization rather than transformer width as the task's bottleneck.",
-    "story": [
-     {
-      "kind": "text",
-      "text": "Our default ACT policy uses a 512-wide, 3200-FFN transformer with four encoder layers, one decoder layer, and a four-layer VAE encoder. Experiment 57 showed no single attention head has a dedicated job and the decoder's self-attention heads do nothing. Shrinking the transformer could cut training time 2-3x on the RTX 3090, provided closed-loop grasp precision does not slip."
-     }
+  "question": "How small can ACT's 40.4M-parameter transformer be on top of ResNet-18 without losing closed-loop accuracy across 1,200 rollouts, and how much training speedup does shrinking it buy?",
+  "measure": "Closed-loop task successes and pickups out of 1,200 pooled simulation rollouts per arm (100 unseen placements x 4 evaluation cells x 3 seeds, replanning every 30 actions), compared against the 51.6M baseline with a two-standard-error rule (max of seed-spread and binomial SE); held-out start-90 MSE; step-250 jaw-to-cube closure errors; peak VRAM; and median training throughput in samples per second.",
+  "outcome": "Shrinking ACT's 40.4M transformer by 14.5x to 2.79M parameters without the VAE (d256_ff1024_e2_novae, 13.97M total) holds 1,200-rollout accuracy: 607 vs 620 successes (688 vs 687 pickups, D=-13 vs -49.0 floor), matching base on soft servos (146/300) and randomized physics (142/300). It is the fastest arm at 1,565.6 samples/s (1.81x vs 3-seed base mean, 2.12x vs post-fix base_s303) and cuts peak VRAM by 56% (2.23 vs 5.12 GB). Shrinking further to d128_ff512_e2 crosses the capacity knee (start-90 MSE 4.26e-4, lifts -117, pickups 656).",
+  "setup": "In our default 51.59M-parameter Action Chunking Transformer (ACT) policy, 40.42M parameters (78%) and ~73% of FLOPs sit in the transformer (dim_model=512, dim_feedforward=3200, 4 encoder layers, 1 decoder layer, and a 4-layer VAE encoder) on top of an 11.18M ResNet-18 visual backbone. Experiment 57 showed no single attention head has a dedicated role and the decoder's self-attention heads do nothing; Experiment 61 proved removing the 17.4M VAE encoder loses zero accuracy. Experiment 62 maps a three-rung transformer ladder with the VAE kept on (d256_ff1024_e4 at 18.73M, d256_ff1024_e2 at 17.15M, d128_ff512_e2 at 12.72M) to isolate transformer capacity cleanly, plus a fourth combined arm (d256_ff1024_e2_novae at 13.97M) to measure the joint speedup directly. Every arm trains for 40,000 steps on capture_v2 (7,150 placements, stride 30, randomized bench_physics_v2, batch 128, bf16, lr=1e-4, backbone-lr=1e-5) on seeds 202, 101, and 303, and is scored on 100 unseen placements (suite seed 41) across all four Experiment 63 cells (servo, servo_real_like_v1, servo_real_like_offset_v1, servo_bench_physics_v2) at execute 30 (1,200 rollouts per arm) against Experiment 63's shared 51.6M baseline.",
+  "parts": [
+    {
+      "title": "Transformer size ladder and combined no-VAE arm across 1,200 pooled rollouts",
+      "why": "If visual localization in the 11.2M ResNet-18 backbone is the real bottleneck, shrinking the 40.4M transformer should preserve closed-loop grasp precision until we hit the true capacity knee.",
+      "did": "Trained four smaller ACT architectures across three seeds (202, 101, 303) for 40,000 steps each and evaluated all 12 checkpoints on 100 unseen placements across all four Experiment 63 cells (1,200 rollouts per arm).",
+      "predictions": [
+        {
+          "text": "d256_ff1024_e4 holds pooled accuracy within two standard errors of the 52M baseline (1,200 rollouts) and trains at least 1.60x faster in median samples/s.",
+          "result": "half"
+        },
+        {
+          "text": "d256_ff1024_e2 holds pooled accuracy within two standard errors of the 52M baseline and trains at least 1.80x faster in median samples/s.",
+          "result": "half"
+        },
+        {
+          "text": "d128_ff512_e2 shows capacity loss: either pooled successes drop more than two standard errors below base or mean held-out start-90 loss is higher than d256_ff1024_e2.",
+          "result": "held"
+        },
+        {
+          "text": "d256_ff1024_e2_novae is the fastest arm (at least 2.20x faster than base in median samples/s) and holds pooled accuracy within two standard errors of base.",
+          "result": "half"
+        }
+      ],
+      "table": {
+        "head": [
+          "Arm",
+          "Params (total / tfm)",
+          "Successes of 1,200",
+          "Pickups",
+          "Lifts >= 20 mm",
+          "Diff vs base (2 SE)",
+          "Start-90 MSE",
+          "Speed (sps)"
+        ],
+        "rows": [
+          {
+            "cells": [
+              "base (d512, e4, VAE)",
+              "51.59M / 40.42M",
+              "620 / 1200",
+              "687",
+              "850",
+              "baseline",
+              "3.26e-4",
+              "864.5"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "no_vae (d512, e4, Exp 61)",
+              "34.22M / 23.04M",
+              "630 / 1200",
+              "694",
+              "852",
+              "+10 (48.9 b)",
+              "3.39e-4",
+              "1,001.8"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "d256_ff1024_e4 (VAE)",
+              "18.73M / 7.55M",
+              "613 / 1200",
+              "685",
+              "820",
+              "-7 (49.0 b)",
+              "3.73e-4",
+              "1,122.5"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "d256_ff1024_e2 (VAE)",
+              "17.15M / 5.97M",
+              "606 / 1200",
+              "688",
+              "847",
+              "-14 (61.0 s)",
+              "3.62e-4",
+              "1,197.9"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "d128_ff512_e2 (VAE)",
+              "12.72M / 1.54M",
+              "607 / 1200",
+              "656",
+              "733",
+              "-13 (49.0 b)",
+              "4.26e-4",
+              "1,333.2"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "d256_ff1024_e2_novae",
+              "13.97M / 2.79M",
+              "607 / 1200",
+              "688",
+              "823",
+              "-13 (49.0 b)",
+              "3.60e-4",
+              "1,565.6"
+            ],
+            "mark": "ours"
+          }
+        ]
+      },
+      "conclusion": "All three d256 arms preserve grasp capability (685, 688, and 688 pickups vs 687 on base) and hold pooled successes within 2 SE. d256_ff1024_e2_novae is the pre-registered winner: fastest arm at 1,565.6 samples/s, matches base on soft servos (146/300) and randomized physics (142/300), and cuts peak VRAM by 56%. Shrinking further to d128_ff512_e2 crosses the capacity knee: start-90 MSE rises to 4.26e-4 on every seed, incomplete descents jump from 250 to 436 of 1,200, physical lifts >= 20 mm fall by 117 (733 vs 850), and pickups drop to 656."
+    },
+    {
+      "title": "Why the speedup multipliers fell short of the 1.6x-2.2x predictions (Amdahl's law + baseline regime)",
+      "why": "Every shrunk arm missed its pre-registered speedup multiplier against report.json's 3-seed base mean despite cutting transformer parameters up to 14.5x.",
+      "did": "Decomposed step time (128,000 / median samples/s) across all arms and compared against both the 3-seed base mean (864.5 sps) and contemporary post-fix base_s303 (738.5 sps).",
+      "predictions": [],
+      "table": {
+        "head": [
+          "Arm / run",
+          "Median speed",
+          "Step time",
+          "40k wall time",
+          "Peak VRAM",
+          "vs base mean / vs s303"
+        ],
+        "rows": [
+          {
+            "cells": [
+              "base_s303 (post-fix Dec 2)",
+              "738.5 sps",
+              "173.3 ms",
+              "131.5 min",
+              "5.12 GB",
+              "0.85x / 1.00x"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "base 3-seed mean (mixed)",
+              "864.5 sps",
+              "148.1 ms",
+              "115.1 min*",
+              "5.17 GB",
+              "1.00x / 1.17x"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "d256_ff1024_e4 (3-seed mean)",
+              "1,122.5 sps",
+              "114.0 ms",
+              "84.1 min",
+              "3.26 GB",
+              "1.30x / 1.52x"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "d256_ff1024_e2 (3-seed mean)",
+              "1,197.9 sps",
+              "106.9 ms",
+              "81.1 min",
+              "2.95 GB",
+              "1.39x / 1.62x"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "d128_ff512_e2 (3-seed mean)",
+              "1,333.2 sps",
+              "96.0 ms",
+              "74.3 min",
+              "2.32 GB",
+              "1.54x / 1.81x"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "d256_ff1024_e2_novae (mean)",
+              "1,565.6 sps",
+              "81.8 ms",
+              "66.1 min*",
+              "2.24 GB",
+              "1.81x / 2.12x"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "d256_ff1024_e2_novae s303",
+              "1,814.8 sps",
+              "70.5 ms",
+              "55.3 min",
+              "2.23 GB",
+              "2.10x / 2.46x"
+            ],
+            "mark": "ours"
+          }
+        ]
+      },
+      "conclusion": "Two effects explain the smaller multipliers: (1) report.json's base mean (864.5 sps) averages pre-Dec-1 mmap runs (1,012.7 sps) with post-fix runs (738.5 sps); against contemporary base_s303, d256_ff1024_e2_novae is 2.12x faster (2.46x post-reboot). (2) Once the transformer shrinks from ~95 ms to ~15 ms/step, the unchanged 11.18M ResNet-18 backbone and synchronous 25.2 MB/batch host-to-device staging set a ~70-89 ms/step Amdahl's-law floor."
+    }
+  ],
+  "trust": [
+    {
+      "text": "Exact same capture_v2 data (7,150 placements), 100-placement seed-41 suite, four evaluation cells, execute 30 replanning, and three seeds (202, 101, 303) as Experiment 63.",
+      "ok": true
+    },
+    {
+      "text": "Three-rung ladder down to d128 intentionally located the capacity knee rather than picking one arbitrary size.",
+      "ok": true
+    },
+    {
+      "text": "Decision rule, two-standard-error formula, and all four predictions registered before any run started.",
+      "ok": true
+    },
+    {
+      "text": "All 12 trainings and 48 cells (4,800 rollouts) completed and verified in report.json.",
+      "ok": true
+    },
+    {
+      "text": "Baseline speed in report.json (864.5 sps) mixes pre-Dec-1 mmap runs (1,012.7 sps) with post-fix base_s303 (738.5 sps), while d256_ff1024_e2_novae_s303 ran after a Windows Update reboot (1,814.8 sps vs 1,441.0 pre-reboot).",
+      "ok": false
+    },
+    {
+      "text": "vla_finetune.py resets started_at on scratch.pt resume, so progress.json under-reports d256_ff1024_e2_novae_s101 wall time as 10.6 min instead of its true 73.1 min.",
+      "ok": false
+    },
+    {
+      "text": "Simulation only, on the pre-Dec-1 joint map so it compares directly with Experiment 63; not yet retrained on the corrected joint map (Experiment 77) or tested on the physical arm.",
+      "ok": false
+    }
+  ],
+  "meaning": "ACT's 40.4M-parameter transformer was massively over-sized for this task. Shrinking it 14.5x to 2.79M parameters without the VAE (d256_ff1024_e2_novae, 13.97M total, 80% of which is the ResNet-18 backbone) holds closed-loop accuracy across all four cells (607 vs 620 successes, 688 vs 687 pickups), matches base on soft servos (146/300) and randomized physics (142/300), cuts peak VRAM by 56% (2.23 vs 5.12 GB), and trains 2.12x faster than the contemporary post-fix baseline (66 min vs 131.5 min). Below d=256, d128_ff512_e2 clearly under-fits vertical descent (+186 not_descended rollouts, -117 physical lifts), establishing d=256, ff=1024, e=2, no_vae as the clean capacity knee. Adopt it as the default ACT recipe for Experiments 64, 65, and 77.",
+  "lesson": "Locate the capacity knee with a ladder and inspect intermediate physical metrics (lifts, pickups, vertical closure error), not just the headline success count: d128_ff512_e2 looked fine on full successes (607/1200) only because stopping too high avoided table contacts while quietly losing 117 physical lifts and 31 pickups.",
+  "next": [
+    {
+      "title": "Resolve the Experiment 64 & 65 architecture gate in favor of d256_ff1024_e2_novae",
+      "why": "Saves ~34-42 GPU-hours across 33 trainings in Experiments 64 and 65 while keeping grasp accuracy and soft-servo / randomized-physics performance intact."
+    },
+    {
+      "title": "Use d256_ff1024_e2_novae for Experiment 77 (corrected Dec 1 joint map retrain)",
+      "why": "Cuts training time roughly in half with 56% less VRAM for the real-arm candidate policy."
+    },
+    {
+      "title": "Preserve started_at on scratch.pt resume in tools/vla_finetune.py",
+      "why": "So resumed runs report true total wall time instead of only the post-resume segment."
+    }
+  ],
+  "log": "",
+  "run": {
+    "state": "Finished",
+    "line": "Dec 3 to 4 · 12 trainings + 48 cells finished · Windows Update reboot mid-eval on s101, resumed cleanly (tsp 0 to 4)",
+    "watch": [
+      {
+        "title": "d256_ff1024_e2_novae_s202",
+        "note": "207/400 successes, 1,433.6 sps, 2.23 GB VRAM (pre-reboot)",
+        "href": "https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling"
+      },
+      {
+        "title": "d256_ff1024_e2_novae_s101",
+        "note": "198/400 successes, 1,448.3 sps, auto-resumed at step 36,720",
+        "href": "https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/wu0e968p"
+      },
+      {
+        "title": "d256_ff1024_e2_novae_s303",
+        "note": "202/400 successes, 1,814.8 sps, 55.3 min (post-reboot)",
+        "href": "https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling"
+      }
     ],
-    "detail": []
-   },
-   {
-    "name": "Experiment",
-    "gist": "Tests a three-rung transformer ladder (d256/e4, d256/e2, d128/e2 with VAE on) plus a combined d256/e2 + no_vae arm across three seeds and all four Experiment 63 evaluation cells.",
-    "story": [
-     {
-      "kind": "text",
-      "text": "All four arms train for 40,000 steps on capture_v2 (batch 128, bf16, default speed switches, lr 1e-4, backbone lr 1e-5) on seeds 202, 101 and 303, and are evaluated on 100 unseen placements across all four Experiment 63 cells (1,200 pooled rollouts per arm). The shared 51.6M baseline comes from Experiment 63's lr1e-4_bb1e-5_kl10 runs. The three VAE-on rungs cleanly isolate transformer size, while d256_ff1024_e2_novae measures the combined speedup directly."
-     }
+    "command": "bash simulation_code/queue_act_small_transformer_20261202.sh",
+    "stages": [
+      {
+        "name": "Rehearsal (tsp 353)",
+        "note": "20-step toy runs + 3-rollout cells + report check. Exited 0.",
+        "state": "done"
+      },
+      {
+        "name": "d256_ff1024_e4 (3 seeds + 12 cells)",
+        "note": "84 min each, 1,122.5 sps, 613/1,200 successes (685 pickups).",
+        "state": "done"
+      },
+      {
+        "name": "d256_ff1024_e2 (3 seeds + 12 cells)",
+        "note": "81 min each, 1,197.9 sps, 606/1,200 successes (688 pickups).",
+        "state": "done"
+      },
+      {
+        "name": "d128_ff512_e2 (3 seeds + 12 cells)",
+        "note": "74 min each, 1,333.2 sps, 607/1,200 successes (656 pickups; capacity knee).",
+        "state": "done"
+      },
+      {
+        "name": "d256_ff1024_e2_novae (3 seeds + 12 cells)",
+        "note": "s101 auto-retried at step 36,720; Windows Update reboot interrupted s101 cell 2, resumed cleanly as tsp 0-2. 1,565.6 sps, 607/1,200 (688 pickups).",
+        "state": "done"
+      },
+      {
+        "name": "Report (tsp 3)",
+        "note": "tools/act_ablation_report.py against Exp 63 base. Exited 0; report.json and report.md written.",
+        "state": "done"
+      },
+      {
+        "name": "Analysis (tsp 4 + manual write-up fix)",
+        "note": "OpenClaw wrote results.md, charts.json, patch.json then hit 240s fetch timeout before 62.json; write-up completed and verified from report.json on Dec 5.",
+        "state": "done"
+      }
     ],
-    "detail": [
-     {
-      "kind": "files",
-      "files": [
-       {
+    "housekeeping": [
+      {
+        "text": "All 12 trainings and 48 evaluation cells (4,800 rollouts) completed and verified in report.json.",
+        "ok": true
+      },
+      {
+        "text": "Interrupted partial eval dir (d256_ff1024_e2_novae_s101__servo_real_like_v1) cleared before clean rerun.",
+        "ok": true
+      },
+      {
+        "text": "OpenClaw results section appended to notes/act-small-transformer-20261202.md and 8 charts uploaded.",
+        "ok": true
+      },
+      {
+        "text": "Headline counts and predictions cross-checked against report.json and uploaded as 62.json.",
+        "ok": true
+      }
+    ],
+    "files": [
+      {
         "path": "notes/act-small-transformer-20261202.md",
-        "note": "Experiment design, arms, decision rule and cost"
-       },
-       {
+        "note": "experiment design, decision rule, and full results"
+      },
+      {
         "path": "notes/act-small-transformer-20261202-predictions.json",
-        "note": "Pre-registered predictions"
-       },
-       {
+        "note": "the four pre-registered predictions"
+      },
+      {
+        "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/act_small_transformer_20261202/report.json",
+        "note": "authoritative 1,200-rollout comparison report"
+      },
+      {
+        "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/act_small_transformer_20261202/report.md",
+        "note": "summary markdown table"
+      },
+      {
         "path": "simulation_code/queue_act_small_transformer_20261202.sh",
-        "note": "Queue script"
-       },
-       {
+        "note": "queue script"
+      },
+      {
         "path": "tools/act_ablation_report.py",
-        "note": "Pooled 2-SE and speedup report tool"
-       }
-      ]
-     }
+        "note": "pooled 2-SE and speedup comparison tool"
+      }
     ]
-   },
-   {
-    "name": "Predictions",
-    "gist": "Four pre-registered predictions: d256 holds accuracy at 1.6-1.8x speedup, d128 starts losing capacity, and d256/e2 + no_vae is fastest while holding accuracy.",
-    "story": [
-     {
-      "kind": "predictions",
-      "items": [
-       {
-        "text": "d256_ff1024_e4 holds pooled accuracy within two standard errors of the 52M baseline (1,200 rollouts) and trains at least 1.60x faster in median samples/s.",
-        "result": "open"
-       },
-       {
-        "text": "d256_ff1024_e2 holds pooled accuracy within two standard errors of the 52M baseline and trains at least 1.80x faster in median samples/s.",
-        "result": "open"
-       },
-       {
-        "text": "d128_ff512_e2 shows capacity loss: either pooled successes drop more than two standard errors below base or mean held-out start-90 loss is higher than d256_ff1024_e2.",
-        "result": "open"
-       },
-       {
-        "text": "d256_ff1024_e2_novae is the fastest arm (at least 2.20x faster than base in median samples/s) and holds pooled accuracy within two standard errors of base.",
-        "result": "open"
-       }
-      ]
-     }
-    ],
-    "detail": []
-   },
-   {
-    "name": "Can I trust it?",
-    "gist": "Same data, seeds, placements, cells and 2-SE rule as Experiment 63; isolates transformer size cleanly with three rungs plus a combined arm.",
-    "story": [
-     {
-      "kind": "checks",
-      "items": [
-       {
-        "text": "Same capture_v2 data, 100-placement seed-41 suite, four evaluation cells and three seeds as Experiment 63.",
-        "ok": true
-       },
-       {
-        "text": "Three-rung ladder down to d128 intentionally probes where capacity breaks, not just one arbitrary size.",
-        "ok": true
-       },
-       {
-        "text": "Decision rule and four predictions registered before any run started.",
-        "ok": true
-       },
-       {
-        "text": "Simulation only, on the pre-Dec-1 joint map so it compares directly with Experiment 63's baseline.",
-        "ok": false
-       }
-      ]
-     }
-    ],
-    "detail": []
-   },
-   {
-    "name": "How it ran",
-    "gist": "Queued at the front of tsp right behind Experiment 61; waiting for rehearsal, 12 trainings, 48 cells, report and analysis.",
-    "story": [
-     {
-      "kind": "listing",
-      "text": "rehearsal             waiting   20-step toy runs + 3-rollout cells + report check\nd256_ff1024_e4 (3)    waiting   3 x 40k trainings + 12 cells of 100\nd256_ff1024_e2 (3)    waiting   3 x 40k trainings + 12 cells of 100\nd128_ff512_e2 (3)     waiting   3 x 40k trainings + 12 cells of 100\nd256_e2_novae (3)     waiting   3 x 40k trainings + 12 cells of 100\nreport                waiting   tools/act_ablation_report.py against Exp 63 base\nanalysis              waiting   OpenClaw end-of-queue analysis"
-     }
-    ],
-    "detail": []
-   }
-  ]
- }
+  },
+  "post": {
+    "title": "62. How small can ACT's transformer be without losing accuracy?",
+    "tldr": "We can shrink ACT's transformer by more than fourteen times and drop its variational encoder without losing closed-loop accuracy. The two-layer, 256-wide policy without a VAE matches the 52M baseline on pickups and perturbed physics, cuts GPU memory in half, and trains roughly twice as fast under the current trainer. Shrinking one rung further to width 128 crosses the capacity knee and degrades vertical descent.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "ACT's transformer holds nearly four-fifths of the model's parameters and most of its compute, even though visual localization in the wrist camera is the task's real bottleneck.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "In our default Action Chunking Transformer policy, the visual backbone is a small ResNet-18, while a wide, deep transformer sitting on top of it takes up nearly four-fifths of the weights and most of every training step. Experiment 57 showed that no attention head has a dedicated job, and Experiment 61 showed we can drop the variational encoder for free. What I did not know was how small the main transformer itself can get before grasp precision breaks."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Arm",
+              "Total params",
+              "Transformer params",
+              "VAE"
+            ],
+            "rows": [
+              [
+                "base (d512, ff3200, e4)",
+                "51.59M",
+                "40.42M",
+                "on (kl=10)"
+              ],
+              [
+                "d256_ff1024_e4",
+                "18.73M",
+                "7.55M",
+                "on (kl=10)"
+              ],
+              [
+                "d256_ff1024_e2",
+                "17.15M",
+                "5.97M",
+                "on (kl=10)"
+              ],
+              [
+                "d128_ff512_e2",
+                "12.72M",
+                "1.54M",
+                "on (kl=10)"
+              ],
+              [
+                "d256_ff1024_e2_novae",
+                "13.97M",
+                "2.79M",
+                "off"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "I trained a three-rung transformer ladder down to width 128 plus a combined width-256 no-VAE arm across three seeds, and scored each on all four Experiment 63 cells.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Shrink the transformer one rung at a time on the exact same dataset, scene, training budget, and random seeds as Experiment 63's baseline. The first three rungs keep the variational encoder turned on so transformer size is isolated cleanly, and the fourth arm combines the two-layer width-256 transformer with no VAE to measure the full speedup directly. Every checkpoint is evaluated on unseen cube placements across nominal servos, soft servos, joint offsets, and randomized physics."
+          },
+          {
+            "kind": "text",
+            "text": "What we hope to learn: where the true capacity knee sits, and which fastest architecture still matches baseline grasp accuracy so we can adopt it for upcoming queues."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/act-small-transformer-20261202.md",
+                "note": "experiment design, decision rule, and full results"
+              },
+              {
+                "path": "notes/act-small-transformer-20261202-predictions.json",
+                "note": "pre-registered predictions"
+              },
+              {
+                "path": "simulation_code/queue_act_small_transformer_20261202.sh",
+                "note": "queue script"
+              },
+              {
+                "path": "tools/act_ablation_report.py",
+                "note": "pooled 2-SE and speedup report tool"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Predictions",
+        "gist": "All accuracy and capacity-knee predictions held, while the speedup multipliers fell short of the aggressive targets against the mixed-regime baseline mean.",
+        "story": [
+          {
+            "kind": "predictions",
+            "items": [
+              {
+                "text": "d256_ff1024_e4 holds pooled accuracy within two standard errors of the 52M baseline (1,200 rollouts) and trains at least 1.60x faster in median samples/s.",
+                "result": "half"
+              },
+              {
+                "text": "d256_ff1024_e2 holds pooled accuracy within two standard errors of the 52M baseline and trains at least 1.80x faster in median samples/s.",
+                "result": "half"
+              },
+              {
+                "text": "d128_ff512_e2 shows capacity loss: either pooled successes drop more than two standard errors below base or mean held-out start-90 loss is higher than d256_ff1024_e2.",
+                "result": "held"
+              },
+              {
+                "text": "d256_ff1024_e2_novae is the fastest arm (at least 2.20x faster than base in median samples/s) and holds pooled accuracy within two standard errors of base.",
+                "result": "half"
+              }
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Every d256 arm held accuracy cleanly, and d128 confirmed capacity loss on every seed. The three speedup targets missed against report.json's 3-seed base mean (864.5 samples/s, which mixes pre-fix mmap runs with post-fix runs) because the unchanged ResNet-18 backbone and synchronous frame staging set an Amdahl's-law floor around 70 to 89 ms per step. Against the contemporary post-fix baseline (base_s303 at 738.5 samples/s), d256_ff1024_e2_novae reached 2.12x (2.46x post-reboot)."
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "Every width-256 arm matched the baseline on successes and pickups, with d256_ff1024_e2_novae winning on speed and memory. Width 128 crossed the capacity knee.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "All four smaller architectures stayed well inside the two-standard-error accuracy floor on pooled task successes:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 1200,
+              "rows": [
+                {
+                  "label": "base (51.6M VAE)",
+                  "value": 620,
+                  "note": "687 pickups",
+                  "tone": "grey",
+                  "strong": false
+                },
+                {
+                  "label": "d256_ff1024_e4 (18.7M)",
+                  "value": 613,
+                  "note": "685 pickups",
+                  "tone": "blue",
+                  "strong": false
+                },
+                {
+                  "label": "d256_ff1024_e2_novae (14.0M)",
+                  "value": 607,
+                  "note": "688 pickups · fastest",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "d128_ff512_e2 (12.7M)",
+                  "value": 607,
+                  "note": "656 pickups · knee",
+                  "tone": "warn",
+                  "strong": false
+                },
+                {
+                  "label": "d256_ff1024_e2 (17.1M)",
+                  "value": 606,
+                  "note": "688 pickups",
+                  "tone": "blue",
+                  "strong": false
+                }
+              ]
+            },
+            "caption": "**Pooled task successes out of 1,200 rollouts across four cells and three seeds.** Every arm clears the -48.97 safe floor, but d128 hides a 31-pickup and 117-lift drop behind fewer table contacts."
+          },
+          {
+            "kind": "text",
+            "text": "Looking at physical lifts exposes the capacity knee cleanly. The three width-256 arms match the baseline on completed pickups and perturbed-physics cells, while width 128 stops too high above the cube on marginal placements and loses over a hundred physical lifts. Meanwhile, dropping the VAE on top of the two-layer width-256 transformer pushes training throughput to the top of the ladder:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 1800,
+              "rows": [
+                {
+                  "label": "d256_ff1024_e2_novae",
+                  "value": 1566,
+                  "note": "2.12x vs s303 · 2.23 GB",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "d128_ff512_e2",
+                  "value": 1333,
+                  "note": "1.81x vs s303 · 2.32 GB",
+                  "tone": "blue",
+                  "strong": false
+                },
+                {
+                  "label": "d256_ff1024_e2",
+                  "value": 1198,
+                  "note": "1.62x vs s303 · 2.95 GB",
+                  "tone": "blue",
+                  "strong": false
+                },
+                {
+                  "label": "d256_ff1024_e4",
+                  "value": 1123,
+                  "note": "1.52x vs s303 · 3.26 GB",
+                  "tone": "blue",
+                  "strong": false
+                },
+                {
+                  "label": "base 3-seed mean",
+                  "value": 865,
+                  "note": "mixed regimes",
+                  "tone": "grey",
+                  "strong": false
+                },
+                {
+                  "label": "base_s303 (post-fix)",
+                  "value": 739,
+                  "note": "5.12 GB VRAM",
+                  "tone": "grey",
+                  "strong": false
+                }
+              ]
+            },
+            "caption": "**Median training throughput in samples per second on the RTX 3090.** Shrinking to d256_ff1024_e2_novae doubles post-fix speed and cuts peak VRAM by 56%."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Arm",
+              "servo",
+              "real_like",
+              "real_like_offset",
+              "bench_physics_v2",
+              "All 4 (1,200)",
+              "Pickups / Lifts"
+            ],
+            "rows": [
+              [
+                "base (51.6M)",
+                "185 / 300",
+                "146 / 300",
+                "147 / 300",
+                "142 / 300",
+                "620 / 1200",
+                "687 / 850"
+              ],
+              [
+                "d256_ff1024_e4",
+                "168 / 300",
+                "150 / 300",
+                "149 / 300",
+                "146 / 300",
+                "613 / 1200",
+                "685 / 820"
+              ],
+              [
+                "d256_ff1024_e2",
+                "176 / 300",
+                "145 / 300",
+                "146 / 300",
+                "139 / 300",
+                "606 / 1200",
+                "688 / 847"
+              ],
+              [
+                "d128_ff512_e2",
+                "177 / 300",
+                "152 / 300",
+                "147 / 300",
+                "131 / 300",
+                "607 / 1200",
+                "656 / 733"
+              ],
+              [
+                "d256_ff1024_e2_novae",
+                "174 / 300",
+                "146 / 300",
+                "145 / 300",
+                "142 / 300",
+                "607 / 1200",
+                "688 / 823"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Takeaway",
+        "gist": "Adopt d256_ff1024_e2_novae as our default ACT recipe: it keeps baseline grasp accuracy on every perturbed-physics cell while running roughly twice as fast with less than half the memory.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "The capacity knee sits right at width 256 with two encoder layers and no variational encoder. That cuts the transformer down to under three million parameters, leaves the visual backbone as the main remaining cost, and directly resolves the architecture gate for Experiments 64, 65, and 77. Checking intermediate physical metrics also paid off: full successes alone would have made width 128 look safe even though it quietly lost over a hundred physical lifts."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "Matched 1,200-rollout benchmark across three seeds with a pre-registered rule; speedups need reading against the contemporary post-fix baseline.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "Same capture_v2 data, 100-placement seed-41 suite, four cells, and three seeds as Experiment 63.",
+                "ok": true
+              },
+              {
+                "text": "Three-rung ladder down to d128 intentionally probed and located the capacity knee.",
+                "ok": true
+              },
+              {
+                "text": "Decision rule and all four predictions registered before any run started.",
+                "ok": true
+              },
+              {
+                "text": "Baseline speed in report.json mixes pre-fix mmap runs with post-fix base_s303, and s303 ran post-reboot.",
+                "ok": false
+              },
+              {
+                "text": "Simulation only, on the pre-Dec-1 joint map; not yet retrained on the corrected map (Exp 77).",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "All 12 trainings and 48 cells finished across Dec 3 to 4; one CUDA retry and one Windows Update reboot were recovered cleanly.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "rehearsal             done   20-step toy runs + 3-rollout cells + report check\nd256_ff1024_e4 (3)    done   84 min each · 1,122.5 sps · 613/1,200 (685 pick)\nd256_ff1024_e2 (3)    done   81 min each · 1,197.9 sps · 606/1,200 (688 pick)\nd128_ff512_e2 (3)     done   74 min each · 1,333.2 sps · 607/1,200 (656 pick)\nd256_e2_novae (3)     done   66 min mean · 1,565.6 sps · 607/1,200 (688 pick)\nreport                done   tools/act_ablation_report.py against Exp 63 base\nanalysis              done   results + 8 charts by OpenClaw; 62.json verified Dec 5"
+          }
+        ],
+        "detail": []
+      }
+    ]
+  }
 }
