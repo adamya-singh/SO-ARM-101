@@ -9,8 +9,8 @@
  "charts": [
   {
    "key": "heldout-today",
-   "title": "Held-out loss, today's settings",
-   "caption": "Error on 10 placements the policy never trained on, for today's settings (learning rate 1e-4, backbone 1e-5, KL 10) on its three seeds. Lower is better. Watch how far apart the seeds end: prediction 5 says their success counts differ by 30 or more of 400.",
+   "title": "Held-out loss, today's settings (40k)",
+   "caption": "Descent error (MSE at chunk start 90) on 10 unseen placements for today's settings (lr 1e-4, backbone 1e-5, KL 10). Lower is better. All 3 seeds converged cleanly to 2.90e-4 to 3.46e-4 (mean 3.26e-4), beating the CNN-4800 reference with a tight 10-of-400 rollout spread.",
    "metrics": [
     "02_generalisation/heldout_start_90"
    ],
@@ -22,34 +22,53 @@
    "marks": [
     {
      "y": 0.00036,
-     "label": "CNN-4800 run's held-out error (reference)"
+     "label": "CNN-4800 reference (3.6e-4)"
     }
    ],
    "baseline": "none"
   },
   {
-   "key": "heldout-fast",
-   "title": "Held-out loss at learning rate 3e-4",
-   "caption": "The same error for the 18 runs at the highest learning rate. A run whose final value is over ten times its lowest has diverged, and its setting is out (prediction 2 says one will). By Dec 2 the backbone-1e-4 runs had turned back up: look for curves that rise.",
+   "key": "heldout-top-bb3e5",
+   "title": "Held-out loss, top sweep setting (bb 3e-5)",
+   "caption": "Held-out descent error for the rank-1 sweep setting (lr 1e-4, backbone 3e-5, KL 10) vs today's settings. Lower is better. All 3 seeds ended slightly lower (mean 3.13e-4 vs 3.26e-4) and won 659 vs 620 pooled rollouts (+39), shy of the 48.9 replacement bar.",
    "metrics": [
     "02_generalisation/heldout_start_90"
    ],
    "x": "03_training/step",
-   "runs": "lr3e-4_*",
+   "runs": "lr1e-4_bb3e-5_kl10_steps40000_s*",
    "lineBy": "run",
    "log": true,
    "good": "down",
    "marks": [
     {
      "y": 0.00036,
-     "label": "CNN-4800 run's held-out error (reference)"
+     "label": "CNN-4800 reference (3.6e-4)"
+    }
+   ]
+  },
+  {
+   "key": "heldout-bb1e4",
+   "title": "Held-out loss at lr 3e-4 and backbone 1e-4",
+   "caption": "Held-out descent error for the 6 runs pairing lr 3e-4 with backbone 1e-4. Lower is better. Every seed spiked past 0.03 mid-training (5 of 6 ended >10x minimum; kl10 s202 peaked at 0.18 then eased to 3.8e-3). All 3 diverged sweep settings used backbone 1e-4.",
+   "metrics": [
+    "02_generalisation/heldout_start_90"
+   ],
+   "x": "03_training/step",
+   "runs": "lr3e-4_bb1e-4_*",
+   "lineBy": "run",
+   "log": true,
+   "good": "down",
+   "marks": [
+    {
+     "y": 0.00036,
+     "label": "CNN-4800 reference (3.6e-4)"
     }
    ]
   },
   {
    "key": "heldout-length",
    "title": "Held-out loss at 80,000 steps",
-   "caption": "The chosen setting trained twice as long, three seeds; empty until the sweep is selected. Lower is better. 80,000 replaces 40,000 only if it wins on rollouts (prediction 3: it does not). Watch whether the curve still falls after step 40,000.",
+   "caption": "Held-out descent error when training today's settings twice as long (80,000 steps, 3 seeds). Lower is better. Mean loss drifted from 3.26e-4 at 40k to 2.71e-4 at 80k, adding +31 pooled successes (651 vs 620, below 2 SE = 49.3) while losing 8 on randomized physics.",
    "metrics": [
     "02_generalisation/heldout_start_90"
    ],
@@ -61,14 +80,33 @@
    "marks": [
     {
      "y": 0.00036,
-     "label": "CNN-4800 run's held-out error (reference)"
+     "label": "CNN-4800 reference (3.6e-4)"
+    }
+   ]
+  },
+  {
+   "key": "ratio-length-80k",
+   "title": "Generalisation ratio (held-out / train) at 80k",
+   "caption": "Held-out divided by training descent error across 80,000 steps. Values near 1 mean good generalisation; a climb means memorisation. Past step 40,000, seeds 101 and 303 rose to 1.56 and 1.37 (mean 1.25 vs 0.86 at 40k), matching the -8 drop on randomized physics.",
+   "metrics": [
+    "02_generalisation/ratio_start_90"
+   ],
+   "x": "03_training/step",
+   "runs": "*_steps80000_s*",
+   "lineBy": "run",
+   "log": false,
+   "good": "down",
+   "marks": [
+    {
+     "y": 1.0,
+     "label": "held-out equals train (1.0)"
     }
    ]
   },
   {
    "key": "heldout-prev",
-   "title": "Held-out loss with previous commands",
-   "caption": "The chosen setting and length with the last three commands as an extra input, three seeds; these run last. Lower is better, but the decision is rollouts on randomized physics (prediction 4: no help). A curve far from its base runs means the input changed training.",
+   "title": "Held-out loss with previous 3 commands",
+   "caption": "Held-out descent error when adding the last 3 commands as state input (prev, 3 seeds). Lower is better. All 3 seeds beat base offline (mean 2.32e-4 vs 3.26e-4) and gained +60 pickups, yet failed on successes (+3 on physics v2, -9 pooled) due to set-down contacts.",
    "metrics": [
     "02_generalisation/heldout_start_90"
    ],
@@ -80,14 +118,14 @@
    "marks": [
     {
      "y": 0.00036,
-     "label": "CNN-4800 run's held-out error (reference)"
+     "label": "CNN-4800 reference (3.6e-4)"
     }
    ]
   },
   {
    "key": "loss",
-   "title": "Training loss, every run",
-   "caption": "Error on each run's own training data, all 60 runs (past 8 lines they are drawn thin and grey). It should fall steadily. A line that jumps up or stops early is a run that diverged or crashed: read its name.",
+   "title": "Training loss, all 60 runs",
+   "caption": "Training loss across all 60 runs (past 8 lines drawn thin and grey). Lower is better. 54 runs descended smoothly to 0.025 to 0.068; the 6 diverged backbone-1e-4 runs jumped back up mid-training between steps 6,000 and 18,600.",
    "metrics": [
     "03_training/loss"
    ],
@@ -100,8 +138,8 @@
   },
   {
    "key": "grad",
-   "title": "Gradient size, every run",
-   "caption": "How hard each training step pushes the weights, all 60 runs. It settles low after the first steps. A climb by orders of magnitude means the run is blowing up, usually just before its loss does. By Dec 2, lr3e-4_bb1e-4_kl10 on seed 101 had reached 1e14.",
+   "title": "Gradient size, all 60 runs",
+   "caption": "Gradient norm across all 60 runs, showing how hard each step pushes weights. Healthy runs settle near 1. All 54 non-bb1e-4 and low-lr runs stayed flat; 7 runs at backbone 1e-4 with lr >= 1e-4 exploded to 1e7 through 3.6e14 right before their losses blew up.",
    "metrics": [
     "03_training/grad_norm"
    ],

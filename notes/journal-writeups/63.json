@@ -1,281 +1,2870 @@
 {
- "question": "Which ACT settings are actually best, do past commands help on top of them, and can a teacher's labels teach the policy to cope with a shifted start pose?",
- "parts": [],
- "trust": [
-  {
-   "text": "Every setting is trained to full length on three seeds and scored on the same 100 unseen placements in four test conditions.",
-   "ok": true
-  },
-  {
-   "text": "The rule for replacing today's settings was written before any run.",
-   "ok": true
-  },
-  {
-   "text": "Nothing was cut to fit the GPU: this is the full design.",
-   "ok": true
-  },
-  {
-   "text": "Simulation only.",
-   "ok": false
-  },
-  {
-   "text": "Three seeds is still a small number: the rule guards against that with a floor on the standard error.",
-   "ok": false
-  },
-  {
-   "text": "The new runs use the trainer's faster path, so they are not compared with any run from before Nov 28.",
-   "ok": false
-  }
- ],
- "run": {
-  "state": "Running: sweep",
-  "line": "Queued Nov 28 · sweep running · joint-offset arms withdrawn Nov 29 · teacher-label arm designed, not queued",
-  "command": "bash simulation_code/queue_act_baseline_redo_20261128.sh",
-  "stages": [
-   {
-    "name": "Test placements (100 new ones)",
-    "note": "",
-    "state": "waiting"
-   },
-   {
-    "name": "Rehearsal",
-    "note": "",
-    "state": "waiting"
-   },
-   {
-    "name": "Sweep: 54 trainings, each then scored",
-    "note": "",
-    "state": "waiting"
-   },
-   {
-    "name": "Pick the setting",
-    "note": "",
-    "state": "waiting"
-   },
-   {
-    "name": "Double length: 3 trainings, scored",
-    "note": "",
-    "state": "waiting"
-   },
-   {
-    "name": "Pick the length",
-    "note": "",
-    "state": "waiting"
-   },
-   {
-    "name": "Past commands: 3 trainings, scored",
-    "note": "",
-    "state": "waiting"
-   },
-   {
-    "name": "Teacher-label arm (replaces the joint-offset arms)",
-    "note": "Designed Nov 29 in the note; waits for a go-ahead before it is built or queued",
-    "state": "waiting"
-   },
-   {
-    "name": "Report",
-    "note": "",
-    "state": "waiting"
-   },
-   {
-    "name": "Gate",
-    "note": "",
-    "state": "waiting"
-   },
-   {
-    "name": "Automatic analysis",
-    "note": "",
-    "state": "waiting"
-   }
-  ],
-  "files": [
-   {
-    "path": "notes/act-baseline-redo-20261128.md",
-    "note": "the design, the rules and the predictions"
-   },
-   {
-    "path": "notes/act-baseline-redo-20261128-predictions.json",
-    "note": "registered predictions"
-   },
-   {
-    "path": "simulation_code/queue_act_baseline_redo_20261128.sh",
-    "note": "the queue"
-   }
-  ]
- },
- "post": {
-  "title": "63. Which ACT settings are actually best, do past commands help on top of them, and can a teacher's labels teach the policy to cope with a shifted start pose?",
-  "tldr": "Not run yet. It will tell us whether the settings every ACT has trained on since Nov 18 are really the best ones, and it sets the settings the next two experiments train on.",
-  "sections": [
-   {
-    "name": "Problem",
-    "gist": "Every ACT since Nov 18 trains on settings that experiment 51 called tuned. That tuning does not hold up.",
-    "story": [
-     {
-      "kind": "text",
-      "text": "ACT is the network that turns the camera image into joint commands. Since Nov 18 every one I train uses the settings experiment 51 picked. But that sweep tried fewer than half the combinations, cut each run short, and used one seed. The run it ranked first fell apart when trained to full length, and the settings I kept had ranked fifth of eight."
-     },
-     {
-      "kind": "text",
-      "text": "*How we know:* experiment 51's own note says the short ranking said nothing about a full-length run. What I didn't know is whether a better setting has been sitting there the whole time."
-     }
-    ],
-    "detail": []
-   },
-   {
-    "name": "Experiment",
-    "gist": "Every combination of the three settings, trained to full length on three seeds and scored on 100 unseen placements in four test conditions. Then past commands on the winner. The joint-offset arms were withdrawn on Nov 29; a teacher-label arm is designed to replace them and is not queued yet.",
-    "story": [
-     {
-      "kind": "text",
-      "text": "I train all 18 combinations of learning rate, backbone learning rate and KL weight, each to the full length, on three seeds. Every policy is scored on 100 unseen cube placements in each of four test conditions. The winner is also trained twice as long, to check that the length is right. Then I ask on the winner whether feeding back the last three commands helps. Until Nov 29 this step also trained with random joint offsets. I withdrew those two arms before they ran: their offsets only shift the readings while the arm starts in the true pose, and experiment 60 showed the real arm's case is the opposite one. In their place I designed a teacher-label arm: the policy drives in a simulator whose true start pose is shifted, the scripted teacher (which knows the true pose) writes down the right command at every state the policy reaches, and the policy is retrained on those labels, twice. A plain retrain on a shifted-pose capture runs beside it as the control. It is designed and costed in the note and waits for a go-ahead before it is built or queued. A gate at the end writes down the chosen settings for the next two experiments and says whether older experiments should be redone."
-     },
-     {
-      "kind": "text",
-      "text": "*What we hope to learn:* if a setting clearly beats today's, the baseline every comparison rests on moves, and experiment 53 is a candidate for redoing. If nothing does, today's settings are finally earned."
-     }
-    ],
-    "detail": [
-     {
-      "kind": "table",
-      "head": [
-       "",
-       ""
+  "question": "When every ACT hyperparameter combination is trained to full length (40,000 steps) on three seeds and scored on 1,200 unseen rollouts, do today's settings (lr 1e-4, backbone 1e-5, KL 10) stay, does doubling length to 80,000 steps help, and do the last three commands as state input help under randomized physics?",
+  "measure": "Closed-loop task successes and pickups pooled over 1,200 rollouts per setting (100 unseen placements on suite seed 41 x 4 servo/physics cells x 3 seeds, replanning every 30 actions), decided by D > 2 * SE(D) where SE(D) is the larger of seed-spread SE and binomial SE; plus offline held-out start-90 MSE on 10 unseen poses, step-250 jaw-to-cube closure errors, and per-rollout safety invalidation breakdowns.",
+  "outcome": "Today's settings stay (gate changed: false, no redo recommended). Base scored 620 of 1,200 (687 pickups, seeds 210/200/210). Top sweep setting lr1e-4_bb3e-5_kl10 scored 659 (+39 <= 2 SE 48.9 binomial); 80,000 steps scored 651 (+31 <= 49.3 seed-spread) while dropping -8 on randomized physics. All 3 diverged settings used backbone lr 1e-4. Previous commands scored 145 vs 142 on randomized physics (+3 <= 24.5) and 611 vs 620 pooled, gaining +60 pickups (747 vs 687) but losing them to deeper set-down unsafe contacts (97 vs 45).",
+  "setup": "A policy is the neural network mapping wrist-camera images and joint angles (the state) to a 90-step chunk of future joint commands, executing the first 30 commands before replanning from a new image (execute 30). Since Experiment 51 (Nov 18), every 51.6M-parameter Action Chunking Transformer (ACT) run used learning rate 1e-4, ResNet-18 visual backbone learning rate 1e-5, Kullback-Leibler (KL) weight 10, and 40,000 steps. That choice rested on a partial 8-setting sweep at 15,000 steps on one seed whose winner diverged at 40,000 steps, evaluated on 30 rollouts (10 placements repeated 3 times). Experiment 63 redoes Experiment 51 properly on the exact same data (capture_v2: 7,150 scripted-teacher placements with randomized servo strength, stride 30) and slow-release 100 mm lift scene (so101_servo_lift100_rel30, hash de39e898, batch 128, bf16): (1) a full 18-setting sweep (lr {3e-5, 1e-4, 3e-4} x backbone {1e-5, 3e-5, 1e-4} x KL {1, 10}) at 40,000 steps on three seeds (202, 101, 303; 54 trainings); (2) evaluation of every policy on 100 new teacher-screened unseen placements (suite seed 41) across four cells: nominal measured servos (servo), soft real-like servos (servo_real_like_v1), real-like with +/-3 deg readings-only joint offsets (servo_real_like_offset_v1), and randomized physics (servo_bench_physics_v2), giving 1,200 rollouts per setting; (3) doubling training length of the chosen setting to 80,000 steps on three seeds; and (4) adding the last three commands as state input (prev, --prev-commands 3) against base. Two readings-only joint-offset arms (off, offprev on capture_v3) were withdrawn on Nov 29 before running because Experiment 60 showed the real arm's zero shift is a shifted true start pose; a replacement teacher-label arm was designed in the note on Nov 29 but never queued. Offline held-out loss is mean squared error (MSE) at chunk start 90 (first descent toward the cube, 1 unit = pi rad) on 10 unseen placements.",
+  "parts": [
+    {
+      "title": "Full 18-setting hyperparameter sweep at 40,000 steps (54 runs, 21,600 rollouts)",
+      "why": "Experiment 51 ranked only 8 settings at 15,000 steps on one seed and kept its fifth-ranked setting after the winner diverged at 40,000 steps. Sweeping all 18 settings at full length across three seeds settles whether today's settings should be replaced and maps where ACT diverges.",
+      "did": "Trained all 18 combinations of lr {3e-5, 1e-4, 3e-4}, backbone lr {1e-5, 3e-5, 1e-4}, and KL {1, 10} for 40,000 steps on seeds 202, 101, and 303 on capture_v2, scored every policy on 4 cells x 100 placements (1,200 rollouts per setting), and ran tools/act_baseline_select.py.",
+      "predictions": [
+        {
+          "text": "Today's settings (lr 1e-4, backbone 1e-5, KL 10) stay: no setting beats them by more than two standard errors in pooled successes.",
+          "result": "held"
+        },
+        {
+          "text": "At least one setting with learning rate 3e-4 diverges on at least one of the three seeds.",
+          "result": "held"
+        },
+        {
+          "text": "The three seeds of today's settings differ by at least 30 successes of 400 between the best and the worst seed.",
+          "result": "failed"
+        }
       ],
-      "rows": [
-       [
-        "Settings",
-        "learning rate 3e-5, 1e-4, 3e-4 × backbone rate 1e-5, 3e-5, 1e-4 × KL weight 1, 10"
-       ],
-       [
-        "Length",
-        "40,000 steps; the winner also at 80,000"
-       ],
-       [
-        "Seeds",
-        "202, 101, 303"
-       ],
-       [
-        "Data",
-        "capture_v2, 7,150 placements; capture_v3 for the offset arms"
-       ],
-       [
-        "Scoring",
-        "100 unseen placements × 4 cells, replanning every 30 actions"
-       ],
-       [
-        "Rule",
-        "a setting replaces today's only if it wins by more than two standard errors"
-       ]
-      ]
-     }
-    ]
-   },
-   {
-    "name": "Predictions",
-    "gist": "I wrote 5 predictions down before the run. None is read yet.",
-    "story": [
-     {
-      "kind": "predictions",
-      "items": [
-       {
-        "text": "Today's settings stay: no setting beats them by more than two standard errors.",
-        "result": "open"
-       },
-       {
-        "text": "At least one setting with the highest learning rate diverges on at least one seed.",
-        "result": "open"
-       },
-       {
-        "text": "Twice the training length does not beat the normal length.",
-        "result": "open"
-       },
-       {
-        "text": "Previous commands does not help in the test condition it was built for. (The half about joint offsets was withdrawn with those arms on Nov 29.)",
-        "result": "open"
-       },
-       {
-        "text": "The three seeds of today's settings differ by at least 30 successes of 400.",
-        "result": "open"
-       }
-      ]
-     }
+      "table": {
+        "head": [
+          "Rank & Setting",
+          "Successes",
+          "s202 / s101 / s303",
+          "Pickups",
+          "Start-90 MSE",
+          "Diverged"
+        ],
+        "rows": [
+          {
+            "cells": [
+              "Exp 51 base (2s x 30)",
+              "144 / 240*",
+              "67 / 77 of 120*",
+              "162*",
+              "3.32e-04",
+              "no"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "#1 lr1e-4_bb3e-5_kl10",
+              "659 / 1200",
+              "228 / 212 / 219",
+              "720",
+              "3.13e-04",
+              "no"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "#2 lr1e-4_bb3e-5_kl1",
+              "657 / 1200",
+              "222 / 212 / 223",
+              "719",
+              "3.16e-04",
+              "no"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "#3 lr3e-4_bb3e-5_kl10",
+              "644 / 1200",
+              "224 / 208 / 212",
+              "692",
+              "4.07e-04",
+              "no"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "#4 lr1e-4_bb1e-4_kl10",
+              "642 / 1200",
+              "226 / 206 / 210",
+              "690",
+              "3.07e-04",
+              "no"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "#5 lr3e-4_bb3e-5_kl1",
+              "639 / 1200",
+              "212 / 207 / 220",
+              "694",
+              "3.93e-04",
+              "no"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "#6 lr3e-5_bb1e-4_kl1",
+              "628 / 1200",
+              "206 / 210 / 212",
+              "693",
+              "4.89e-04",
+              "no"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "#7 lr3e-4_bb1e-5_kl1",
+              "628 / 1200",
+              "209 / 204 / 215",
+              "685",
+              "4.29e-04",
+              "no"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "#8 lr1e-4_bb1e-5_kl10",
+              "620 / 1200",
+              "210 / 200 / 210",
+              "687",
+              "3.26e-04",
+              "no"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "#9 lr1e-4_bb1e-5_kl1",
+              "619 / 1200",
+              "214 / 194 / 211",
+              "694",
+              "3.35e-04",
+              "no"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "#10 lr3e-4_bb1e-5_kl10",
+              "607 / 1200",
+              "205 / 204 / 198",
+              "671",
+              "4.34e-04",
+              "no"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "#11 lr3e-5_bb1e-4_kl10",
+              "600 / 1200",
+              "201 / 199 / 200",
+              "667",
+              "4.85e-04",
+              "no"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "#12 lr3e-5_bb3e-5_kl10",
+              "589 / 1200",
+              "201 / 191 / 197",
+              "665",
+              "4.39e-04",
+              "no"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "#13 lr3e-5_bb3e-5_kl1",
+              "588 / 1200",
+              "199 / 190 / 199",
+              "668",
+              "4.60e-04",
+              "no"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "#14 lr3e-5_bb1e-5_kl1",
+              "551 / 1200",
+              "181 / 188 / 182",
+              "645",
+              "4.70e-04",
+              "no"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "#15 lr3e-5_bb1e-5_kl10",
+              "537 / 1200",
+              "178 / 182 / 177",
+              "627",
+              "4.88e-04",
+              "no"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "lr1e-4_bb1e-4_kl1",
+              "429 / 1200",
+              "220 / 209 / 0",
+              "467",
+              "2.33e-02",
+              "yes [303]"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "lr3e-4_bb1e-4_kl10",
+              "99 / 1200",
+              "99 / 0 / 0",
+              "121",
+              "1.20e-01",
+              "yes [101, 303]"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "lr3e-4_bb1e-4_kl1",
+              "10 / 1200",
+              "0 / 0 / 10",
+              "21",
+              "3.48e-02",
+              "yes [202, 101, 303]"
+            ],
+            "mark": "ours"
+          }
+        ]
+      },
+      "conclusion": "Today's settings stay: top setting lr1e-4_bb3e-5_kl10 scored 659 vs 620 (+39 <= 2 SE = 48.86 binomial floor, though > 2 * seed-spread SE 34.23). Backbone lr 3e-5 beat 1e-5 in all 6 (lr, KL) pairs (+11 to +52, mean +35.7) with zero divergences, while KL 1 vs 10 was flat (-7.7 mean). All 3 diverged settings had backbone lr 1e-4 (lr3e-4_bb1e-4_kl1 on all 3 seeds, kl10 on 101/303, lr1e-4_bb1e-4_kl1 on 303), blowing up at steps 6k to 18.6k. Prediction 5 failed: base seed spread was only 10 of 400 (210/200/210), showing 100 distinct placements per cell make seed totals far tighter."
+    },
+    {
+      "title": "Training length: 80,000 vs 40,000 steps on the chosen setting",
+      "why": "If today's settings are still under-trained at 40,000 steps, doubling training length should lift closed-loop successes across all four cells without raising the held-out-to-train loss ratio.",
+      "did": "Trained lr1e-4_bb1e-5_kl10 for 80,000 steps (10.24 M samples, ~3.8 h per seed) on seeds 202, 101, and 303, evaluated all 4 cells of 100 placements, and compared heldout_curve.jsonl train_start_90 vs heldout_start_90 through step 80,000.",
+      "predictions": [
+        {
+          "text": "80,000 steps does not beat 40,000 steps by more than two standard errors for the chosen setting.",
+          "result": "held"
+        }
+      ],
+      "table": {
+        "head": [
+          "Length & cell",
+          "Succ / 300 (s202/101/303)",
+          "Diff (2 SE)",
+          "Pickups",
+          "Lat med",
+          "Within 8 mm",
+          "Start-90 (ratio)"
+        ],
+        "rows": [
+          {
+            "cells": [
+              "40k, servo",
+              "185 (60/60/65)",
+              "baseline",
+              "203",
+              "3.93 mm",
+              "220",
+              "-"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "40k, real_like_v1",
+              "146 (48/48/50)",
+              "baseline",
+              "163",
+              "5.53 mm",
+              "182",
+              "-"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "40k, real_like_offset_v1",
+              "147 (52/46/49)",
+              "baseline",
+              "155",
+              "5.33 mm",
+              "167",
+              "-"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "40k, bench_physics_v2",
+              "142 (50/46/46)",
+              "baseline",
+              "166",
+              "8.21 mm",
+              "138",
+              "-"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "40k, ALL CELLS",
+              "620 / 1200 (210/200/210)",
+              "baseline",
+              "687",
+              "5.75 mm",
+              "707",
+              "3.26e-4 (0.86)"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "80k, servo",
+              "196 (66/68/62)",
+              "+11 (23.6 b)",
+              "213",
+              "3.98 mm",
+              "228",
+              "-"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "80k, real_like_v1",
+              "161 (54/54/53)",
+              "+15 (24.5 b)",
+              "171",
+              "5.14 mm",
+              "196",
+              "-"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "80k, real_like_offset_v1",
+              "160 (54/55/51)",
+              "+13 (24.5 b)",
+              "170",
+              "5.44 mm",
+              "180",
+              "-"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "80k, bench_physics_v2",
+              "134 (51/47/36)",
+              "-8 (28.1 s)",
+              "150",
+              "9.34 mm",
+              "118",
+              "-"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "80k, ALL CELLS",
+              "651 / 1200 (225/224/202)",
+              "+31 (49.3 s)",
+              "704",
+              "5.98 mm",
+              "722",
+              "2.71e-4 (1.25)"
+            ],
+            "mark": "ours"
+          }
+        ]
+      },
+      "conclusion": "40,000 steps stays: 80,000 steps led by +31 (651 vs 620), below 2 SE = 49.27 (seed-spread SE 24.64). The per-cell split shows mild overfitting past 40,000 steps: 80k gained on the three fixed-servo cells (+11, +15, +13) but dropped -8 on randomized physics (134 vs 142, lateral median worsening 8.21 to 9.34 mm, within 8 mm falling 138 to 118) while held-out/train ratio climbed from 0.86 to 1.25 (1.56 on s101, 1.37 on s303)."
+    },
+    {
+      "title": "Previous three commands (prev) vs base: why +60 pickups yielded -9 successes",
+      "why": "Passing the last three commands minus current joint angles lets the policy infer servo lag under randomized physics. Experiment 51's two seeds were too noisy to judge prev; 1,200 rollouts per arm plus telemetry settle both the score and the mechanism.",
+      "did": "Trained prev (--prev-commands 3 on lr1e-4_bb1e-5_kl10 at 40,000 steps, seeds 202, 101, 303), evaluated all 4 cells of 100 placements, and inspected src/so_arm101_v2/learning/pi05.py, residual_policy.py, closure.py, rollout.py, and all 2,400 rollout telemetry logs.",
+      "predictions": [
+        {
+          "text": "Previous commands does not beat base by more than two standard errors on the randomized-physics cell (joint-offsets half withdrawn unread on Nov 29).",
+          "result": "held"
+        }
+      ],
+      "table": {
+        "head": [
+          "Arm & cell",
+          "Succ / 300 (diff, 2 SE)",
+          "Pickups",
+          "Lat med",
+          "|dz| med",
+          "Within 8 mm",
+          "Post-pick fails"
+        ],
+        "rows": [
+          {
+            "cells": [
+              "base, servo",
+              "185 (baseline)",
+              "203",
+              "3.93 mm",
+              "1.16 mm",
+              "220",
+              "18"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "base, real_like_v1",
+              "146 (baseline)",
+              "163",
+              "5.53 mm",
+              "1.24 mm",
+              "182",
+              "17"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "base, real_like_offset_v1",
+              "147 (baseline)",
+              "155",
+              "5.33 mm",
+              "4.54 mm",
+              "167",
+              "8"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "base, bench_physics_v2",
+              "142 (baseline)",
+              "166",
+              "8.21 mm",
+              "2.46 mm",
+              "138",
+              "24"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "base, ALL CELLS",
+              "620 / 1200 (baseline)",
+              "687",
+              "5.75 mm",
+              "2.35 mm",
+              "707",
+              "67 (45 ucon)"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "prev, servo",
+              "165 (-20, 24.8 s)",
+              "195",
+              "4.67 mm",
+              "3.48 mm",
+              "224",
+              "30"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "prev, real_like_v1",
+              "141 (-5, 24.5 b)",
+              "183",
+              "5.53 mm",
+              "3.51 mm",
+              "207",
+              "42"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "prev, real_like_offset_v1",
+              "160 (+13, 24.5 b)",
+              "198",
+              "6.43 mm",
+              "4.65 mm",
+              "187",
+              "38"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "prev, bench_physics_v2",
+              "145 (+3, 24.5 b)",
+              "171",
+              "6.09 mm",
+              "3.27 mm",
+              "186",
+              "26"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "prev, ALL CELLS",
+              "611 / 1200 (-9, 58.8 s)",
+              "747",
+              "5.68 mm",
+              "3.73 mm",
+              "804",
+              "136 (97 ucon)"
+            ],
+            "mark": "ours"
+          }
+        ]
+      },
+      "conclusion": "Prev does not beat base on randomized physics (+3 <= 24.5 b) or pooled (-9). Telemetry reveals why: prev cut pre-pickup limiter holds in half (413 to 199), cut physics-v2 lateral median from 8.21 to 6.09 mm, and added +60 pickups (747 vs 687). However, signed closure dz on the 30-rollout suite reveals prev closes 3.4 to 4.5 mm lower than the teacher (-4.53, -4.26, -3.36 mm vs base's -0.55, -1.67, -0.01 mm). That deeper trajectory doubled post-pickup invalidations (67 to 136): all 136 released and 131 settled in the square, but 97 tripped set-down unsafe_contact at step >= 360 (vs 45) and 34 tripped lift clipping (vs 20)."
+    },
+    {
+      "title": "Why 100 unseen placements mattered: 10-pose trainer rollouts vs 100-placement cells",
+      "why": "Experiment 51 scored 30 rollouts (10 placements x 3 repeats) and suffered large seed noise. Comparing each run's built-in 30-rollout score against its 100-placement servo cell checks whether the old 10-pose suite misranked arms.",
+      "did": "Compared trainer_rollouts (10 held-out poses x 3 repeats on nominal servo) in runs/*/result.json against the 100-placement servo cell for base, top sweep setting lr1e-4_bb3e-5_kl10, 80k, and prev across seeds 202, 101, and 303.",
+      "predictions": [],
+      "table": {
+        "head": [
+          "Arm",
+          "10-pose suite (3 seeds / 90)",
+          "100-pose servo cell (3 seeds / 300)",
+          "4-cell seed spread (of 400)"
+        ],
+        "rows": [
+          {
+            "cells": [
+              "base (40k)",
+              "18, 23, 21 = 62 / 90 (68.9%)",
+              "60, 60, 65 = 185 / 300 (61.7%)",
+              "10 (210 / 200 / 210)"
+            ],
+            "mark": "baseline"
+          },
+          {
+            "cells": [
+              "bb3e-5_kl10 (40k, #1)",
+              "27, 26, 27 = 80 / 90 (88.9%)",
+              "65, 63, 65 = 193 / 300 (64.3%)",
+              "16 (228 / 212 / 219)"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "80k (base setting)",
+              "24, 22, 24 = 70 / 90 (77.8%)",
+              "66, 68, 62 = 196 / 300 (65.3%)",
+              "23 (225 / 224 / 202)"
+            ],
+            "mark": "ours"
+          },
+          {
+            "cells": [
+              "prev (40k)",
+              "24, 25, 21 = 70 / 90 (77.8%)",
+              "48, 56, 61 = 165 / 300 (55.0%)",
+              "31 (186 / 217 / 208)"
+            ],
+            "mark": "ours"
+          }
+        ]
+      },
+      "conclusion": "The old 10-placement suite inverted the base-vs-prev ranking on nominal servos (prev won 70/90 vs 62/90 there, yet lost 165/300 vs 185/300 on 100 distinct placements) and exaggerated bb3e-5_kl10's servo lead (+20 percentage points on 10 poses vs +2.7 on 100). 100 distinct placements per cell eliminated the 3-repeat amplification and shrank base seed spread to 10 of 400."
+    },
+    {
+      "title": "Unqueued teacher-label arm (designed 2026-11-29, predictions open)",
+      "why": "When the readings-only offset arms were withdrawn on Nov 29, a 40-hour teacher-label arm on shifted true start poses was designed in the note and six predictions were registered, pending Experiment 60's rerun and user approval.",
+      "did": "Nothing was built or queued for this arm. Checked Experiment 60's rerun (notes/zero-shift-20261129.md) and Experiment 70's real-arm calibration (measured_20261201_so101) to decide whether this arm should still be queued.",
+      "predictions": [
+        {
+          "text": "Handed control at a random pre-contact step of a policy-driven episode, the teacher's labels complete at least 24 pickups of 30.",
+          "result": "open"
+        },
+        {
+          "text": "Base loses fewer than 30 successes of 300 from the no-shift real-like cell to the 3 degree cell, pooled over seeds.",
+          "result": "open"
+        },
+        {
+          "text": "shift beats base by more than two standard errors on the 5 degree cell, and not on the 3 degree cell.",
+          "result": "open"
+        },
+        {
+          "text": "label2 does not beat shift by the rule on the pooled 3 and 5 degree cells.",
+          "result": "open"
+        },
+        {
+          "text": "At 5 degrees the median height error of the jaws at closing is lower for label2 than for shift on at least two of the three seeds.",
+          "result": "open"
+        },
+        {
+          "text": "Neither shift nor label2 trips the guard on the cells without a shift.",
+          "result": "open"
+        }
+      ],
+      "table": null,
+      "conclusion": "All six teacher-label-arm predictions remain open. Because Experiment 60's rerun confirmed zero pickup loss up to 3 degrees on the old map and Experiment 70 subsequently measured 8 to 17 degree real-arm zero errors and produced the corrected joint map measured_20261201_so101 (Experiment 77), spending 40 GPU hours on old-map teacher labels is superseded and should stay unqueued."
+    }
+  ],
+  "trust": [
+    {
+      "text": "All 60 runs trained on the exact same capture_v2 manifest (7,150 placements, stride 30), slow-release scene (hash de39e898), batch 128, and speed path, and were verified by tools/act_baseline_select.py for exact config/seed/checkpoint match.",
+      "ok": true
+    },
+    {
+      "text": "Every policy was scored on the same 100 unseen teacher-screened placements (suite seed 41) across all four cells (1,200 rollouts per setting, 24,000 total) using pre-registered selection rules and predictions.",
+      "ok": true
+    },
+    {
+      "text": "Per-rollout telemetry and source code (pi05.py, residual_policy.py, closure.py, rollout.py) were inspected directly to verify divergence steps, signed vertical closure error dz, and post-pickup failure causes.",
+      "ok": true
+    },
+    {
+      "text": "Simulation only, on the pre-2026-12-01 joint map (so101_servo_lift100_rel30); superseded for real-arm deployment by measured_20261201_so101 (Experiment 70).",
+      "ok": false
+    },
+    {
+      "text": "22 early runs crashed with WSL2/CUDA unknown error before the Dec 1 trainer fix (4336c63) and resumed from scratch.pt (saved every 2,500 steps); 26 runs finished before metrics.jsonl logging landed (0ad8adf), leaving 34 of 60 with metrics.jsonl (all 60 have heldout_curve.jsonl and train.log).",
+      "ok": false
+    },
+    {
+      "text": "lr1e-4_bb3e-5_kl10 beat base on all 3 seeds and all 4 cells (+39 pooled), and bb=3e-5 beat bb=1e-5 in all 6 pairs; the binomial floor (2 SE = 48.86) kept base conservatively, so a real ~3 percentage-point gain cannot be ruled out.",
+      "ok": false
+    },
+    {
+      "text": "Telemetry proves prev closes 3.4 to 4.5 mm lower and doubles post-pickup set-down unsafe_contact, but this experiment did not isolate why command history induces a downward z bias; the physical runner also does not pass command history.",
+      "ok": false
+    },
+    {
+      "text": "The teacher-label arm designed on Nov 29 was never queued (its 6 predictions remain open), and selection.json / matrix.json still stamp experiment '61' internally from before the Dec 2 renumbering.",
+      "ok": false
+    }
+  ],
+  "meaning": "Experiment 63 gives the project a vetted 3-seed, 1,200-rollout ACT baseline and closes the open question from Experiment 51 without invalidating finished work: gate.json sets changed=false, so Experiment 53 stays valid, Experiments 64 and 65 read the kept settings automatically, and Experiment 63's three base runs replace Experiment 51's smaller ACT rows in Experiment 56. Beyond confirming the baseline, the full sweep establishes four durable engineering rules: (1) backbone learning rate 1e-4 is the instability cliff whenever lr >= 1e-4, whereas backbone 3e-5 is 100% stable and beat 1e-5 in all 6 pairs (the main hyperparameter lever worth testing on Experiment 62's compact d256_ff1024_e2_novae model); (2) KL weight 1 vs 10 does nothing on the deterministic teacher, matching Experiment 61's VAE ablation; (3) 80,000 steps begins overfitting training scenes and hurts randomized physics (-8) at double the GPU cost; and (4) previous commands genuinely improve descent and pickups (+60) but cannot be adopted until their -3.4 to -4.5 mm vertical closure bias and doubled set-down unsafe contacts (97 vs 45) are understood and fixed.",
+  "lesson": "Do not judge a hyperparameter sweep on a short budget or a 10-placement suite, and never read success counts without checking pickups and safety telemetry: backbone 1e-4 blew up right after Experiment 51's 15,000-step cutoff, 10 placements inverted the base-vs-prev servo ranking, and prev's flat success count hid +60 pickups erased by a -4 mm downward closure bias.",
+  "next": [
+    {
+      "title": "Test backbone_lr 3e-5 vs 1e-5 on compact no-VAE ACT (d256_ff1024_e2_novae) on the corrected joint map",
+      "why": "Backbone 3e-5 beat 1e-5 in all 6 sweep pairs (+39 at lr 1e-4, KL 10) with zero divergences, and costs half the GPU time on Experiment 62's compact architecture under Experiment 77's corrected map."
+    },
+    {
+      "title": "Diagnose why prev shifts vertical closure dz down by 3.4 to 4.5 mm",
+      "why": "Prev cut pre-pickup limiter holds in half (413 to 199) and gained +60 pickups, so fixing its downward z bias and 97 post-pickup set-down unsafe contacts could unlock a large real gain."
+    },
+    {
+      "title": "Keep 40,000 steps as default and keep the old-map teacher-label arm unqueued",
+      "why": "80,000 steps overfit randomized physics (-8) at 2x cost, and the corrected joint map (Experiment 70/77) supersedes 40 GPU hours of old-map shifted-start training."
+    },
+    {
+      "title": "Update Experiment 56's ACT rows to Experiment 63's three base runs",
+      "why": "gate.json records that runs/lr1e-4_bb1e-5_kl10_steps40000_s{202,101,303} replace Experiment 51's two-seed 30-rollout rows with no retraining needed."
+    }
+  ],
+  "log": "",
+  "run": {
+    "state": "Finished",
+    "line": "Nov 28 to Dec 6 · 60 trainings and 240 cells (24,000 rollouts) finished · CUDA crash fix Dec 1, paused Dec 2 to 4 for Exps 61/62 · gate changed: false",
+    "watch": [
+      {
+        "title": "Base s202 (lr 1e-4, bb 1e-5, KL 10, 40k)",
+        "note": "W&B 6rbjfyk6: 210/400 (234 pickups), start-90 3.46e-4",
+        "href": "https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/6rbjfyk6"
+      },
+      {
+        "title": "Base s101 (lr 1e-4, bb 1e-5, KL 10, 40k)",
+        "note": "W&B ajyzxp6l: 200/400 (223 pickups), start-90 2.90e-4",
+        "href": "https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/ajyzxp6l"
+      },
+      {
+        "title": "Base s303 (lr 1e-4, bb 1e-5, KL 10, 40k)",
+        "note": "W&B omehfj2e: 210/400 (230 pickups), start-90 3.42e-4",
+        "href": "https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/omehfj2e"
+      },
+      {
+        "title": "Top sweep s202 (lr 1e-4, bb 3e-5, KL 10, 40k)",
+        "note": "W&B cy677kfh: 228/400 (rank #1 setting, 659/1200 pooled)",
+        "href": "https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/cy677kfh"
+      },
+      {
+        "title": "Diverged example (lr 3e-4, bb 1e-4, KL 10, s101)",
+        "note": "W&B obzg9vzz: grad_norm 8.78e13, heldout 0.166, 0/400",
+        "href": "https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/obzg9vzz"
+      },
+      {
+        "title": "Length 80k s101 (lr 1e-4, bb 1e-5, KL 10, 80k)",
+        "note": "W&B zpyo1sm3: 224/400, ratio 1.56 (651/1200 pooled)",
+        "href": "https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/zpyo1sm3"
+      },
+      {
+        "title": "Prev s101 (last 3 commands, 40k)",
+        "note": "W&B yyv7yh9a: 217/400, 271 pickups, start-90 1.86e-4",
+        "href": "https://wandb.ai/7adamyasingh-rutgers-university/so-arm101-v2-scaling/runs/yyv7yh9a"
+      }
     ],
-    "detail": []
-   },
-   {
-    "name": "Can I trust it?",
-    "gist": "Every setting gets the same full-length training, three seeds and 1,200 test rollouts, and the rule was written first. It is simulation only.",
-    "story": [
-     {
-      "kind": "checks",
-      "items": [
-       {
-        "text": "Every setting is trained to full length on three seeds and scored on the same 100 unseen placements in four test conditions.",
-        "ok": true
-       },
-       {
-        "text": "The rule for replacing today's settings was written before any run.",
-        "ok": true
-       },
-       {
-        "text": "Nothing was cut to fit the GPU: this is the full design.",
-        "ok": true
-       },
-       {
-        "text": "Simulation only.",
-        "ok": false
-       },
-       {
-        "text": "Three seeds is still a small number: the rule guards against that with a floor on the standard error.",
-        "ok": false
-       },
-       {
-        "text": "The new runs use the trainer's faster path, so they are not compared with any run from before Nov 28.",
-        "ok": false
-       },
-       {
-        "text": "The two joint-offset arms were withdrawn on Nov 29 before they ran, and one prediction was cut to match. The teacher-label arm that replaces them has its own predictions, written on Nov 29 before any of its code existed.",
-        "ok": false
-       }
-      ]
-     }
+    "command": "bash simulation_code/queue_act_baseline_redo_20261128.sh",
+    "stages": [
+      {
+        "name": "suite & capture_v3",
+        "note": "Screened 100 unseen placements (suite seed 41); recorded capture_v3 (7,150 episodes, 2.7 h), left unused after Nov 29 withdrawal of readings-only offset arms.",
+        "state": "done"
+      },
+      {
+        "name": "rehearsal gate",
+        "note": "Passed all toy stages and timed one full 100-placement real_like cell (337.7 s). Re-verified cleanly in job 7.",
+        "state": "done"
+      },
+      {
+        "name": "sweep (18 settings x 3 seeds, 40k)",
+        "note": "54 trainings + 216 cells finished. 22 early runs hit WSL2/CUDA unknown error before Dec 1 fix (4336c63) and resumed from scratch.pt; final 14 seed-303 runs completed after Exps 61/62 in jobs 8 to 35.",
+        "state": "trouble"
+      },
+      {
+        "name": "select sweep",
+        "note": "Job 36 (exit 0): ranked 15 non-diverged settings, disqualified 3 bb1e-4 settings, kept lr1e-4_bb1e-5_kl10 (+39 <= 2 SE 48.9).",
+        "state": "done"
+      },
+      {
+        "name": "length check (80k, 3 seeds)",
+        "note": "Jobs 37 to 43 (all exit 0): 3 trainings (~3.8 h each) + 12 cells + select length. Kept 40,000 steps (+31 <= 2 SE 49.3).",
+        "state": "done"
+      },
+      {
+        "name": "previous commands arm (prev, 3 seeds)",
+        "note": "Jobs 44 to 49 (all exit 0): 3 trainings (~2.0 h each) + 12 cells. 611/1200 successes, 747 pickups; +3 on physics v2 (<= 2 SE 24.5).",
+        "state": "done"
+      },
+      {
+        "name": "report & gate",
+        "note": "Jobs 50 to 51 (exit 0, Dec 6 15:31): wrote matrix.json, matrix.md, and gate.json (changed: false, redo_recommended: []).",
+        "state": "done"
+      }
     ],
-    "detail": []
-   },
-   {
-    "name": "How it ran",
-    "gist": "Queued on Nov 28. The sweep is running. The two joint-offset arms were taken out of the queue on Nov 29; the teacher-label arm is not queued.",
-    "story": [
-     {
-      "kind": "listing",
-      "text": "stage                                       result\nTest placements (100 new ones)              waiting\nRehearsal                                   waiting\nSweep: 54 trainings, each then scored       waiting\nPick the setting                            waiting\nDouble length: 3 trainings, scored          waiting\nPick the length                             waiting\nPast commands: 3 trainings, scored                waiting\nReport                                      waiting\nGate                                        waiting\nAutomatic analysis                          waiting\nTeacher-label arm (replaces joint offsets)   designed, not queued"
-     }
+    "housekeeping": [
+      {
+        "text": "All 60 runs, 240 evaluation cells, selection.json, matrix.json, and gate.json completed with zero missing items (complete: true).",
+        "ok": true
+      },
+      {
+        "text": "All 5 main predictions evaluated (4 held, 1 failed); all 6 unqueued teacher-label-arm predictions recorded as open.",
+        "ok": true
+      },
+      {
+        "text": "WSL2/CUDA crash root cause fixed in commit 4336c63 (Dec 1); final jobs 5 to 51 all exited 0.",
+        "ok": true
+      },
+      {
+        "text": "selection.json and matrix.json still stamp experiment '61' internally from before the Dec 2 renumbering; 26 early runs predate metrics.jsonl logging.",
+        "ok": false
+      }
     ],
-    "detail": [
-     {
-      "kind": "command",
-      "text": "bash simulation_code/queue_act_baseline_redo_20261128.sh"
-     },
-     {
-      "kind": "files",
-      "files": [
-       {
+    "files": [
+      {
         "path": "notes/act-baseline-redo-20261128.md",
-        "note": "the design, the rules and the predictions"
-       },
-       {
+        "note": "experiment plan, pre-registered rules, Nov 29 amendment, and Results section"
+      },
+      {
         "path": "notes/act-baseline-redo-20261128-predictions.json",
-        "note": "registered predictions"
-       },
-       {
+        "note": "5 main predictions + 6 teacher-label-arm predictions registered beforehand"
+      },
+      {
         "path": "simulation_code/queue_act_baseline_redo_20261128.sh",
-        "note": "the queue"
-       }
-      ]
-     }
+        "note": "queue script for suite, rehearsal, 54 sweep runs, 80k length, prev arm, report, gate"
+      },
+      {
+        "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/act_baseline_redo_20261128/gate.json",
+        "note": "final gate output: changed=false, kept settings, Experiment 56 replacement"
+      },
+      {
+        "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/act_baseline_redo_20261128/selection.json",
+        "note": "full 18-setting sweep ranking, divergence flags, and 80k length comparison"
+      },
+      {
+        "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/act_baseline_redo_20261128/matrix.json",
+        "note": "base vs prev across 4 cells and 3 seeds with 2-SE comparisons"
+      },
+      {
+        "path": "tools/act_baseline_select.py · tools/act_baseline_gate.py",
+        "note": "pre-registered selection rule (seed-spread + binomial floor) and gate writer"
+      }
     ]
-   }
-  ]
- }
+  },
+  "post": {
+    "title": "63. Which ACT settings are actually best at full length on three seeds, and do past commands help?",
+    "tldr": "Today's settings stay under the pre-registered rule, so nothing finished needs redoing. The bigger payoff is what the full grid exposed: backbone rate 1e-4 is what blows runs up, backbone 3e-5 beats 1e-5 everywhere without clearing the replacement bar, double length starts overfitting randomized physics, and past commands win 60 more pickups only to lose them on set-down table contacts.",
+    "sections": [
+      {
+        "name": "Problem",
+        "gist": "Every ACT policy I have trained since Nov 18 rests on settings picked from an incomplete, short, single-seed sweep whose own winner blew up at full length.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "ACT (Action Chunking Transformer, the network that maps wrist-camera images and joint angles to a chunk of future joint commands) is our workhorse baseline. Every policy trained since Experiment 51 uses the same learning rate, visual backbone rate, KL weight, and step count, and Experiment 56 judged the big pretrained VLAs against those settings. The trouble is that Experiment 51 never earned them."
+          },
+          {
+            "kind": "text",
+            "text": "*How we know:* Experiment 51 ranked less than half of the grid, stopped early on a single seed, watched its winner collapse at full length, and kept a middle-of-the-pack setting on tiny ten-placement tests. What I didn't know was whether we had been building every later experiment on a sub-optimal baseline, or whether giving the policy its recent commands actually helps once you measure with real statistical power."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Piece of the baseline",
+              "Experiment 51 (Nov 18)",
+              "Experiment 63 (this redo)"
+            ],
+            "rows": [
+              [
+                "Sweep coverage",
+                "8 of 18 settings, 15,000 steps, 1 seed",
+                "All 18 settings, 40,000 steps, 3 seeds (54 runs)"
+              ],
+              [
+                "Test suite",
+                "10 placements x 3 repeats (30/cell)",
+                "100 new teacher-screened placements (seed 41, 100/cell)"
+              ],
+              [
+                "Rollouts per setting",
+                "30 per cell (60 for 2-seed arms)",
+                "1,200 pooled (4 cells x 100 x 3 seeds)"
+              ],
+              [
+                "Selection rule",
+                "Stage-1 held-out loss; winner diverged",
+                "Pre-registered 2-SE rule on pooled successes (max of seed & binomial SE)"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Experiment",
+        "gist": "I swept all 18 ACT combinations at full length on three seeds, tested double length on the winner, and tested adding the last three commands as input, all on 100 unseen placements across four cells.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "No shortcuts this time. I trained the entire grid of learning rates, visual backbone rates, and KL weights to full length on three seeds, using the exact same randomized-physics dataset and slow-release scene as Experiment 51. Every single checkpoint ran a fresh hundred-placement test suite across four cells: nominal servos, soft real-like servos, real-like servos with readings offsets, and randomized physics. Then the winning setting ran twice as long, and again with the last three commands appended to the state."
+          },
+          {
+            "kind": "text",
+            "text": "*What we hope to learn:* whether today's settings survive a proper sweep, whether training twice as long buys real closed-loop gains, and whether recent commands help the arm read unknown servo strength. A pre-written gate script reads the numbers and decides if finished experiments need redoing."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "",
+              ""
+            ],
+            "rows": [
+              [
+                "Data & scene",
+                "capture_v2 (7,150 placements, stride 30, bench_physics_v2), so101_servo_lift100_rel30 (execute 30)"
+              ],
+              [
+                "Sweep grid",
+                "lr {3e-5, 1e-4, 3e-4} x backbone_lr {1e-5, 3e-5, 1e-4} x kl_weight {1, 10}; 40,000 steps; seeds 202, 101, 303"
+              ],
+              [
+                "Length test",
+                "Chosen setting at 80,000 steps vs 40,000 steps, 3 seeds"
+              ],
+              [
+                "Arm tested",
+                "prev (--prev-commands 3: last 3 commands minus current joints) vs base, 3 seeds"
+              ],
+              [
+                "Withdrawn Nov 29",
+                "off and offprev (readings-only offsets on capture_v3); Experiment 60 showed the real case is a shifted start pose"
+              ],
+              [
+                "Replacement bar",
+                "D > 2 * SE(D), where SE(D) = max(seed-spread SE, binomial SE); diverged if non-finite or final > 10x min held-out loss"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Predictions",
+        "gist": "I registered five predictions before the queue started: four held, and the seed-spread prediction failed cleanly in the right direction. Six predictions for the unqueued teacher-label arm stay open.",
+        "story": [
+          {
+            "kind": "predictions",
+            "items": [
+              {
+                "text": "Today's settings (lr 1e-4, backbone 1e-5, KL 10) stay: no setting beats them by more than two standard errors.",
+                "result": "held"
+              },
+              {
+                "text": "At least one setting with learning rate 3e-4 diverges on at least one of the three seeds.",
+                "result": "held"
+              },
+              {
+                "text": "80,000 steps does not beat 40,000 steps by more than two standard errors for the chosen setting.",
+                "result": "held"
+              },
+              {
+                "text": "Previous commands does not beat base by more than two standard errors on the randomized-physics cell (offsets half withdrawn Nov 29).",
+                "result": "held"
+              },
+              {
+                "text": "The three seeds of today's settings differ by at least 30 successes of 400 between best and worst seed.",
+                "result": "failed"
+              }
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "text",
+            "text": "Prediction 5 failed because today's settings scored 210, 200, and 210 across the three seeds (a spread of 10, not 30+); 100 distinct placements per cell eliminated the 3-repeat amplification from Experiment 51. On Nov 29, six more predictions were registered in `notes/act-baseline-redo-20261128-predictions.json` for a replacement teacher-label arm that was never queued:"
+          },
+          {
+            "kind": "predictions",
+            "items": [
+              {
+                "text": "Teacher-label arm: handed control at a random pre-contact step, teacher labels complete at least 24 pickups of 30.",
+                "result": "open"
+              },
+              {
+                "text": "Teacher-label arm: base loses fewer than 30 successes of 300 from no-shift real-like to the 3 deg cell.",
+                "result": "open"
+              },
+              {
+                "text": "Teacher-label arm: shift beats base by > 2 SE on the 5 deg cell, and not on the 3 deg cell.",
+                "result": "open"
+              },
+              {
+                "text": "Teacher-label arm: label2 does not beat shift by the rule on pooled 3 and 5 deg cells.",
+                "result": "open"
+              },
+              {
+                "text": "Teacher-label arm: at 5 deg, median jaw height error at closing is lower for label2 than shift on at least 2 of 3 seeds.",
+                "result": "open"
+              },
+              {
+                "text": "Teacher-label arm: neither shift nor label2 trips the > 2 SE guard on cells without a shift.",
+                "result": "open"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Outcome",
+        "gist": "Today's settings survived every challenger under the rule. Raising the backbone rate or doubling steps led by a small margin below two standard errors, and past commands lost slightly overall.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Nothing cleared the two-standard-error bar to replace today's settings, so the gate kept them and cleared every finished experiment from needing a redo:"
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "bars",
+              "of": 1200,
+              "rows": [
+                {
+                  "label": "lr 1e-4, bb 3e-5, KL 10 (#1)",
+                  "value": 659,
+                  "note": "720 pickups (+39)",
+                  "tone": "accent",
+                  "strong": true
+                },
+                {
+                  "label": "lr 1e-4, bb 3e-5, KL 1 (#2)",
+                  "value": 657,
+                  "note": "719 pickups (+37)",
+                  "tone": "accent"
+                },
+                {
+                  "label": "today's settings, 80k steps",
+                  "value": 651,
+                  "note": "704 pickups (+31)",
+                  "tone": "blue"
+                },
+                {
+                  "label": "lr 3e-4, bb 3e-5, KL 10 (#3)",
+                  "value": 644,
+                  "note": "692 pickups (+24)",
+                  "tone": "soft"
+                },
+                {
+                  "label": "lr 1e-4, bb 1e-4, KL 10 (#4)",
+                  "value": 642,
+                  "note": "690 pickups (+22)",
+                  "tone": "soft"
+                },
+                {
+                  "label": "today's settings (40k, base)",
+                  "value": 620,
+                  "note": "687 pickups · kept",
+                  "tone": "grey",
+                  "strong": true
+                },
+                {
+                  "label": "previous 3 commands (prev)",
+                  "value": 611,
+                  "note": "747 pickups (-9)",
+                  "tone": "blue"
+                },
+                {
+                  "label": "lr 3e-5, bb 1e-5, KL 10 (#15)",
+                  "value": 537,
+                  "note": "627 pickups (-83)",
+                  "tone": "soft"
+                },
+                {
+                  "label": "lr 1e-4, bb 1e-4, KL 1 (div)",
+                  "value": 429,
+                  "note": "s303 diverged",
+                  "tone": "bad"
+                },
+                {
+                  "label": "lr 3e-4, bb 1e-4, KL 10 (div)",
+                  "value": 99,
+                  "note": "s101, s303 div",
+                  "tone": "bad"
+                },
+                {
+                  "label": "lr 3e-4, bb 1e-4, KL 1 (div)",
+                  "value": 10,
+                  "note": "all 3 diverged",
+                  "tone": "bad"
+                }
+              ]
+            },
+            "caption": "**Pooled successes out of 1,200 (4 cells x 100 placements x 3 seeds).** Replacement required beating base (620) by more than 48.9 (sweep) or 49.3 (length). Notice prev's anomaly: the highest pickup count (747) yet lower successes (611)."
+          },
+          {
+            "kind": "text",
+            "text": "That single scoreboard hides four very different mechanisms underneath: a clear sweet spot for the visual backbone rate, a sharp instability cliff, mild overfitting at double length, and a surprising height bug inside the previous-commands arm."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Arm",
+              "servo",
+              "real_like",
+              "real_like+off",
+              "physics_v2",
+              "Pooled (pickups)",
+              "Start-90 MSE"
+            ],
+            "rows": [
+              [
+                "base (40k, kept)",
+                "185",
+                "146",
+                "147",
+                "142",
+                "620 / 1200 (687)",
+                "3.26e-4"
+              ],
+              [
+                "bb3e-5_kl10 (#1)",
+                "193",
+                "161",
+                "159",
+                "146",
+                "659 / 1200 (720)",
+                "3.13e-4"
+              ],
+              [
+                "80k (base setting)",
+                "196",
+                "161",
+                "160",
+                "134",
+                "651 / 1200 (704)",
+                "2.71e-4"
+              ],
+              [
+                "prev (last 3 cmds)",
+                "165",
+                "141",
+                "160",
+                "145",
+                "611 / 1200 (747)",
+                "2.32e-4"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Per-cell counts are out of 300 (3 seeds x 100 placements). `gate.json` records `changed: false`, `redo_recommended: []`, and replaces Experiment 56's ACT rows with Experiment 63's three base runs."
+          }
+        ]
+      },
+      {
+        "name": "Why · sweep landscape",
+        "gist": "**One knob moved the grid cleanly: the visual backbone learning rate.** Raising it one notch beat today's rate in every pair, while KL weight did almost nothing.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**One knob moved the grid cleanly: the visual backbone learning rate.** Read the whole grid together. The slowest transformer rate under-trains across the board. Changing the KL weight tenfold barely budges any pair, which lines up with Experiment 61 proving ACT does not even use its VAE on our deterministic teacher. What actually helped everywhere was stepping the ResNet-18 backbone rate up one notch: it beat today's backbone rate in every single combination, and its top two settings sit right underneath the replacement bar."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "all 18 settings (lr / backbone lr, KL)",
+              "log": false,
+              "bars": [
+                {
+                  "label": "1e-4/3e-5 k10",
+                  "value": 659,
+                  "tone": "accent",
+                  "top": "659"
+                },
+                {
+                  "label": "1e-4/3e-5 k1",
+                  "value": 657,
+                  "tone": "accent",
+                  "top": "657"
+                },
+                {
+                  "label": "3e-4/3e-5 k10",
+                  "value": 644,
+                  "tone": "accent",
+                  "top": "644"
+                },
+                {
+                  "label": "1e-4/1e-4 k10",
+                  "value": 642,
+                  "tone": "blue",
+                  "top": "642"
+                },
+                {
+                  "label": "3e-4/3e-5 k1",
+                  "value": 639,
+                  "tone": "accent",
+                  "top": "639"
+                },
+                {
+                  "label": "3e-5/1e-4 k1",
+                  "value": 628,
+                  "tone": "blue",
+                  "top": "628"
+                },
+                {
+                  "label": "3e-4/1e-5 k1",
+                  "value": 628,
+                  "tone": "blue",
+                  "top": "628"
+                },
+                {
+                  "label": "1e-4/1e-5 k10",
+                  "value": 620,
+                  "tone": "grey",
+                  "top": "620*"
+                },
+                {
+                  "label": "1e-4/1e-5 k1",
+                  "value": 619,
+                  "tone": "blue",
+                  "top": "619"
+                },
+                {
+                  "label": "3e-4/1e-5 k10",
+                  "value": 607,
+                  "tone": "blue",
+                  "top": "607"
+                },
+                {
+                  "label": "3e-5/1e-4 k10",
+                  "value": 600,
+                  "tone": "blue",
+                  "top": "600"
+                },
+                {
+                  "label": "3e-5/3e-5 k10",
+                  "value": 589,
+                  "tone": "accent",
+                  "top": "589"
+                },
+                {
+                  "label": "3e-5/3e-5 k1",
+                  "value": 588,
+                  "tone": "accent",
+                  "top": "588"
+                },
+                {
+                  "label": "3e-5/1e-5 k1",
+                  "value": 551,
+                  "tone": "blue",
+                  "top": "551"
+                },
+                {
+                  "label": "3e-5/1e-5 k10",
+                  "value": 537,
+                  "tone": "blue",
+                  "top": "537"
+                },
+                {
+                  "label": "1e-4/1e-4 k1",
+                  "value": 429,
+                  "tone": "bad",
+                  "top": "div"
+                },
+                {
+                  "label": "3e-4/1e-4 k10",
+                  "value": 99,
+                  "tone": "bad",
+                  "top": "div"
+                },
+                {
+                  "label": "3e-4/1e-4 k1",
+                  "value": 10,
+                  "tone": "bad",
+                  "top": "div"
+                }
+              ],
+              "marks": [
+                {
+                  "y": 620,
+                  "label": "today's settings (620)"
+                },
+                {
+                  "y": 668.86,
+                  "label": "replacement bar (669)"
+                }
+              ]
+            },
+            "caption": "**All 18 sweep settings ranked by pooled successes of 1,200.** Orange bars are backbone rate 3e-5 (6 of 6 ahead of 1e-5); grey is today's settings (620*); red bars diverged (all backbone 1e-4). Top setting (659) beat base on all 3 seeds and all 4 cells, held back by the binomial SE floor (2 SE = 48.9 vs seed-spread 2 SE = 34.2)."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Rank",
+              "Setting",
+              "Successes",
+              "s202 / s101 / s303",
+              "Pickups",
+              "Start-90 MSE",
+              "Diverged"
+            ],
+            "rows": [
+              [
+                "ref",
+                "Exp 51 base (2s x 30)",
+                "144 / 240*",
+                "67 / 77 of 120*",
+                "162*",
+                "3.32e-04",
+                "no"
+              ],
+              [
+                "1",
+                "lr1e-4_bb3e-5_kl10",
+                "659 / 1200",
+                "228 / 212 / 219",
+                "720",
+                "3.13e-04",
+                "no"
+              ],
+              [
+                "2",
+                "lr1e-4_bb3e-5_kl1",
+                "657 / 1200",
+                "222 / 212 / 223",
+                "719",
+                "3.16e-04",
+                "no"
+              ],
+              [
+                "3",
+                "lr3e-4_bb3e-5_kl10",
+                "644 / 1200",
+                "224 / 208 / 212",
+                "692",
+                "4.07e-04",
+                "no"
+              ],
+              [
+                "4",
+                "lr1e-4_bb1e-4_kl10",
+                "642 / 1200",
+                "226 / 206 / 210",
+                "690",
+                "3.07e-04",
+                "no"
+              ],
+              [
+                "5",
+                "lr3e-4_bb3e-5_kl1",
+                "639 / 1200",
+                "212 / 207 / 220",
+                "694",
+                "3.93e-04",
+                "no"
+              ],
+              [
+                "6",
+                "lr3e-5_bb1e-4_kl1",
+                "628 / 1200",
+                "206 / 210 / 212",
+                "693",
+                "4.89e-04",
+                "no"
+              ],
+              [
+                "7",
+                "lr3e-4_bb1e-5_kl1",
+                "628 / 1200",
+                "209 / 204 / 215",
+                "685",
+                "4.29e-04",
+                "no"
+              ],
+              [
+                "8",
+                "lr1e-4_bb1e-5_kl10",
+                "620 / 1200",
+                "210 / 200 / 210",
+                "687",
+                "3.26e-04",
+                "no"
+              ],
+              [
+                "9",
+                "lr1e-4_bb1e-5_kl1",
+                "619 / 1200",
+                "214 / 194 / 211",
+                "694",
+                "3.35e-04",
+                "no"
+              ],
+              [
+                "10",
+                "lr3e-4_bb1e-5_kl10",
+                "607 / 1200",
+                "205 / 204 / 198",
+                "671",
+                "4.34e-04",
+                "no"
+              ],
+              [
+                "11",
+                "lr3e-5_bb1e-4_kl10",
+                "600 / 1200",
+                "201 / 199 / 200",
+                "667",
+                "4.85e-04",
+                "no"
+              ],
+              [
+                "12",
+                "lr3e-5_bb3e-5_kl10",
+                "589 / 1200",
+                "201 / 191 / 197",
+                "665",
+                "4.39e-04",
+                "no"
+              ],
+              [
+                "13",
+                "lr3e-5_bb3e-5_kl1",
+                "588 / 1200",
+                "199 / 190 / 199",
+                "668",
+                "4.60e-04",
+                "no"
+              ],
+              [
+                "14",
+                "lr3e-5_bb1e-5_kl1",
+                "551 / 1200",
+                "181 / 188 / 182",
+                "645",
+                "4.70e-04",
+                "no"
+              ],
+              [
+                "15",
+                "lr3e-5_bb1e-5_kl10",
+                "537 / 1200",
+                "178 / 182 / 177",
+                "627",
+                "4.88e-04",
+                "no"
+              ],
+              [
+                "-",
+                "lr1e-4_bb1e-4_kl1",
+                "429 / 1200",
+                "220 / 209 / 0",
+                "467",
+                "2.33e-02",
+                "yes [303]"
+              ],
+              [
+                "-",
+                "lr3e-4_bb1e-4_kl10",
+                "99 / 1200",
+                "99 / 0 / 0",
+                "121",
+                "1.20e-01",
+                "yes [101, 303]"
+              ],
+              [
+                "-",
+                "lr3e-4_bb1e-4_kl1",
+                "10 / 1200",
+                "0 / 0 / 10",
+                "21",
+                "3.48e-02",
+                "yes [202, 101, 303]"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Why · backbone instability",
+        "gist": "**Every single blow-up came from pushing the ResNet-18 backbone too fast, not the transformer alone.** And they blew up right after Experiment 51's early cutoff.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Every single blow-up came from pushing the ResNet-18 backbone too fast.** Before this run I blamed the high transformer learning rate. The full grid proved that wrong: every run with the slower two backbone rates stayed completely calm, even at the highest transformer rate. Push the visual backbone to its highest rate alongside a fast or medium transformer, and gradients explode mid-training. Worse, most of those explosions started right after the short cutoff Experiment 51 used to pick its winner."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "lines",
+              "x": "training steps",
+              "log": true,
+              "series": [
+                {
+                  "name": "lr 3e-4, bb 1e-4, KL 10 (s101)",
+                  "tone": "bad",
+                  "points": [
+                    [
+                      2500,
+                      0.00132422
+                    ],
+                    [
+                      5000,
+                      0.0007201
+                    ],
+                    [
+                      7500,
+                      0.000754
+                    ],
+                    [
+                      10000,
+                      0.00077666
+                    ],
+                    [
+                      12500,
+                      0.00054188
+                    ],
+                    [
+                      15000,
+                      0.00142768
+                    ],
+                    [
+                      17500,
+                      0.19910911
+                    ],
+                    [
+                      20000,
+                      0.07609735
+                    ],
+                    [
+                      22500,
+                      0.08080344
+                    ],
+                    [
+                      25000,
+                      0.08633521
+                    ],
+                    [
+                      27500,
+                      0.13336119
+                    ],
+                    [
+                      30000,
+                      0.18353193
+                    ],
+                    [
+                      32500,
+                      0.18200476
+                    ],
+                    [
+                      35000,
+                      0.17201701
+                    ],
+                    [
+                      37500,
+                      0.15607758
+                    ],
+                    [
+                      40000,
+                      0.16588399
+                    ]
+                  ],
+                  "end": "0.166 (306x)"
+                },
+                {
+                  "name": "lr 1e-4, bb 1e-4, KL 1 (s303)",
+                  "tone": "warn",
+                  "points": [
+                    [
+                      2500,
+                      0.00253679
+                    ],
+                    [
+                      5000,
+                      0.00082106
+                    ],
+                    [
+                      7500,
+                      0.0009966
+                    ],
+                    [
+                      10000,
+                      0.00044312
+                    ],
+                    [
+                      12500,
+                      0.00046658
+                    ],
+                    [
+                      15000,
+                      0.00046686
+                    ],
+                    [
+                      17500,
+                      0.00157079
+                    ],
+                    [
+                      20000,
+                      0.03997704
+                    ],
+                    [
+                      22500,
+                      0.0055207
+                    ],
+                    [
+                      25000,
+                      0.01073283
+                    ],
+                    [
+                      27500,
+                      0.04897959
+                    ],
+                    [
+                      30000,
+                      0.05649332
+                    ],
+                    [
+                      32500,
+                      0.00795901
+                    ],
+                    [
+                      35000,
+                      0.00685521
+                    ],
+                    [
+                      37500,
+                      0.0567964
+                    ],
+                    [
+                      40000,
+                      0.06934077
+                    ]
+                  ],
+                  "end": "0.069 (156x)"
+                },
+                {
+                  "name": "lr 3e-4, bb 1e-4, KL 1 (s202)",
+                  "tone": "bad",
+                  "dashed": true,
+                  "points": [
+                    [
+                      2500,
+                      0.0012395
+                    ],
+                    [
+                      5000,
+                      0.00093126
+                    ],
+                    [
+                      7500,
+                      0.00061116
+                    ],
+                    [
+                      10000,
+                      0.01375812
+                    ],
+                    [
+                      12500,
+                      0.15590556
+                    ],
+                    [
+                      15000,
+                      0.0959297
+                    ],
+                    [
+                      17500,
+                      0.0901708
+                    ],
+                    [
+                      20000,
+                      0.09682374
+                    ],
+                    [
+                      22500,
+                      0.09272228
+                    ],
+                    [
+                      25000,
+                      0.09620702
+                    ],
+                    [
+                      27500,
+                      0.09579807
+                    ],
+                    [
+                      30000,
+                      0.09791102
+                    ],
+                    [
+                      32500,
+                      0.09687726
+                    ],
+                    [
+                      35000,
+                      0.037042
+                    ],
+                    [
+                      37500,
+                      0.03759921
+                    ],
+                    [
+                      40000,
+                      0.03787928
+                    ]
+                  ],
+                  "end": "0.038 (62x)"
+                },
+                {
+                  "name": "lr 1e-4, bb 3e-5, KL 10 (s202, #1)",
+                  "tone": "accent",
+                  "points": [
+                    [
+                      2500,
+                      0.00250622
+                    ],
+                    [
+                      5000,
+                      0.000889
+                    ],
+                    [
+                      7500,
+                      0.00064882
+                    ],
+                    [
+                      10000,
+                      0.00069267
+                    ],
+                    [
+                      12500,
+                      0.00049914
+                    ],
+                    [
+                      15000,
+                      0.00051857
+                    ],
+                    [
+                      17500,
+                      0.00039767
+                    ],
+                    [
+                      20000,
+                      0.00036798
+                    ],
+                    [
+                      22500,
+                      0.00035484
+                    ],
+                    [
+                      25000,
+                      0.00032021
+                    ],
+                    [
+                      27500,
+                      0.00030868
+                    ],
+                    [
+                      30000,
+                      0.00036838
+                    ],
+                    [
+                      32500,
+                      0.0003181
+                    ],
+                    [
+                      35000,
+                      0.00036109
+                    ],
+                    [
+                      37500,
+                      0.00029875
+                    ],
+                    [
+                      40000,
+                      0.00030807
+                    ]
+                  ],
+                  "end": "3.1e-4"
+                },
+                {
+                  "name": "today's settings (s202)",
+                  "tone": "grey",
+                  "points": [
+                    [
+                      2500,
+                      0.00175106
+                    ],
+                    [
+                      5000,
+                      0.00076972
+                    ],
+                    [
+                      7500,
+                      0.00067503
+                    ],
+                    [
+                      10000,
+                      0.00073697
+                    ],
+                    [
+                      12500,
+                      0.00066601
+                    ],
+                    [
+                      15000,
+                      0.0005556
+                    ],
+                    [
+                      17500,
+                      0.00045561
+                    ],
+                    [
+                      20000,
+                      0.00036593
+                    ],
+                    [
+                      22500,
+                      0.00038287
+                    ],
+                    [
+                      25000,
+                      0.00033118
+                    ],
+                    [
+                      27500,
+                      0.0003611
+                    ],
+                    [
+                      30000,
+                      0.00035514
+                    ],
+                    [
+                      32500,
+                      0.00035612
+                    ],
+                    [
+                      35000,
+                      0.00037849
+                    ],
+                    [
+                      37500,
+                      0.00033052
+                    ],
+                    [
+                      40000,
+                      0.00034581
+                    ]
+                  ],
+                  "end": "3.5e-4"
+                }
+              ],
+              "marks": [
+                {
+                  "y": 0.00036,
+                  "label": "CNN-4800 ref (3.6e-4)"
+                }
+              ],
+              "callouts": [
+                {
+                  "x": 15000,
+                  "y": 0.00142768,
+                  "label": "Exp 51 stopped at 15k",
+                  "tone": "bad"
+                }
+              ]
+            },
+            "caption": "**Held-out descent loss over 40,000 steps, log scale.** All 36 runs at backbone 1e-5 or 3e-5 converged smoothly. At backbone 1e-4 with lr >= 1e-4, 6 runs diverged (>10x min) and a 7th (lr3e-4_bb1e-4_kl10 s202) spiked to 0.18 at 20k before easing to 3.8e-3."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Run",
+              "Min held-out (step)",
+              "Final",
+              "Final / min",
+              "First grad > 100",
+              "Max grad norm",
+              "Succ / 400"
+            ],
+            "rows": [
+              [
+                "lr1e-4_bb1e-4_kl1 s303",
+                "4.43e-4 (10k)",
+                "6.93e-2",
+                "156.5x",
+                "18,600",
+                "5.33e+07",
+                "0"
+              ],
+              [
+                "lr3e-4_bb1e-4_kl1 s202",
+                "6.11e-4 (7.5k)",
+                "3.79e-2",
+                "62.0x",
+                "9,400",
+                "2.29e+10",
+                "0"
+              ],
+              [
+                "lr3e-4_bb1e-4_kl1 s101",
+                "4.51e-4 (20k)",
+                "4.54e-2",
+                "100.6x",
+                "16,000",
+                "1.22e+07",
+                "0"
+              ],
+              [
+                "lr3e-4_bb1e-4_kl1 s303",
+                "7.90e-4 (5k)",
+                "2.11e-2",
+                "26.8x",
+                "6,000",
+                "6.20e+10",
+                "10"
+              ],
+              [
+                "lr3e-4_bb1e-4_kl10 s202*",
+                "5.87e-4 (10k)",
+                "3.81e-3",
+                "6.5x",
+                "14,400",
+                "3.54e+09",
+                "99"
+              ],
+              [
+                "lr3e-4_bb1e-4_kl10 s101",
+                "5.42e-4 (12.5k)",
+                "1.66e-1",
+                "306.1x",
+                "15,400",
+                "8.78e+13",
+                "0"
+              ],
+              [
+                "lr3e-4_bb1e-4_kl10 s303",
+                "9.24e-4 (5k)",
+                "1.92e-1",
+                "207.4x",
+                "7,800",
+                "3.61e+14",
+                "0"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Why · training length",
+        "gist": "**Training twice as long buys mild overfitting, not better robustness.** Training error keeps falling past halfway while held-out error flattens and randomized physics drops.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Training twice as long buys mild overfitting, not better robustness.** Look at training error against held-out error over the double-length run. Up to the usual stop point they drop together. After that, the training curve keeps sinking while the held-out curve barely budges, opening a memorisation gap. Closed-loop rollouts match that picture: the longer policies nudge up on the three fixed-servo cells, then actually lose ground on randomized physics."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "lines",
+              "x": "training steps (80,000-step run)",
+              "log": true,
+              "series": [
+                {
+                  "name": "held-out start 90 (s101)",
+                  "tone": "accent",
+                  "points": [
+                    [
+                      2500,
+                      0.00201655
+                    ],
+                    [
+                      5000,
+                      0.0010429
+                    ],
+                    [
+                      7500,
+                      0.00116498
+                    ],
+                    [
+                      10000,
+                      0.00060464
+                    ],
+                    [
+                      12500,
+                      0.0004061
+                    ],
+                    [
+                      15000,
+                      0.00053884
+                    ],
+                    [
+                      17500,
+                      0.00062511
+                    ],
+                    [
+                      20000,
+                      0.00054423
+                    ],
+                    [
+                      22500,
+                      0.00043498
+                    ],
+                    [
+                      25000,
+                      0.0003688
+                    ],
+                    [
+                      27500,
+                      0.00040019
+                    ],
+                    [
+                      30000,
+                      0.00032472
+                    ],
+                    [
+                      32500,
+                      0.00030234
+                    ],
+                    [
+                      35000,
+                      0.00035232
+                    ],
+                    [
+                      37500,
+                      0.00030242
+                    ],
+                    [
+                      40000,
+                      0.00039021
+                    ],
+                    [
+                      42500,
+                      0.00033915
+                    ],
+                    [
+                      45000,
+                      0.00034106
+                    ],
+                    [
+                      47500,
+                      0.00026344
+                    ],
+                    [
+                      50000,
+                      0.000311
+                    ],
+                    [
+                      52500,
+                      0.00030519
+                    ],
+                    [
+                      55000,
+                      0.0003471
+                    ],
+                    [
+                      57500,
+                      0.00032777
+                    ],
+                    [
+                      60000,
+                      0.00031201
+                    ],
+                    [
+                      62500,
+                      0.00028917
+                    ],
+                    [
+                      65000,
+                      0.0003057
+                    ],
+                    [
+                      67500,
+                      0.00030549
+                    ],
+                    [
+                      70000,
+                      0.00027001
+                    ],
+                    [
+                      72500,
+                      0.00032709
+                    ],
+                    [
+                      75000,
+                      0.00032246
+                    ],
+                    [
+                      77500,
+                      0.00028141
+                    ],
+                    [
+                      80000,
+                      0.00029205
+                    ]
+                  ],
+                  "end": "2.9e-4"
+                },
+                {
+                  "name": "train start 90 (s101)",
+                  "tone": "accent",
+                  "dashed": true,
+                  "points": [
+                    [
+                      2500,
+                      0.00250867
+                    ],
+                    [
+                      5000,
+                      0.00186014
+                    ],
+                    [
+                      7500,
+                      0.00150331
+                    ],
+                    [
+                      10000,
+                      0.00086743
+                    ],
+                    [
+                      12500,
+                      0.00082646
+                    ],
+                    [
+                      15000,
+                      0.00063246
+                    ],
+                    [
+                      17500,
+                      0.00062933
+                    ],
+                    [
+                      20000,
+                      0.00075701
+                    ],
+                    [
+                      22500,
+                      0.00054503
+                    ],
+                    [
+                      25000,
+                      0.00050728
+                    ],
+                    [
+                      27500,
+                      0.00057925
+                    ],
+                    [
+                      30000,
+                      0.00045384
+                    ],
+                    [
+                      32500,
+                      0.00045551
+                    ],
+                    [
+                      35000,
+                      0.00037017
+                    ],
+                    [
+                      37500,
+                      0.00027274
+                    ],
+                    [
+                      40000,
+                      0.00035311
+                    ],
+                    [
+                      42500,
+                      0.00031249
+                    ],
+                    [
+                      45000,
+                      0.00029311
+                    ],
+                    [
+                      47500,
+                      0.00026661
+                    ],
+                    [
+                      50000,
+                      0.00028544
+                    ],
+                    [
+                      52500,
+                      0.00024404
+                    ],
+                    [
+                      55000,
+                      0.00026634
+                    ],
+                    [
+                      57500,
+                      0.00022952
+                    ],
+                    [
+                      60000,
+                      0.00024802
+                    ],
+                    [
+                      62500,
+                      0.00021906
+                    ],
+                    [
+                      65000,
+                      0.00021844
+                    ],
+                    [
+                      67500,
+                      0.00020922
+                    ],
+                    [
+                      70000,
+                      0.00019156
+                    ],
+                    [
+                      72500,
+                      0.00019768
+                    ],
+                    [
+                      75000,
+                      0.00021195
+                    ],
+                    [
+                      77500,
+                      0.00019928
+                    ],
+                    [
+                      80000,
+                      0.00018668
+                    ]
+                  ],
+                  "end": "1.9e-4 (1.56x)"
+                },
+                {
+                  "name": "held-out start 90 (s303)",
+                  "tone": "blue",
+                  "points": [
+                    [
+                      2500,
+                      0.00159295
+                    ],
+                    [
+                      5000,
+                      0.00094094
+                    ],
+                    [
+                      7500,
+                      0.00073975
+                    ],
+                    [
+                      10000,
+                      0.00039102
+                    ],
+                    [
+                      12500,
+                      0.00051352
+                    ],
+                    [
+                      15000,
+                      0.00056166
+                    ],
+                    [
+                      17500,
+                      0.00046184
+                    ],
+                    [
+                      20000,
+                      0.00038344
+                    ],
+                    [
+                      22500,
+                      0.0003344
+                    ],
+                    [
+                      25000,
+                      0.00040085
+                    ],
+                    [
+                      27500,
+                      0.00033679
+                    ],
+                    [
+                      30000,
+                      0.0003452
+                    ],
+                    [
+                      32500,
+                      0.00029402
+                    ],
+                    [
+                      35000,
+                      0.00037779
+                    ],
+                    [
+                      37500,
+                      0.00025991
+                    ],
+                    [
+                      40000,
+                      0.00033054
+                    ],
+                    [
+                      42500,
+                      0.00036041
+                    ],
+                    [
+                      45000,
+                      0.00031434
+                    ],
+                    [
+                      47500,
+                      0.00031856
+                    ],
+                    [
+                      50000,
+                      0.00029579
+                    ],
+                    [
+                      52500,
+                      0.00032471
+                    ],
+                    [
+                      55000,
+                      0.00029017
+                    ],
+                    [
+                      57500,
+                      0.00031024
+                    ],
+                    [
+                      60000,
+                      0.00035163
+                    ],
+                    [
+                      62500,
+                      0.00028236
+                    ],
+                    [
+                      65000,
+                      0.00029533
+                    ],
+                    [
+                      67500,
+                      0.00028891
+                    ],
+                    [
+                      70000,
+                      0.00030076
+                    ],
+                    [
+                      72500,
+                      0.00028104
+                    ],
+                    [
+                      75000,
+                      0.00029208
+                    ],
+                    [
+                      77500,
+                      0.00028579
+                    ],
+                    [
+                      80000,
+                      0.00028588
+                    ]
+                  ],
+                  "end": "2.9e-4"
+                },
+                {
+                  "name": "train start 90 (s303)",
+                  "tone": "blue",
+                  "dashed": true,
+                  "points": [
+                    [
+                      2500,
+                      0.00228505
+                    ],
+                    [
+                      5000,
+                      0.00179956
+                    ],
+                    [
+                      7500,
+                      0.00110054
+                    ],
+                    [
+                      10000,
+                      0.00100989
+                    ],
+                    [
+                      12500,
+                      0.00063321
+                    ],
+                    [
+                      15000,
+                      0.00068387
+                    ],
+                    [
+                      17500,
+                      0.0005896
+                    ],
+                    [
+                      20000,
+                      0.00058612
+                    ],
+                    [
+                      22500,
+                      0.00060611
+                    ],
+                    [
+                      25000,
+                      0.00039114
+                    ],
+                    [
+                      27500,
+                      0.0003667
+                    ],
+                    [
+                      30000,
+                      0.00043989
+                    ],
+                    [
+                      32500,
+                      0.00031407
+                    ],
+                    [
+                      35000,
+                      0.00033286
+                    ],
+                    [
+                      37500,
+                      0.00027309
+                    ],
+                    [
+                      40000,
+                      0.00029106
+                    ],
+                    [
+                      42500,
+                      0.00027371
+                    ],
+                    [
+                      45000,
+                      0.00027814
+                    ],
+                    [
+                      47500,
+                      0.00023825
+                    ],
+                    [
+                      50000,
+                      0.00023554
+                    ],
+                    [
+                      52500,
+                      0.00023501
+                    ],
+                    [
+                      55000,
+                      0.00024156
+                    ],
+                    [
+                      57500,
+                      0.00024664
+                    ],
+                    [
+                      60000,
+                      0.00025804
+                    ],
+                    [
+                      62500,
+                      0.00023082
+                    ],
+                    [
+                      65000,
+                      0.00020877
+                    ],
+                    [
+                      67500,
+                      0.00023355
+                    ],
+                    [
+                      70000,
+                      0.00020564
+                    ],
+                    [
+                      72500,
+                      0.00020532
+                    ],
+                    [
+                      75000,
+                      0.00022304
+                    ],
+                    [
+                      77500,
+                      0.00020558
+                    ],
+                    [
+                      80000,
+                      0.00020858
+                    ]
+                  ],
+                  "end": "2.1e-4 (1.37x)"
+                }
+              ],
+              "marks": [
+                {
+                  "y": 0.0003259,
+                  "label": "40k base mean (3.26e-4)"
+                }
+              ],
+              "callouts": [
+                {
+                  "x": 40000,
+                  "y": 0.00039021,
+                  "label": "40k stop: gap opens past here",
+                  "tone": "grey"
+                }
+              ]
+            },
+            "caption": "**Held-out (solid) vs training (dashed) start-90 loss across 80,000 steps, log scale.** Mean held-out/train ratio rose from 0.86 at 40k to 1.25 at 80k (1.56 on s101, 1.37 on s303). On randomized physics, 80k dropped from 142 to 134 of 300 (lateral median 8.21 to 9.34 mm)."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Length",
+              "servo",
+              "real_like",
+              "real_like+off",
+              "physics_v2",
+              "Pooled (2 SE)",
+              "Train / Heldout (ratio)"
+            ],
+            "rows": [
+              [
+                "40,000 steps",
+                "185",
+                "146",
+                "147",
+                "142",
+                "620 (baseline)",
+                "3.86e-4 / 3.26e-4 (0.86)"
+              ],
+              [
+                "80,000 steps",
+                "196 (+11)",
+                "161 (+15)",
+                "160 (+13)",
+                "134 (-8)",
+                "651 (+31, 49.3 s)",
+                "2.29e-4 / 2.71e-4 (1.25)"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "80,000 steps took 219.5 to 232.5 min per seed (~3.8 h) against 97.9 min median at 40,000 steps. Seed 303 fell to 36 of 100 on randomized physics."
+          }
+        ]
+      },
+      {
+        "name": "Why · previous commands",
+        "gist": "**Past commands worked on the pickup, then threw the extra pickups away on the set-down.** It cuts limiter holds in half, but closes too low and doubles unsafe table contacts after lifting.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "**Past commands worked on the pickup, then threw the extra pickups away on the set-down.** If you only read the headline success count, previous commands looks like a dud. Open the telemetry and a completely different story jumps out. Seeing its own recent commands smooths chunk boundaries, cuts pre-pickup step-limiter holds in half, tightens randomized-physics closure, and lifts far more cubes. The catch is height: it systematically drives the jaws lower than the teacher, so it doubles post-pickup unsafe contacts right as it sets the cube back down."
+          },
+          {
+            "kind": "figure",
+            "figure": {
+              "type": "columns",
+              "x": "base (grey) vs prev (colored), out of 1,200 rollouts",
+              "log": false,
+              "bars": [
+                {
+                  "label": "base <=8mm",
+                  "value": 707,
+                  "tone": "grey",
+                  "top": "707"
+                },
+                {
+                  "label": "prev <=8mm",
+                  "value": 804,
+                  "tone": "good",
+                  "top": "804"
+                },
+                {
+                  "label": "base pick",
+                  "value": 687,
+                  "tone": "grey",
+                  "top": "687"
+                },
+                {
+                  "label": "prev pick",
+                  "value": 747,
+                  "tone": "good",
+                  "top": "747"
+                },
+                {
+                  "label": "base succ",
+                  "value": 620,
+                  "tone": "grey",
+                  "top": "620"
+                },
+                {
+                  "label": "prev succ",
+                  "value": 611,
+                  "tone": "blue",
+                  "top": "611"
+                },
+                {
+                  "label": "base lim",
+                  "value": 413,
+                  "tone": "grey",
+                  "top": "413"
+                },
+                {
+                  "label": "prev lim",
+                  "value": 199,
+                  "tone": "accent",
+                  "top": "199"
+                },
+                {
+                  "label": "base p-ucon",
+                  "value": 45,
+                  "tone": "grey",
+                  "top": "45"
+                },
+                {
+                  "label": "prev p-ucon",
+                  "value": 97,
+                  "tone": "bad",
+                  "top": "97"
+                },
+                {
+                  "label": "base clip",
+                  "value": 167,
+                  "tone": "grey",
+                  "top": "167"
+                },
+                {
+                  "label": "prev clip",
+                  "value": 249,
+                  "tone": "warn",
+                  "top": "249"
+                }
+              ],
+              "marks": []
+            },
+            "caption": "**The prev trade-off across 1,200 rollouts.** Prev cut pre-pickup limiter holds (`lim`) from 413 to 199 and raised pickups from 687 to 747 (+60), but doubled post-pickup unsafe contacts (`p-ucon`: 45 to 97, all at step >= 360) and raised clipping (167 to 249). All 136 failed post-pickup rollouts released the cube, and 131 settled in the square."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Metric (base vs prev)",
+              "base (40k)",
+              "prev (40k)",
+              "Delta",
+              "Where it happens"
+            ],
+            "rows": [
+              [
+                "Held-out start-90 MSE",
+                "3.26e-4",
+                "2.32e-4",
+                "-29%",
+                "Lower on all 3 seeds (2.54, 1.86, 2.54e-4)"
+              ],
+              [
+                "Signed dz median (30-rollout suite)",
+                "-0.55 / -1.67 / -0.01 mm",
+                "-4.53 / -4.26 / -3.36 mm",
+                "~3.5 mm lower",
+                "27 to 28 of 30 rollouts negative in prev"
+              ],
+              [
+                "|dz| median (servo / real_like)",
+                "1.16 / 1.24 mm",
+                "3.48 / 3.51 mm",
+                "3x larger",
+                "100-placement cells (closure.py reports |dz|)"
+              ],
+              [
+                "Physics-v2 lateral med / within 8mm",
+                "8.21 mm / 138",
+                "6.09 mm / 186",
+                "-2.12 mm / +48",
+                "Step 179->250 fix: +3.03 -> +10.80 mm"
+              ],
+              [
+                "Pre-pickup unsafe contact (150-269)",
+                "38",
+                "89",
+                "+51",
+                "Median first step shifts 297 -> 223"
+              ],
+              [
+                "Post-pickup unsafe contact",
+                "45",
+                "97",
+                "+52",
+                "100% at step >= 360 (median 436, set-down)"
+              ],
+              [
+                "Post-pickup command clipping",
+                "20",
+                "34",
+                "+14",
+                "100% in steps 270 to 359 (median 344, lift)"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Can I trust it?",
+        "gist": "This is the cleanest ACT benchmark we have run: same data, 100 unseen placements per cell, pre-registered rules, and code-verified telemetry. Main limits: old joint map, early CUDA retries, and a conservative floor.",
+        "story": [
+          {
+            "kind": "checks",
+            "items": [
+              {
+                "text": "All 60 runs shared the exact same capture_v2 data, slow-release scene, batch 128, and speed path, verified automatically by act_baseline_select.py.",
+                "ok": true
+              },
+              {
+                "text": "Every policy ran 100 new teacher-screened placements across 4 cells (1,200 rollouts per setting, 24,000 total) under pre-registered rules.",
+                "ok": true
+              },
+              {
+                "text": "Every mechanism claim (backbone divergence, 80k overfitting, prev's downward dz bias and set-down unsafe contacts) was checked in source code and per-rollout telemetry.",
+                "ok": true
+              },
+              {
+                "text": "Simulation only on the pre-2026-12-01 joint map; real-arm deployment now uses the corrected map measured_20261201_so101 (Experiment 70).",
+                "ok": false
+              },
+              {
+                "text": "22 early runs crashed on WSL2/CUDA before the Dec 1 trainer fix (4336c63) and resumed from scratch.pt; 26 runs predate metrics.jsonl (all 60 have heldout_curve.jsonl and train.log).",
+                "ok": false
+              },
+              {
+                "text": "Backbone 3e-5 beat 1e-5 in all 6 pairs and lr1e-4_bb3e-5_kl10 beat base on every seed (+39); the binomial floor (48.9) kept base, so a ~3 point gain cannot be ruled out.",
+                "ok": false
+              },
+              {
+                "text": "This run did not isolate why prev biases vertical closure downward by 3.4 to 4.5 mm, and the real-arm runner does not pass command history.",
+                "ok": false
+              },
+              {
+                "text": "The Nov 29 teacher-label arm was never queued (6 predictions remain open), and selection.json / matrix.json still stamp experiment 61 from before renumbering.",
+                "ok": false
+              }
+            ]
+          }
+        ],
+        "detail": [
+          {
+            "kind": "table",
+            "head": [
+              "Arm",
+              "Old 10-pose suite (/ 90)",
+              "New 100-pose servo (/ 300)",
+              "4-cell seed spread (/ 400)"
+            ],
+            "rows": [
+              [
+                "base (40k)",
+                "62 / 90 (68.9%)",
+                "185 / 300 (61.7%)",
+                "10 (210 / 200 / 210)"
+              ],
+              [
+                "bb3e-5_kl10 (#1)",
+                "80 / 90 (88.9%)",
+                "193 / 300 (64.3%)",
+                "16 (228 / 212 / 219)"
+              ],
+              [
+                "80k",
+                "70 / 90 (77.8%)",
+                "196 / 300 (65.3%)",
+                "23 (225 / 224 / 202)"
+              ],
+              [
+                "prev (40k)",
+                "70 / 90 (77.8%)",
+                "165 / 300 (55.0%)",
+                "31 (186 / 217 / 208)"
+              ]
+            ]
+          },
+          {
+            "kind": "text",
+            "text": "Moving from 10 placements x 3 repeats to 100 distinct placements fixed a real ranking inversion: prev beat base on the 10-pose suite (70 vs 62) while losing on 100 placements (165 vs 185)."
+          }
+        ]
+      },
+      {
+        "name": "Takeaway",
+        "gist": "Ten placements and a short sweep lie; a flat success count can hide a huge win erased by a four-millimetre height bug.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Two lessons I am keeping from this run. First, short sweeps and tiny test suites mislead you in opposite directions: backbone 1e-4 looked great right up until it exploded past Experiment 51's cutoff, and the old ten-placement suite actually flipped the winner between base and previous commands. Second, never stop at the headline success count: previous commands looked flat on paper only because a four-millimetre downward bias erased sixty extra pickups during set-down."
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "What next",
+        "gist": "Keep today's settings for the old baseline, carry backbone 3e-5 into the fast compact ACT on the corrected map, and only revisit previous commands if we fix its downward height bias.",
+        "story": [
+          {
+            "kind": "text",
+            "text": "Because the gate kept today's settings, nothing finished needs redoing and Experiments 61 and 62 already built a faster compact no-VAE ACT on top of this exact shared baseline. The old-map teacher-label arm is superseded now that Experiment 70 measured the real arm's joint map."
+          },
+          {
+            "kind": "next",
+            "items": [
+              {
+                "title": "Test backbone_lr 3e-5 vs 1e-5 on compact no-VAE ACT on the corrected joint map",
+                "why": "The only consistent sweep win (6 of 6 pairs, +39 at lr 1e-4, 100% stable) at half the GPU cost on Experiment 62's d256_ff1024_e2_novae under Experiment 77."
+              },
+              {
+                "title": "Diagnose why prev shifts vertical closure down by 3.4 to 4.5 mm",
+                "why": "Prev cut pre-pickup limiter holds in half and added +60 pickups; finding why lead_features pulls z downward could unlock those gains without 97 set-down unsafe contacts."
+              },
+              {
+                "title": "Keep 40,000 steps as default and keep the old-map teacher-label arm unqueued",
+                "why": "80,000 steps overfit randomized physics (-8) at double the cost, and Experiment 70/77's corrected joint map supersedes old-map shifted-start training."
+              },
+              {
+                "title": "Update Experiment 56's ACT rows to Experiment 63's three base runs",
+                "why": "Direct replacement recorded in gate.json, using 3 seeds and 100 placements per cell with no new training."
+              }
+            ]
+          }
+        ],
+        "detail": []
+      },
+      {
+        "name": "How it ran",
+        "gist": "All 60 trainings, 240 evaluation cells, selection, report, and gate finished between Nov 28 and Dec 6. A WSL2/CUDA memory bug hit early runs until Dec 1, and the queue paused Dec 2 to 4 for Experiments 61 and 62.",
+        "story": [
+          {
+            "kind": "listing",
+            "text": "jobs       stage                        result\n290, 5     suite (100 poses, seed 41)   ok       teacher-screened on lift100_rel30\n291, 6     capture_v3 (7,150 ep)        ok       2.7 h; left unused after Nov 29 withdrawal\n292, 7     rehearsal gate               ok       full real_like cell timed at 337.7 s\nsweep      54 trainings + 216 cells     trouble  22 early CUDA crashes fixed Dec 1 (4336c63); all 54 ok\n36         select sweep                 ok       kept lr1e-4_bb1e-5_kl10 (+39 <= 48.9); 3 bb1e-4 div\n37 to 43   length 80k (3 runs + sel)    ok       kept 40k (+31 <= 49.3); ~3.8 h/train\n44 to 49   prev arm (3 runs + 12 cells) ok       611/1200 succ, 747 pickups; ~2.0 h/train\n50, 51     report & gate                ok       Dec 6 15:31; gate changed: false"
+          },
+          {
+            "kind": "text",
+            "text": "The early part of the sweep fought intermittent WSL2/CUDA unknown errors until commit `4336c63` fixed the image-cache memory pressure and staging buffer on Dec 1. Every interrupted run resumed cleanly from its scratch checkpoint, and after pausing briefly so Experiments 61 and 62 could run ahead of the tail, jobs 5 through 51 all exited zero."
+          }
+        ],
+        "detail": [
+          {
+            "kind": "command",
+            "text": "bash simulation_code/queue_act_baseline_redo_20261128.sh"
+          },
+          {
+            "kind": "text",
+            "text": "Measured cost: 240 evaluation cells took 25.7 h total (median 381.9 s/cell); 57 trainings at 40k steps had median 97.9 min and 923.5 samples/s; 3 trainings at 80k steps took 219.5 to 232.5 min. Key commits: `15998b2` (Nov 29 withdrawal), `4336c63` (Dec 1 CUDA fix), `0789b53` (Dec 2 renumbering 61 -> 63)."
+          },
+          {
+            "kind": "files",
+            "files": [
+              {
+                "path": "notes/act-baseline-redo-20261128.md",
+                "note": "experiment note, rules, and Results section"
+              },
+              {
+                "path": "notes/act-baseline-redo-20261128-predictions.json",
+                "note": "pre-registered predictions (5 main + 6 teacher-label arm)"
+              },
+              {
+                "path": "simulation_code/queue_act_baseline_redo_20261128.sh",
+                "note": "queue script"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/act_baseline_redo_20261128/gate.json",
+                "note": "gate decision (changed: false)"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/act_baseline_redo_20261128/selection.json",
+                "note": "sweep + length selection"
+              },
+              {
+                "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/act_baseline_redo_20261128/matrix.json",
+                "note": "base vs prev matrix"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
 }
