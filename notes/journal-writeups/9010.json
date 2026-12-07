@@ -37,7 +37,7 @@
  ],
  "run": {
   "state": "Running: queued",
-  "line": "Queued Nov 29 · rehearsal passed · the sweep waits behind experiments 63 to 65",
+  "line": "Queued Nov 29 · rehearsal passed · the sweep waits behind experiment 63 and the redos of 58 and 59",
   "command": "bash simulation_code/queue_vla_baselines_20261129.sh pi05",
   "stages": [
    {
@@ -96,7 +96,7 @@
   ]
  },
  "post": {
-  "title": "74. What is pi0.5's real level on the cube task when it is tuned the way the ACT was?",
+  "title": "What is pi0.5's real level on the cube task when it is tuned the way the ACT was?",
   "tldr": "Not run yet. It will tell us pi0.5's real level on the cube task once it is tuned as carefully as the ACT was, and whether it beats the ACT.",
   "sections": [
    {
@@ -124,7 +124,7 @@
      },
      {
       "kind": "text",
-      "text": "*What we hope to learn:* pi0.5's real level with an error bar, whether the adapters earn their cost, and the settings and length that experiment 68 (one pi0.5 doing several behaviours) starts from."
+      "text": "*What we hope to learn:* pi0.5's real level with an error bar, whether the adapters earn their cost, and the settings and length that the planned experiment with one pi0.5 doing several behaviours starts from."
      }
     ],
     "detail": [
@@ -245,7 +245,7 @@
    },
    {
     "name": "How it ran",
-    "gist": "Queued on Nov 29 at the end of the queue, behind experiments 63 to 65. The rehearsal passed; the sweep has not started. Estimated at 26 days from experiment 56's log, before any speed work on its trainer; the rehearsal measures it.",
+    "gist": "Queued on Nov 29 at the end of the queue, behind experiment 63 and the planned redos of 58 and 59. The rehearsal passed; the sweep has not started. Estimated at 26 days from experiment 56's log, before any speed work on its trainer; the rehearsal measures it.",
     "story": [
      {
       "kind": "listing",

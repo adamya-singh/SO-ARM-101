@@ -591,7 +591,7 @@
     {
       "title": "Unqueued teacher-label arm (designed 2026-11-29, predictions open)",
       "why": "When the readings-only offset arms were withdrawn on Nov 29, a 40-hour teacher-label arm on shifted true start poses was designed in the note and six predictions were registered, pending Experiment 60's rerun and user approval.",
-      "did": "Nothing was built or queued for this arm. Checked Experiment 60's rerun (notes/zero-shift-20261129.md) and Experiment 70's real-arm calibration (measured_20261201_so101) to decide whether this arm should still be queued.",
+      "did": "Nothing was built or queued for this arm. Checked Experiment 60's rerun (notes/zero-shift-20261129.md) and Experiment 64's real-arm calibration (measured_20261201_so101) to decide whether this arm should still be queued.",
       "predictions": [
         {
           "text": "Handed control at a random pre-contact step of a policy-driven episode, the teacher's labels complete at least 24 pickups of 30.",
@@ -619,7 +619,7 @@
         }
       ],
       "table": null,
-      "conclusion": "All six teacher-label-arm predictions remain open. Because Experiment 60's rerun confirmed zero pickup loss up to 3 degrees on the old map and Experiment 70 subsequently measured 8 to 17 degree real-arm zero errors and produced the corrected joint map measured_20261201_so101 (Experiment 77), spending 40 GPU hours on old-map teacher labels is superseded and should stay unqueued."
+      "conclusion": "All six teacher-label-arm predictions remain open. Because Experiment 60's rerun confirmed zero pickup loss up to 3 degrees on the old map and Experiment 64 subsequently measured 8 to 17 degree real-arm zero errors and produced the corrected joint map measured_20261201_so101 (for the planned corrected-map retrain), spending 40 GPU hours on old-map teacher labels is superseded and should stay unqueued."
     }
   ],
   "trust": [
@@ -636,7 +636,7 @@
       "ok": true
     },
     {
-      "text": "Simulation only, on the pre-2026-12-01 joint map (so101_servo_lift100_rel30); superseded for real-arm deployment by measured_20261201_so101 (Experiment 70).",
+      "text": "Simulation only, on the pre-2026-12-01 joint map (so101_servo_lift100_rel30); superseded for real-arm deployment by measured_20261201_so101 (Experiment 64).",
       "ok": false
     },
     {
@@ -656,12 +656,12 @@
       "ok": false
     }
   ],
-  "meaning": "Experiment 63 gives the project a vetted 3-seed, 1,200-rollout ACT baseline and closes the open question from Experiment 51 without invalidating finished work: gate.json sets changed=false, so Experiment 53 stays valid, Experiments 64 and 65 read the kept settings automatically, and Experiment 63's three base runs replace Experiment 51's smaller ACT rows in Experiment 56. Beyond confirming the baseline, the full sweep establishes four durable engineering rules: (1) backbone learning rate 1e-4 is the instability cliff whenever lr >= 1e-4, whereas backbone 3e-5 is 100% stable and beat 1e-5 in all 6 pairs (the main hyperparameter lever worth testing on Experiment 62's compact d256_ff1024_e2_novae model); (2) KL weight 1 vs 10 does nothing on the deterministic teacher, matching Experiment 61's VAE ablation; (3) 80,000 steps begins overfitting training scenes and hurts randomized physics (-8) at double the GPU cost; and (4) previous commands genuinely improve descent and pickups (+60) but cannot be adopted until their -3.4 to -4.5 mm vertical closure bias and doubled set-down unsafe contacts (97 vs 45) are understood and fixed.",
+  "meaning": "Experiment 63 gives the project a vetted 3-seed, 1,200-rollout ACT baseline and closes the open question from Experiment 51 without invalidating finished work: gate.json sets changed=false, so Experiment 53 stays valid, the planned redos of Experiments 58 and 59 read the kept settings automatically, and Experiment 63's three base runs replace Experiment 51's smaller ACT rows in Experiment 56. Beyond confirming the baseline, the full sweep establishes four durable engineering rules: (1) backbone learning rate 1e-4 is the instability cliff whenever lr >= 1e-4, whereas backbone 3e-5 is 100% stable and beat 1e-5 in all 6 pairs (the main hyperparameter lever worth testing on Experiment 62's compact d256_ff1024_e2_novae model); (2) KL weight 1 vs 10 does nothing on the deterministic teacher, matching Experiment 61's VAE ablation; (3) 80,000 steps begins overfitting training scenes and hurts randomized physics (-8) at double the GPU cost; and (4) previous commands genuinely improve descent and pickups (+60) but cannot be adopted until their -3.4 to -4.5 mm vertical closure bias and doubled set-down unsafe contacts (97 vs 45) are understood and fixed.",
   "lesson": "Do not judge a hyperparameter sweep on a short budget or a 10-placement suite, and never read success counts without checking pickups and safety telemetry: backbone 1e-4 blew up right after Experiment 51's 15,000-step cutoff, 10 placements inverted the base-vs-prev servo ranking, and prev's flat success count hid +60 pickups erased by a -4 mm downward closure bias.",
   "next": [
     {
       "title": "Test backbone_lr 3e-5 vs 1e-5 on compact no-VAE ACT (d256_ff1024_e2_novae) on the corrected joint map",
-      "why": "Backbone 3e-5 beat 1e-5 in all 6 sweep pairs (+39 at lr 1e-4, KL 10) with zero divergences, and costs half the GPU time on Experiment 62's compact architecture under Experiment 77's corrected map."
+      "why": "Backbone 3e-5 beat 1e-5 in all 6 sweep pairs (+39 at lr 1e-4, KL 10) with zero divergences, and costs half the GPU time on Experiment 62's compact architecture under the corrected map."
     },
     {
       "title": "Diagnose why prev shifts vertical closure dz down by 3.4 to 4.5 mm",
@@ -669,7 +669,7 @@
     },
     {
       "title": "Keep 40,000 steps as default and keep the old-map teacher-label arm unqueued",
-      "why": "80,000 steps overfit randomized physics (-8) at 2x cost, and the corrected joint map (Experiment 70/77) supersedes 40 GPU hours of old-map shifted-start training."
+      "why": "80,000 steps overfit randomized physics (-8) at 2x cost, and the corrected joint map (Experiment 64, and the planned retrain on it) supersedes 40 GPU hours of old-map shifted-start training."
     },
     {
       "title": "Update Experiment 56's ACT rows to Experiment 63's three base runs",
@@ -2705,7 +2705,7 @@
                 "ok": true
               },
               {
-                "text": "Simulation only on the pre-2026-12-01 joint map; real-arm deployment now uses the corrected map measured_20261201_so101 (Experiment 70).",
+                "text": "Simulation only on the pre-2026-12-01 joint map; real-arm deployment now uses the corrected map measured_20261201_so101 (Experiment 64).",
                 "ok": false
               },
               {
@@ -2786,14 +2786,14 @@
         "story": [
           {
             "kind": "text",
-            "text": "Because the gate kept today's settings, nothing finished needs redoing and Experiments 61 and 62 already built a faster compact no-VAE ACT on top of this exact shared baseline. The old-map teacher-label arm is superseded now that Experiment 70 measured the real arm's joint map."
+            "text": "Because the gate kept today's settings, nothing finished needs redoing and Experiments 61 and 62 already built a faster compact no-VAE ACT on top of this exact shared baseline. The old-map teacher-label arm is superseded now that Experiment 64 measured the real arm's joint map."
           },
           {
             "kind": "next",
             "items": [
               {
                 "title": "Test backbone_lr 3e-5 vs 1e-5 on compact no-VAE ACT on the corrected joint map",
-                "why": "The only consistent sweep win (6 of 6 pairs, +39 at lr 1e-4, 100% stable) at half the GPU cost on Experiment 62's d256_ff1024_e2_novae under Experiment 77."
+                "why": "The only consistent sweep win (6 of 6 pairs, +39 at lr 1e-4, 100% stable) at half the GPU cost on Experiment 62's d256_ff1024_e2_novae under the planned corrected-map retrain."
               },
               {
                 "title": "Diagnose why prev shifts vertical closure down by 3.4 to 4.5 mm",
@@ -2801,7 +2801,7 @@
               },
               {
                 "title": "Keep 40,000 steps as default and keep the old-map teacher-label arm unqueued",
-                "why": "80,000 steps overfit randomized physics (-8) at double the cost, and Experiment 70/77's corrected joint map supersedes old-map shifted-start training."
+                "why": "80,000 steps overfit randomized physics (-8) at double the cost, and the corrected joint map of Experiment 64 supersedes old-map shifted-start training."
               },
               {
                 "title": "Update Experiment 56's ACT rows to Experiment 63's three base runs",

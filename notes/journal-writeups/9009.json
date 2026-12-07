@@ -37,7 +37,7 @@
  ],
  "run": {
   "state": "Running: queued",
-  "line": "Queued Nov 29 · rehearsal passed · the sweep waits behind experiments 63 to 65",
+  "line": "Queued Nov 29 · rehearsal passed · the sweep waits behind experiment 63 and the redos of 58 and 59",
   "command": "bash simulation_code/queue_vla_baselines_20261129.sh smolvla",
   "stages": [
    {
@@ -96,7 +96,7 @@
   ]
  },
  "post": {
-  "title": "73. What is SmolVLA's real level on the cube task when it is tuned the way the ACT was?",
+  "title": "What is SmolVLA's real level on the cube task when it is tuned the way the ACT was?",
   "tldr": "Not run yet. It will tell us SmolVLA's real level on the cube task once it is tuned as carefully as the ACT was, and whether it beats the ACT.",
   "sections": [
    {
@@ -245,7 +245,7 @@
    },
    {
     "name": "How it ran",
-    "gist": "Queued on Nov 29 at the end of the queue, behind experiments 63 to 65. The rehearsal passed; the sweep has not started. Estimated at 11 to 13 days from experiment 56's log; the rehearsal measures it.",
+    "gist": "Queued on Nov 29 at the end of the queue, behind experiment 63 and the planned redos of 58 and 59. The rehearsal passed; the sweep has not started. Estimated at 11 to 13 days from experiment 56's log; the rehearsal measures it.",
     "story": [
      {
       "kind": "listing",

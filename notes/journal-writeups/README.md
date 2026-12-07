@@ -1,7 +1,9 @@
 # Experiment write-ups for the journal
 
-One file per experiment, `NN.json`, where `NN` is the experiment's number in the Agentic Journal's record
-(`python tools/journal_writeup.py record` lists them). The journal shows the file in that experiment's workspace,
+One file per experiment, `NN.json`, where `NN` is the experiment's key in the Agentic Journal's record
+(`python tools/journal_writeup.py record` lists them).
+A planned experiment has a key from 9001 and no number; it keeps that key when it starts and is given its number.
+The journal shows the file in that experiment's workspace,
 in its **Write-up** tab. `56.json` is the model to copy: it is written as a post (see below). The older files
 fill the fields under "Fields" and show as plain lists.
 
@@ -135,3 +137,30 @@ takes the results folder and the default charts from the charts file.
 
 Choose the charts from the `--keys` listing. At the end of the queue the analysis job has OpenClaw choose the final
 charts from every key the runs logged and takes them with `journal_writeup.py charts NN --take`.
+
+## Renumbered on Dec 7 2026
+
+The Agentic Journal closed the gaps in its experiment numbers and gave every planned experiment a key
+from 9001, since a planned experiment has no number until it starts (plan-keys-2026-12-07.json). The files here
+were renamed to their new keys. Old number -> new number or key:
+
+- 70 -> 64 (it ran: 64 is its number and its key)
+- 64 -> key 9001 (not started, no number)
+- 65 -> key 9002 (not started, no number)
+- 66 -> key 9003 (not started, no number)
+- 67 -> key 9004 (not started, no number)
+- 68 -> key 9005 (not started, no number)
+- 69 -> key 9006 (not started, no number)
+- 71 -> key 9007 (not started, no number)
+- 72 -> key 9008 (not started, no number)
+- 73 -> key 9009 (not started, no number)
+- 74 -> key 9010 (not started, no number)
+- 75 -> key 9011 (not started, no number)
+- 76 -> key 9012 (not started, no number)
+- 77 -> key 9013 (not started, no number)
+- 78 -> key 9014 (not started, no number)
+- 79 -> key 9015 (not started, no number)
+- 80 -> key 9016 (not started, no number)
+- 81 -> key 9017 (not started, no number)
+
+Notes, scripts and code comments written before Dec 7 2026 use the old numbers (70 is now 64; the others above are planned experiments, named by their keys now).

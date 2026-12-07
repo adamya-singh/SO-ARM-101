@@ -1,6 +1,6 @@
 {
- "experiment": "64",
- "results": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/inherited_generalization_redo_20261128",
+ "experiment": "9002",
+ "results": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/training_order_redo_20261128",
  "wandb": {
   "entity": "7adamyasingh-rutgers-university",
   "project": "so-arm101-v2-scaling",
@@ -9,8 +9,8 @@
  "charts": [
   {
    "key": "heldout-arms",
-   "title": "Held-out loss, every arm, seed 202",
-   "caption": "Error on 10 placements no arm trained on, the seven arms on seed 202. Lower is better. ceiling and ceiling_matched are scored on those placements recorded with mixed servo strengths, the rest on stiff servos, so read them apart. The decision is rollouts, not this.",
+   "title": "Held-out loss, every run, seed 202",
+   "caption": "First halves (first_a, first_b, first_ab) and second halves (low_first, high_first, mixed, low_then_high) on seed 202; a second half restarts at step 0 from its first half. Lower is better. first_a is scored on the mixed-servo recording of the held-out placements.",
    "metrics": [
     "02_generalisation/heldout_start_90"
    ],
@@ -27,14 +27,14 @@
    ]
   },
   {
-   "key": "heldout-test",
-   "title": "Held-out loss, test arm",
-   "caption": "The test arm (2,400 whole stiff demonstrations plus 4,800 approach-only ones across servo strengths) on its three seeds. Lower is better. Seeds that end far apart warn that the three-seed mean in the decision rule is noisy.",
+   "key": "heldout-order",
+   "title": "Held-out loss, approach first against pick-up first",
+   "caption": "Second halves of low_first (approach first) and high_first (pick-up first), three seeds each. Lower is better. In experiment 59 approach-first was hurt by its input scaling; now both share one scaling, so watch whether low_first starts and ends near high_first.",
    "metrics": [
     "02_generalisation/heldout_start_90"
    ],
    "x": "03_training/step",
-   "runs": "test_s*",
+   "runs": "*_first_s*",
    "lineBy": "run",
    "log": true,
    "good": "down",
@@ -46,14 +46,14 @@
    ]
   },
   {
-   "key": "heldout-control",
-   "title": "Held-out loss, control arm",
-   "caption": "The control arm (the same 2,400 whole demonstrations plus 4,800 approach-only ones on stiff servos only), three seeds. Lower is better. It should look much like test: the two differ in servo variety, which this stiff held-out set does not test.",
+   "key": "heldout-mixed",
+   "title": "Held-out loss, mixed",
+   "caption": "Mixed (everything in both halves), three seeds: the arm approach-first is judged against, and the one prediction 4 compares, at half the training, with the full-length test arm of the redo of experiment 58. Lower is better.",
    "metrics": [
     "02_generalisation/heldout_start_90"
    ],
    "x": "03_training/step",
-   "runs": "control_s*",
+   "runs": "mixed_s*",
    "lineBy": "run",
    "log": true,
    "good": "down",
@@ -67,7 +67,7 @@
   {
    "key": "loss",
    "title": "Training loss, every run",
-   "caption": "Error on each run's own training data, all 21 runs (past 8 lines they are drawn thin and grey). It should fall steadily. Arms on different data end at different levels; that is expected. A line that jumps up or stops early is a run that diverged or crashed: read its name.",
+   "caption": "Error on each run's own training data, all 21 runs (past 8 lines they are drawn thin and grey). It should fall steadily. Each second half starts again at step 0 and should begin below its first half's start. A line that jumps up or stops early is a run that diverged or crashed: read its name.",
    "metrics": [
     "03_training/loss"
    ],

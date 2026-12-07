@@ -617,7 +617,7 @@
         "story": [
           {
             "kind": "text",
-            "text": "I decided on Nov 28 not to redo this experiment. The grasp and lift runs had flattened out with no lifts at all, which says the limit is the method, not the compute: RL from scratch does not discover a grasp here. The inheritance test in this experiment stays unreadable, since that run under-learned. The same question is asked with imitation learning in experiment 67."
+            "text": "I decided on Nov 28 not to redo this experiment. The grasp and lift runs had flattened out with no lifts at all, which says the limit is the method, not the compute: RL from scratch does not discover a grasp here. The inheritance test in this experiment stays unreadable, since that run under-learned. The same question is asked with imitation learning in the planned redo of experiment 58 on matched data."
           },
           {
             "kind": "next",

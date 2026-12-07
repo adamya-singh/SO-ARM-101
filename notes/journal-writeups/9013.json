@@ -65,12 +65,12 @@
     "note": "the queue script the journal sends"
    },
    {
-    "path": "notes/journal-writeups/77.launch.json",
+    "path": "notes/journal-writeups/9013.launch.json",
     "note": "the launch file: script, results folder, live charts"
    },
    {
     "path": "notes/level-check-20261201.md",
-    "note": "experiment 70: how the joint map was found wrong and corrected"
+    "note": "experiment 64: how the joint map was found wrong and corrected"
    },
    {
     "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/corrected_map_retrain_20261201",
@@ -79,7 +79,7 @@
   ]
  },
  "post": {
-  "title": "77. Does the ACT still learn the cube task when it is retrained on the corrected joint map?",
+  "title": "Does the ACT still learn the cube task when it is retrained on the corrected joint map?",
   "tldr": "Not run yet. It is rehearsed and ready to send to the GPU queue: the rehearsal passed on Dec 1 on the corrected scene. It will tell us whether the corrected simulator still gives a policy as good as before, which is the policy the real arm gets next.",
   "sections": [
    {
@@ -88,11 +88,11 @@
     "story": [
      {
       "kind": "text",
-      "text": "The joint map is the table that turns a servo reading into a joint angle in the simulator. Experiment 70 held a bubble level on each link and found three joints off. The errors nearly cancel at the wrist, so the camera pointed the right way, but the real gripper sat centimetres from where the simulator put it. That includes the ACT that ran live in November, whose misses were high and short."
+      "text": "The joint map is the table that turns a servo reading into a joint angle in the simulator. Experiment 64 held a bubble level on each link and found three joints off. The errors nearly cancel at the wrist, so the camera pointed the right way, but the real gripper sat centimetres from where the simulator put it. That includes the ACT that ran live in November, whose misses were high and short."
      },
      {
       "kind": "text",
-      "text": "*How we know:* the level readings of experiment 70, and a ruler at the survey pose that agreed with the corrected map. With the corrected map, the cube's position read from November's live frames agrees much better between two viewing poses."
+      "text": "*How we know:* the level readings of experiment 64, and a ruler at the survey pose that agreed with the corrected map. With the corrected map, the cube's position read from November's live frames agrees much better between two viewing poses."
      }
     ],
     "detail": [
@@ -330,12 +330,12 @@
         "note": "the queue script the journal sends"
        },
        {
-        "path": "notes/journal-writeups/77.launch.json",
+        "path": "notes/journal-writeups/9013.launch.json",
         "note": "the launch file: script, results folder, live charts"
        },
        {
         "path": "notes/level-check-20261201.md",
-        "note": "experiment 70: how the joint map was found wrong and corrected"
+        "note": "experiment 64: how the joint map was found wrong and corrected"
        },
        {
         "path": "artifacts/so_arm101_v2/bench_pick_replace_v1/experiments/corrected_map_retrain_20261201",

@@ -23,18 +23,18 @@
    "ok": false
   },
   {
-   "text": "Held at architecture & Exp 64 gate (2026-12-04): decide whether Exps 64-65 use the no-VAE / smaller-transformer policy (Exps 61-62) or the old 52M VAE + big-transformer policy (Exp 63) before queueing.",
+   "text": "Held at the architecture gate of the redo of 58 (2026-12-04): decide whether the redos of 58 and 59 use the no-VAE / smaller-transformer policy (Exps 61-62) or the old 52M VAE + big-transformer policy (Exp 63) before queueing.",
    "ok": false
   }
  ],
  "run": {
   "state": "Planned: held at architecture gate",
-  "line": "Planned (held Dec 4) · matches Exp 64's architecture decision and chains after Exp 64",
-  "command": "bash simulation_code/queue_training_order_redo_20261128.sh --after <report job of experiment 64>",
+  "line": "Planned (held Dec 4) · matches the architecture decision of the redo of 58 and chains after it",
+  "command": "bash simulation_code/queue_training_order_redo_20261128.sh --after <report job of the redo of experiment 58>",
   "stages": [
    {
-    "name": "Architecture & Exp 64 gate: no-VAE / smaller transformer vs old 52M VAE",
-    "note": "decide after Experiment 62 finishes; chains after Exp 64",
+    "name": "Architecture gate (redo of 58): no-VAE / smaller transformer vs old 52M VAE",
+    "note": "decide after Experiment 62 finishes; chains after the redo of 58",
     "state": "waiting"
    },
    {
@@ -79,8 +79,8 @@
   ]
  },
  "post": {
-  "title": "65. Does training order matter when every capture is stored the same way?",
-  "tldr": "Planned (held at architecture & Exp 64 gate, Dec 4). Matches Exp 64's architecture choice (no-VAE / smaller transformer vs old 52M VAE + big transformer) and chains after Exp 64. Once run, it will test whether learning the approach first helps, hurts or makes no difference with the scaling bug fixed.",
+  "title": "Does training order matter when every capture is stored the same way?",
+  "tldr": "Planned (held at the architecture gate of the redo of 58, Dec 4). Matches that redo's architecture choice (no-VAE / smaller transformer vs old 52M VAE + big transformer) and chains after it. Once run, it will test whether learning the approach first helps, hurts or makes no difference with the scaling bug fixed.",
   "sections": [
    {
     "name": "Problem",
@@ -103,7 +103,7 @@
     "story": [
      {
       "kind": "text",
-      "text": "Same idea as before: approach first, pick-up first, everything mixed, and approach first then pick-up only. Now every first half and every second half is given the same input scaling, computed from all the data, so nothing is clipped. The stiff demonstrations come from the new matched capture. It runs three seeds and scores at both replanning intervals. The full-length reference is experiment 64's test policy."
+      "text": "Same idea as before: approach first, pick-up first, everything mixed, and approach first then pick-up only. Now every first half and every second half is given the same input scaling, computed from all the data, so nothing is clipped. The stiff demonstrations come from the new matched capture. It runs three seeds and scores at both replanning intervals. The full-length reference is the test policy of the planned redo of experiment 58."
      },
      {
       "kind": "text",
@@ -140,7 +140,7 @@
        ],
        [
         "Reference",
-        "experiment 64's test policy, full length"
+        "test policy of the redo of experiment 58, full length"
        ]
       ]
      }
@@ -218,7 +218,7 @@
     "detail": [
      {
       "kind": "command",
-      "text": "bash simulation_code/queue_training_order_redo_20261128.sh --after <rehearsal job of experiment 64>"
+      "text": "bash simulation_code/queue_training_order_redo_20261128.sh --after <rehearsal job of the redo of experiment 58>"
      },
      {
       "kind": "files",

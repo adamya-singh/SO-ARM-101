@@ -1,269 +1,119 @@
 {
- "question": "Is generalization inherited when every training capture is stored the same way?",
- "parts": [],
+ "question": "Are the real arm's joint-zero errors inside the 3 degrees we randomized in simulation?",
+ "measure": "A bubble level on a flat face of each link; when the bubble is centred the link is truly level, and the tilt the simulator believes it has is the zero error accumulated up to that link.",
+ "outcome": "No. Shoulder lift about 9.7 degrees, elbow about 8.3 degrees the same way, wrist flex about 17.4 degrees the other way. They nearly cancel at the wrist, so the camera points the right way while the elbow and wrist sit up to 51 mm from where the simulator puts them.",
+ "setup": "The arm held each pose under torque and was jogged until the bubble centred. Readings are from 2026-12-01, on the arm with a reprinted shoulder part; the readings of the day before are set aside because the shoulder servo had overheated and softened the old part. Pan and wrist roll cannot be checked with a level.",
+ "parts": [
+  {
+   "title": "The readings",
+   "why": "Each link's believed tilt when truly level is the sum of the zero errors before it.",
+   "did": "Upper arm three times, forearm at two upper-arm angles, wrist block at two forearm angles.",
+   "predictions": [],
+   "table": {
+    "head": [
+     "Link",
+     "Believed tilt when level, deg",
+     "Mean"
+    ],
+    "rows": [
+     {
+      "cells": [
+       "Upper arm",
+       "9.67, 10.64, 8.70",
+       "9.67"
+      ],
+      "mark": "ours"
+     },
+     {
+      "cells": [
+       "Forearm",
+       "18.19, 17.84",
+       "18.02"
+      ],
+      "mark": "ours"
+     },
+     {
+      "cells": [
+       "Wrist block",
+       "0.88, 0.26",
+       "0.57"
+      ],
+      "mark": "ours"
+     },
+     {
+      "cells": [
+       "Bound randomized in simulation",
+       "3",
+       "3"
+      ],
+      "mark": "baseline"
+     }
+    ]
+   },
+   "conclusion": "All three joints are far outside the bound: +9.67, +8.35 and -17.45 degrees."
+  },
+  {
+   "title": "An independent check on November's live frames",
+   "why": "The level check could be wrong about which face is square to which link; frames recorded before it cannot be.",
+   "did": "For 16 live episodes, the cube's position was estimated from the start-pose frame and from the survey-pose frame under each joint map.",
+   "predictions": [],
+   "table": {
+    "head": [
+     "Joint map",
+     "Median disagreement, mm"
+    ],
+    "rows": [
+     {
+      "cells": [
+       "measured_20260908b_so101 (old)",
+       "18.0"
+      ],
+      "mark": "baseline"
+     },
+     {
+      "cells": [
+       "measured_20261201_so101 (corrected)",
+       "3.6"
+      ],
+      "mark": "ours"
+     }
+    ]
+   },
+   "conclusion": "The corrected map removes the disagreement that the November analysis named as the number to watch (target below 5 mm)."
+  }
+ ],
  "trust": [
   {
-   "text": "Every capture is stored every 30 actions, and the trainer refuses a mismatch.",
+   "text": "Forearm and wrist-block readings agree within 0.6 degrees across different poses.",
    "ok": true
   },
   {
-   "text": "Every run uses one input scaling, computed from all the data.",
+   "text": "Frames recorded in November, with no part in the level check, agree with the corrected map.",
    "ok": true
   },
   {
-   "text": "Three seeds for every arm, and the best and worst cases are trained here on matched amounts.",
-   "ok": true
-  },
-  {
-   "text": "The decision rule is experiment 58's, unchanged.",
-   "ok": true
-  },
-  {
-   "text": "Simulation only.",
+   "text": "The upper-arm readings spread over 1.9 degrees, so shoulder and elbow are each good to about 1 degree.",
    "ok": false
   },
   {
-   "text": "The bar of 38 was set from the old ceiling policy, which is replaced here.",
-   "ok": false
-  },
-  {
-   "text": "Held at architecture gate (2026-12-04): decide whether to use the no-VAE / smaller-transformer ACT policy (Exps 61-62) or the old 52M VAE + big-transformer policy (Exp 63) before queueing.",
+   "text": "Pan and wrist roll are not covered, and pan's offset was moved a quarter turn after the part swap without a camera check.",
    "ok": false
   }
  ],
+ "meaning": "Every bench scene, capture and policy so far was built on a joint map that misplaces the real gripper by 26 to 51 mm. The corrected map is in the repository under a new name; switching to it means regenerating the scenes, re-certifying the teacher, re-recording captures and retraining. Offsets of 3 degrees in training are not the remedy for errors of 8 to 17 degrees.",
+ "lesson": "Measure the geometry directly before explaining misses with anything else, and never hold the arm in a loaded pose without watching servo temperature.",
+ "next": [
+  {
+   "title": "Switch the bench scenes to the corrected map and retrain",
+   "why": "The real-arm candidates were trained on the wrong geometry."
+  },
+  {
+   "title": "Verify pan against the camera",
+   "why": "Its offset was moved a quarter turn by assumption."
+  }
+ ],
  "run": {
-  "state": "Planned: held at architecture gate",
-  "line": "Planned (held Dec 4) · decide no-VAE / smaller transformer vs old 52M VAE + big transformer before queueing",
-  "command": "bash simulation_code/queue_inherited_generalization_redo_20261128.sh --after <gate job of experiment 63>",
-  "stages": [
-   {
-    "name": "Architecture gate: no-VAE / smaller transformer vs old 52M VAE",
-    "note": "decide after Experiment 62 finishes",
-    "state": "waiting"
-   },
-   {
-    "name": "New stiff capture, 2,400 placements",
-    "note": "already captured on disk (cap2400_s30)",
-    "state": "done"
-   },
-   {
-    "name": "Shared input scaling",
-    "note": "already computed on disk (stats.json)",
-    "state": "done"
-   },
-   {
-    "name": "Rehearsal",
-    "note": "passed for old 52M VAE; re-run if architecture changes",
-    "state": "done"
-   },
-   {
-    "name": "21 trainings, each then scored",
-    "note": "",
-    "state": "waiting"
-   },
-   {
-    "name": "Report",
-    "note": "",
-    "state": "waiting"
-   },
-   {
-    "name": "Automatic analysis",
-    "note": "",
-    "state": "waiting"
-   }
-  ],
-  "files": [
-   {
-    "path": "notes/inherited-generalization-redo-20261128.md",
-    "note": "what changes from experiment 58, the architecture gate, the rule and the predictions"
-   },
-   {
-    "path": "notes/inherited-generalization-redo-20261128-predictions.json",
-    "note": "registered predictions"
-   },
-   {
-    "path": "simulation_code/queue_inherited_generalization_redo_20261128.sh",
-    "note": "the queue (blocked by architecture gate until decided)"
-   }
-  ]
- },
- "post": {
-  "title": "64. Is generalization inherited when every training capture is stored the same way?",
-  "tldr": "Planned (held at architecture gate, Dec 4). Before queueing, decide whether to train with the no-VAE / smaller-transformer ACT policy (Experiments 61-62) or the old 52M VAE + big-transformer policy (Experiment 63). Once run, it will test whether experiment 58's answer survives once the data mismatch is removed.",
-  "sections": [
-   {
-    "name": "Problem",
-    "gist": "Experiment 58 said yes, but its training data was stored two different ways, and that likely moved the result.",
-    "story": [
-     {
-      "kind": "text",
-      "text": "Experiment 58 asked whether a policy that learns only the approach on soft servos can do the whole pick-up there. It came out supported. But one of its training sets kept a camera frame every 18 actions and the others every 30, and the policy replans every 30. That likely added a few millimetres of lift, on a result decided by whether the cube clears a 20 mm bar. It also ran two seeds and borrowed its best and worst cases from older policies."
-     },
-     {
-      "kind": "text",
-      "text": "*How we know:* the stored spacing is written in each capture's own record, and at a 15 mm bar the same policies pick the cube up about 70 times in 100, against about 41 at 20 mm. What I didn't know is how much of the score was the mismatch."
-     }
-    ],
-    "detail": []
-   },
-   {
-    "name": "Experiment",
-    "gist": "The same test with a new stiff capture stored like the others, three seeds, and the best and worst cases trained here on matched amounts of data.",
-    "story": [
-     {
-      "kind": "text",
-      "text": "I record a new set of stiff demonstrations stored every 30 actions, so every capture matches, and the trainer now refuses mismatched captures. Test and control are the same as before: whole demonstrations on stiff servos, plus approach-only demonstrations that are either across every servo strength (test) or stiff too (control). Everything runs on three seeds. The best and worst cases are trained here, once on all their data and once on the same amount test gets. Every run shares one input scaling. Pickups are counted at 15 mm as well as 20 mm."
-     },
-     {
-      "kind": "text",
-      "text": "*What we hope to learn:* if test still clears the bar, inheritance stands on clean data. If it clears 15 mm but not 20 mm, the approach is inherited and the lift is not, and the fix is in the lift."
-     }
-    ],
-    "detail": [
-     {
-      "kind": "table",
-      "head": [
-       "",
-       ""
-      ],
-      "rows": [
-       [
-        "Test",
-        "2,400 whole demos on stiff servos + 4,800 approach-only across servo strengths"
-       ],
-       [
-        "Control",
-        "2,400 whole + 4,800 approach-only, all on stiff servos"
-       ],
-       [
-        "Anchors",
-        "floor and ceiling, each on all their data and on 2,400 whole demos"
-       ],
-       [
-        "Seeds",
-        "202, 101, 303"
-       ],
-       [
-        "Scoring",
-        "100 unseen placements, stiff and soft scenes, replanning every 30 and 90"
-       ],
-       [
-        "Decision rule",
-        "supported if test reaches 38 of 100 on soft servos and control stays under 20; refuted if test is under 20"
-       ],
-       [
-        "Settings",
-        "from experiment 63's gate"
-       ]
-      ]
-     }
-    ]
-   },
-   {
-    "name": "Predictions",
-    "gist": "I wrote 6 predictions down before the run. None is read yet.",
-    "story": [
-     {
-      "kind": "predictions",
-      "items": [
-       {
-        "text": "On soft servos test gets to the cube at least 60 times in 100 and control under 20.",
-        "result": "open"
-       },
-       {
-        "text": "Test scores under 38 successes on soft servos at the 20 mm bar.",
-        "result": "open"
-       },
-       {
-        "text": "At the 15 mm bar test picks the cube up at least 60 times in 100 on soft servos.",
-        "result": "open"
-       },
-       {
-        "text": "Test keeps at least 70 successes of 100 on stiff servos.",
-        "result": "open"
-       },
-       {
-        "text": "The run with all the data scores at least as high as test on soft servos.",
-        "result": "open"
-       },
-       {
-        "text": "The matched floor scores under 20 on soft servos and the matched ceiling scores above test.",
-        "result": "open"
-       }
-      ]
-     }
-    ],
-    "detail": []
-   },
-   {
-    "name": "Can I trust it?",
-    "gist": "Every capture is stored the same way, every run shares one input scaling, and it is three seeds. It is simulation only.",
-    "story": [
-     {
-      "kind": "checks",
-      "items": [
-       {
-        "text": "Every capture is stored every 30 actions, and the trainer refuses a mismatch.",
-        "ok": true
-       },
-       {
-        "text": "Every run uses one input scaling, computed from all the data.",
-        "ok": true
-       },
-       {
-        "text": "Three seeds for every arm, and the best and worst cases are trained here on matched amounts.",
-        "ok": true
-       },
-       {
-        "text": "The decision rule is experiment 58's, unchanged.",
-        "ok": true
-       },
-       {
-        "text": "Simulation only.",
-        "ok": false
-       },
-       {
-        "text": "The bar of 38 was set from the old ceiling policy, which is replaced here.",
-        "ok": false
-       }
-      ]
-     }
-    ],
-    "detail": []
-   },
-   {
-    "name": "How it ran",
-    "gist": "Queued on Nov 28. Nothing has finished yet.",
-    "story": [
-     {
-      "kind": "listing",
-      "text": "stage                                       result\nNew stiff capture, 2,400 placements         waiting\nShared input scaling                        waiting\nRehearsal                                   waiting\n21 trainings, each then scored              waiting\nReport                                      waiting\nAutomatic analysis                          waiting"
-     }
-    ],
-    "detail": [
-     {
-      "kind": "command",
-      "text": "bash simulation_code/queue_inherited_generalization_redo_20261128.sh --after <gate job of experiment 63>"
-     },
-     {
-      "kind": "files",
-      "files": [
-       {
-        "path": "notes/inherited-generalization-redo-20261128.md",
-        "note": "what changes from experiment 58, the rule and the predictions"
-       },
-       {
-        "path": "notes/inherited-generalization-redo-20261128-predictions.json",
-        "note": "registered predictions"
-       },
-       {
-        "path": "simulation_code/queue_inherited_generalization_redo_20261128.sh",
-        "note": "the queue"
-       }
-      ]
-     }
-    ]
-   }
-  ]
+  "state": "Finished",
+  "line": "Run Nov 30 and Dec 1 \u00b7 readings of Dec 1 count \u00b7 joint map corrected"
  }
 }
