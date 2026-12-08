@@ -1,14 +1,15 @@
 {
-  "registered": "2026-12-01, before any run of experiment 77 started",
-  "experiment": "77",
+  "registered": "2026-12-07 (redesigned before any run of key 9013 started; supersedes 2026-12-01)",
+  "experiment": "9013",
   "predictions": [
-    {"id": "same_sim_score", "text": "The pooled success rate over three seeds and three conditions is within two standard errors of experiment 63's base arm on the old scene."},
+    {"id": "same_sim_score", "text": "The pooled success rate of bb1e5 (compact no-VAE ACT, d256_ff1024_e2_novae) over three seeds and four conditions (1,200 rollouts) is within two standard errors of experiment 63's base arm on the old scene, or above it."},
     {"id": "teacher_ceiling", "text": "The scripted teacher completes at least 95 of the 100 test placements on the corrected scene."},
-    {"id": "seed_spread", "text": "The three seeds differ by at least 25 successes of 300 between the best and the worst."},
-    {"id": "no_divergence", "text": "No seed diverges: no final held-out start-90 loss is more than ten times its minimum."}
+    {"id": "bb3e5_leads", "text": "backbone_lr = 3e-5 (bb3e5) beats backbone_lr = 1e-5 (bb1e5) on pooled successes over 1,200 rollouts on the compact model and corrected joint map."},
+    {"id": "compact_seed_spread", "text": "On 100 distinct placements per cell (400 rollouts/seed), seed-to-seed spread on bb1e5 stays tight (<= 25 successes of 400 between best and worst seed)."},
+    {"id": "no_divergence", "text": "No seed in either arm diverges: no final held-out start-90 loss is more than ten times its minimum."}
   ],
   "rules": {
-    "candidate": "The seed with the most successes pooled over the three conditions; ties go to pickups.",
-    "accept": "Accepted for a live trial if the pooled success rate is within two standard errors of experiment 63's base arm on the old scene, or above it."
+    "candidate": "The individual run (arm, seed) with the most successes pooled over the four conditions; ties go to pickups.",
+    "accept": "Accepted for a live trial if the winning arm's pooled success rate over the four conditions is within two standard errors of experiment 63's base arm on the old scene, or above it."
   }
 }

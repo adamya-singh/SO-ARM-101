@@ -157,7 +157,7 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
     nn = args.experiment
     if not jl.NN.match(nn):
-        print("The experiment number must be 2 or 3 digits.", file=sys.stderr)
+        print("The experiment number must be 2 to 4 digits.", file=sys.stderr)
         return 2
     try:
         launch_path, launch = jl.load_launch(nn)

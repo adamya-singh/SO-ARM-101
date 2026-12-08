@@ -59,7 +59,7 @@ if [[ -z "$experiment" || -z "$note" || -z "$dir" ]]; then
   exit 2
 fi
 cd "$ROOT"
-[[ "$experiment" =~ ^[0-9]{2,3}$ ]] || { echo "--experiment is the journal's number, like 58" >&2; exit 2; }
+[[ "$experiment" =~ ^[0-9]{2,4}$ ]] || { echo "--experiment is the journal's number, like 58" >&2; exit 2; }
 [[ -d "$dir" ]] || { echo "No results folder $dir" >&2; exit 2; }
 [[ -f "$note" ]] || { echo "No note $note" >&2; exit 2; }
 [[ -z "$predictions" || -f "$predictions" ]] || { echo "No predictions file $predictions" >&2; exit 2; }

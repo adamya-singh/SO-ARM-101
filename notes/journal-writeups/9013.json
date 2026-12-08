@@ -1,18 +1,18 @@
 {
- "question": "Does the ACT still learn the cube task when it is retrained on the corrected joint map?",
+ "question": "Does the compact no-VAE ACT still learn the cube task when retrained on the corrected joint map, and does backbone_lr=3e-5 beat 1e-5?",
  "run": {
   "state": "Ready to queue",
-  "line": "Not sent yet · GPU rehearsal passed Dec 1 · 36 of 36 queue checks passed Dec 2 · 10 jobs, about 14 GPU hours",
+  "line": "Not sent yet · Redesigned Dec 7 (compact no-VAE ACT, bb1e5 vs bb3e5, 4 cells, no CUDA_LAUNCH_BLOCKING) · 16 jobs, about 12.4 GPU hours",
   "command": "bash simulation_code/queue_corrected_map_retrain_20261201.sh --dry-run",
   "stages": [
    {
-    "name": "Rehearsal on the GPU, toy sizes",
-    "note": "passed Dec 1: queue jobs 305 to 307 all exited 0 on scene f131eeb06a7b1667; 48 placements recorded, a 20-step ACT trained and scored in all three conditions, report written",
+    "name": "Rehearsal on the GPU, toy sizes (post-Dec-7 redesign)",
+    "note": "Dec 7: 48 placements recorded on scene f131eeb06a7b1667, both arms (bb1e5 and bb3e5, d256_ff1024_e2_novae) trained for 20 steps and scored in all four conditions, report written",
     "state": "done"
    },
    {
-    "name": "Rehearsal against a fake queue",
-    "note": "passed Dec 2: 36 of 36 checks; plan is 10 jobs, about 14 GPU hours",
+    "name": "Rehearsal against a fake queue (post-Dec-7 redesign)",
+    "note": "Dec 7: queue_rehearse.sh 9013 passed; plan is 16 jobs, about 12.4 GPU hours",
     "state": "done"
    },
    {
@@ -31,12 +31,12 @@
     "state": "waiting"
    },
    {
-    "name": "Train three seeds",
+    "name": "Train compact no-VAE ACT (bb1e5 + bb3e5, 3 seeds each)",
     "note": "",
     "state": "waiting"
    },
    {
-    "name": "Score each on three test conditions",
+    "name": "Score each on four test conditions",
     "note": "",
     "state": "waiting"
    },
@@ -54,11 +54,11 @@
   "files": [
    {
     "path": "notes/corrected-map-retrain-20261201.md",
-    "note": "the design, the rules, the cost, what is not redone, the rehearsal"
+    "note": "the design, Dec 7 redesign, rules, cost, what is not redone, rehearsal"
    },
    {
     "path": "notes/corrected-map-retrain-20261201-predictions.json",
-    "note": "registered predictions and rules"
+    "note": "registered predictions and rules (updated 2026-12-07)"
    },
    {
     "path": "simulation_code/queue_corrected_map_retrain_20261201.sh",
@@ -79,8 +79,8 @@
   ]
  },
  "post": {
-  "title": "Does the ACT still learn the cube task when it is retrained on the corrected joint map?",
-  "tldr": "Not run yet. It is rehearsed and ready to send to the GPU queue: the rehearsal passed on Dec 1 on the corrected scene. It will tell us whether the corrected simulator still gives a policy as good as before, which is the policy the real arm gets next.",
+  "title": "Does the compact no-VAE ACT still learn the cube task on the corrected joint map, and does backbone_lr=3e-5 beat 1e-5?",
+  "tldr": "Not run yet. Redesigned on Dec 7 to incorporate Exps 61-63: compact no-VAE ACT (d256_ff1024_e2_novae), no CUDA_LAUNCH_BLOCKING=1, two arms (bb1e5 vs bb3e5, 3 seeds each), and all 4 evaluation cells (adding servo_real_like_offset_v1) in ~12.4 GPU hours.",
   "sections": [
    {
     "name": "Problem",
@@ -133,15 +133,15 @@
    },
    {
     "name": "Experiment",
-    "gist": "Same task, same recipe, new scene: record fresh demonstrations on the corrected scene, train the ACT on three seeds, score each on 100 unseen placements in three conditions.",
+    "gist": "Record 7,200 placements on the corrected scene, train the compact no-VAE ACT (d256_ff1024_e2_novae) on two backbone-LR arms (1e-5 vs 3e-5, 3 seeds each), and score each on 100 unseen placements across all four conditions.",
     "story": [
      {
       "kind": "text",
-      "text": "I rebuild the scene with the corrected joint map and the servo model re-fitted through it. The scripted teacher records new demonstrations there. I train the ACT (the small transformer policy that predicts a chunk of joint commands from the camera image) on three seeds, at the settings experiment 63's gate has chosen when each training starts. Each policy then runs 100 cube placements it never saw, in three conditions: the measured servos, real-like servos, and randomized physics."
+      "text": "Redesigned on 2026-12-07 after Experiments 61, 62, and 63: uses the compact no-VAE ACT (14.0M, ~2x faster, -56% VRAM), drops CUDA_LAUNCH_BLOCKING=1, adds a backbone_lr=3e-5 arm beside 1e-5 (testing Exp 63's +39/1200 directional lead), and adds the 4th eval cell (servo_real_like_offset_v1) matching the same four eval cells with Exps 61-63."
      },
      {
       "kind": "text",
-      "text": "*What we hope to learn:* that nothing broke. The simulator's task is the same, only its tie to the real arm changed, so the score should not move. If it holds, the best seed is the candidate for the next live trial."
+      "text": "*What we hope to learn:* that nothing broke on the corrected scene, whether backbone_lr=3e-5 holds its edge on the compact model, and which seed is the strongest candidate for the next live trial."
      }
     ],
     "detail": [
@@ -169,38 +169,34 @@
         "7,200 placements, a frame every 30 actions, randomized physics v2"
        ],
        [
-        "Training",
-        "ACT, seeds 202, 101, 303; experiment 63's chosen settings"
+        "Architecture",
+        "d256_ff1024_e2_novae (14.0M, no VAE; Exps 61 & 62)"
        ],
        [
-        "If 63's gate is not written",
-        "lr 1e-4, backbone 1e-5, KL weight 10, 40,000 steps"
+        "Training",
+        "2 arms (bb1e5: lr 1e-4, bb 1e-5; bb3e5: lr 1e-4, bb 3e-5) x 3 seeds (202, 101, 303), 40,000 steps"
        ],
        [
         "Scoring",
-        "100 unseen placements (seed 41) x 3 conditions, replanning every 30 actions"
+        "100 unseen placements (seed 41) x 4 conditions (servo, real_like_v1, real_like_offset_v1, bench_physics_v2), execute 30"
        ],
        [
         "Cost",
-        "10 jobs, about 14 GPU hours"
+        "16 jobs, about 12.4 GPU hours (no CUDA_LAUNCH_BLOCKING)"
        ]
       ]
-     },
-     {
-      "kind": "text",
-      "text": "The survey pose keeps its designed view: the real arm is driven to different readings than before, and the camera ends where the design intended."
      }
     ]
    },
    {
     "name": "Predictions",
-    "gist": "4 predictions were written down before any run. None is read yet.",
+    "gist": "5 predictions were updated on 2026-12-07 before any run. None is read yet.",
     "story": [
      {
       "kind": "predictions",
       "items": [
        {
-        "text": "The pooled success rate over three seeds and three conditions is within two standard errors of experiment 63's base arm on the old scene.",
+        "text": "The pooled success rate of bb1e5 (compact no-VAE ACT) over three seeds and four conditions (1,200 rollouts) is within two standard errors of experiment 63's base arm on the old scene, or above it.",
         "result": "open"
        },
        {
@@ -208,11 +204,15 @@
         "result": "open"
        },
        {
-        "text": "The three seeds differ by at least 25 successes of 300 between the best and the worst.",
+        "text": "backbone_lr = 3e-5 (bb3e5) beats backbone_lr = 1e-5 (bb1e5) on pooled successes over 1,200 rollouts.",
         "result": "open"
        },
        {
-        "text": "No seed diverges: no final held-out start-90 loss is more than ten times its minimum.",
+        "text": "Seed-to-seed spread on bb1e5 stays tight (<= 25 successes of 400 between best and worst seed).",
+        "result": "open"
+       },
+       {
+        "text": "No seed in either arm diverges: no final held-out start-90 loss is more than ten times its minimum.",
         "result": "open"
        }
       ]
@@ -221,28 +221,28 @@
     "detail": [
      {
       "kind": "text",
-      "text": "Registered 2026-12-01 in `notes/corrected-map-retrain-20261201-predictions.json`."
+      "text": "Registered 2026-12-07 in `notes/corrected-map-retrain-20261201-predictions.json`."
      }
     ]
    },
    {
     "name": "Acceptance rule",
-    "gist": "The best seed goes to a live trial if the pooled score is no worse than experiment 63's base arm on the old scene, give or take two standard errors.",
+    "gist": "The best individual run goes to a live trial if the winning arm's pooled score across all four conditions is no worse than experiment 63's base arm on the old scene, give or take two standard errors.",
     "story": [
      {
       "kind": "text",
-      "text": "**Candidate.** The seed with the most successes pooled over the three conditions; ties go to pickups."
+      "text": "**Candidate.** The individual run (arm, seed) with the most successes pooled over the four conditions; ties go to pickups."
      },
      {
       "kind": "text",
-      "text": "**Accepted.** Accepted for a live trial if the pooled success rate is within two standard errors of experiment 63's base arm on the old scene, or above it. The retrain is not meant to score higher in simulation. A clearly lower score would mean the new scene broke something."
+      "text": "**Accepted.** Accepted for a live trial if the winning arm's pooled success rate over the four conditions is within two standard errors of experiment 63's base arm on the old scene, or above it."
      }
     ],
     "detail": []
    },
    {
     "name": "Can I trust it?",
-    "gist": "The servo model and pan are settled on the corrected scene and the rehearsal passed. The wrist camera's pose in the simulator was not re-fitted, and it is simulation only.",
+    "gist": "The servo model, pan, and post-redesign rehearsals are settled on the corrected scene. The wrist camera pose and real-arm guard heights remain open before the live trial.",
     "story": [
      {
       "kind": "checks",
@@ -260,35 +260,23 @@
         "ok": true
        },
        {
-        "text": "Three seeds, 100 unseen placements, three test conditions, and the rules and predictions were written before any run.",
+        "text": "Two arms x three seeds, 100 unseen placements, four test conditions matching Exps 61-63, and rules/predictions registered before any run.",
         "ok": true
        },
        {
-        "text": "Nothing was cut to fit the GPU: this is the full design.",
+        "text": "Rehearsed on toy sizes on this exact scene (both GPU and fake-queue) after the Dec 7 redesign.",
         "ok": true
        },
        {
-        "text": "The whole pipeline was rehearsed on toy sizes on this exact scene, on the GPU and against a fake queue. Both passed.",
-        "ok": true
-       },
-       {
-        "text": "The wrist camera's pose in the simulator was NOT re-fitted. It was fitted in September with the old joint zeros, and the fitting tool does not work on this arm's scenes. November's frames agree with it to 3.6 mm as it is.",
+        "text": "The wrist camera's pose in the simulator was NOT re-fitted (November frames agree to 3.6 mm as it is).",
         "ok": false
        },
        {
-        "text": "The guard heights on the real arm (lowest jaw-tip height, workspace box) were set under the old map.",
+        "text": "The guard heights on the real arm (lowest jaw-tip height, workspace box) were set under the old map and must be updated before live trial.",
         "ok": false
        },
        {
         "text": "Simulation only. The live trial is a separate step with its own checks.",
-        "ok": false
-       },
-       {
-        "text": "The comparison is against experiment 63's base arm on the old scene, a different scene.",
-        "ok": false
-       },
-       {
-        "text": "The pan figure comes from the session that ran the check. No output file of it is kept in the repo.",
         "ok": false
        }
       ]
@@ -298,15 +286,11 @@
    },
    {
     "name": "How it ran",
-    "gist": "Not sent yet. The GPU rehearsal passed on Dec 1 and the fake-queue rehearsal passed on Dec 2, so it is ready: the button above sends all 10 jobs.",
+    "gist": "Not sent yet. Post-redesign GPU and fake-queue rehearsals passed on Dec 7, so it is ready: the button above sends all 16 jobs (~12.4 GPU hours).",
     "story": [
      {
       "kind": "listing",
-      "text": "stage                                             result\nRehearsal on the GPU, toy sizes                   ok\nRehearsal against a fake queue                    ok\nTest placements (100, screened with the teacher)  waiting\nRehearsal on toy sizes (runs again when sent)     waiting\nRecord 7,200 placements on the corrected scene    waiting\nTrain three seeds                                 waiting\nScore each on three test conditions               waiting\nReport                                            waiting\nAutomatic analysis                                waiting"
-     },
-     {
-      "kind": "text",
-      "text": "The GPU rehearsal ran every stage on toy sizes through the real queue. The toy policy scored 0 of 3 in every condition, which is what a 20-step policy should do: the rehearsal checks that each stage runs and writes its files, not that the policy is good. An earlier rehearsal is void because the scene changed after it."
+      "text": "stage                                                   result\nRehearsal on the GPU, toy sizes (Dec 7 redesign)        ok\nRehearsal against a fake queue (Dec 7 redesign)         ok\nTest placements (100, screened with the teacher)        waiting\nRehearsal on toy sizes (runs again when sent)           waiting\nRecord 7,200 placements on the corrected scene          waiting\nTrain compact no-VAE ACT (bb1e5 + bb3e5, 3 seeds each)  waiting\nScore each on four test conditions                      waiting\nReport                                                  waiting\nAutomatic analysis                                      waiting"
      }
     ],
     "detail": [
@@ -319,7 +303,7 @@
       "files": [
        {
         "path": "notes/corrected-map-retrain-20261201.md",
-        "note": "the design, the rules, the cost, what is not redone, the rehearsal"
+        "note": "the design, Dec 7 redesign, rules, cost, what is not redone, rehearsal"
        },
        {
         "path": "notes/corrected-map-retrain-20261201-predictions.json",

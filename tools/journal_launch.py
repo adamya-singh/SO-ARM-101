@@ -43,7 +43,7 @@ from pathlib import Path
 ROOT = Path(os.environ.get("JOURNAL_LAUNCH_ROOT") or Path(__file__).resolve().parent.parent).resolve()
 WRITEUPS = "notes/journal-writeups"
 QUEUE_LOG = "artifacts/so_arm101_v2/bench_pick_replace_v1/QUEUE_LOG.txt"
-NN = re.compile(r"^[0-9]{2,3}$")
+NN = re.compile(r"^[0-9]{2,4}$")
 UUID = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 POSITIONS = ("end", "next")
 RESERVED_ARGS = {"--front", "--dry-run", "--json"}
